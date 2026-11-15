@@ -1,6 +1,6 @@
 # Sage — Claude Code Execution Playbook
 **Purpose:** Get a beautiful, reliable result with a small number of deliberate requests while keeping the author informed and learning.
-**Use after:** docs/THIRD_PERSON_DIRECTION.md, docs/PRODUCT_SPEC.md, docs/TECH_SPEC.md, story/CANON.md. The third-person document supersedes older guided-camera instructions.
+**Use after:** docs/THIRD_PERSON_DIRECTION.md, docs/VISUAL_ART_DIRECTION.md, docs/THIRD_PERSON_IMPLEMENTATION.md, docs/CLAUDE_TECH_ART_SPIKE.md, docs/PRODUCT_SPEC.md, docs/TECH_SPEC.md, story/CANON.md. The newer third-person art/implementation specifications supersede the earlier guided-camera plan. **Use the plan-only Prompt A and gated Prompt B/C from CLAUDE_TECH_ART_SPIKE.md for the first engineering implementation**, then return to the broader release prompts in this playbook.
 **Birthday:** November 24, 2026.
 
 > Claude is the implementation partner, not the product manager and not the author of Sage's story. Every prompt should produce a demonstrable result and evidence that the owner can inspect.
@@ -45,6 +45,8 @@ Static Vite React TS / R3F 9 app; Rapier physics and compatible third-person cha
 ---
 
 ## Prompt 0 — Design review (planning only; no source changes)
+
+**Superseded for the initial third-person technical-art spike by `docs/CLAUDE_TECH_ART_SPIKE.md` Prompt A. Use the newer detailed prompt instead.**
 
 Copy into Claude Code:
 
