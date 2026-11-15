@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "notes": "Example only: no actual game assets are approved yet.",
+  "assets": [
+    {
+      "id": "forest-floor-pbr",
+      "status": "candidate-unverified-in-game",
+      "sourcePage": "https://polyhaven.com/a/leaves_forest_ground",
+      "creator": "Poly Haven",
+      "license": "CC0-1.0",
+      "licensePage": "https://polyhaven.com/license",
+      "sourceFile": "asset-sources/forest-floor/",
+      "runtimeFile": "public/assets/forest/forest-floor.webp",
+      "format": "PBR texture set",
+      "originalBytes": null,
+      "optimizedBytes": null,
+      "triangles": null,
+      "textureMaxPx": null,
+      "attributionRequired": false,
+      "approvedForRelease": false,
+      "notes": "Resize textures, check map orientation and measure runtime use."
+    }
+  ]
+}
