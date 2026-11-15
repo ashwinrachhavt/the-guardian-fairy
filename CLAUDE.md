@@ -4,7 +4,7 @@
 Build a reliable, beautiful, personal interactive fantasy experience, while preserving the author's time for writing a 10–20-page story. Do not treat this project as a SaaS platform or general-purpose game engine.
 
 ## Required context
-Read `docs/PRODUCT_SPEC.md`, `docs/TECH_SPEC.md`, `docs/CLAUDE_EXECUTION_PLAYBOOK.md`, `docs/PROJECT_BRIEF.md`, `docs/PRODUCTION_PLAN.md`, `story/CANON.md`, and `story/WRITING_WORKBOOK.md` before major implementation decisions. The product and technical specs define release scope; the execution playbook defines review gates. The manuscript and approved canon are owned by the author; all plot, character and lore details outside `story/CANON.md` are provisional.
+Read `docs/THIRD_PERSON_DIRECTION.md` first (it supersedes conflicting prior guided-camera scope); then `docs/PRODUCT_SPEC.md`, `docs/TECH_SPEC.md`, `docs/CLAUDE_EXECUTION_PLAYBOOK.md`, `docs/PROJECT_BRIEF.md`, `docs/PRODUCTION_PLAN.md`, `story/CANON.md`, and `story/WRITING_WORKBOOK.md` before major implementation decisions. The product and technical specs define release scope; the execution playbook defines review gates. The manuscript and approved canon are owned by the author; all plot, character and lore details outside `story/CANON.md` are provisional.
 
 ## Non-negotiable story boundaries
 - Never invent canon and write it into production content without explicit author approval.
@@ -17,8 +17,8 @@ Read `docs/PRODUCT_SPEC.md`, `docs/TECH_SPEC.md`, `docs/CLAUDE_EXECUTION_PLAYBOO
 - Start with Vite + React + TypeScript + Three.js / React Three Fiber + Drei, **only if the repo remains unscaffolded**. Inspect first.
 - Use a small typed narrative state machine or reducer; do not add a workflow framework unless clearly required.
 - Store scenes, events, dialogue and choices in separately validated data modules.
-- Procedural placeholders come first; free/owned GLB assets can replace them.
-- One polished interactive forest and a light prologue are better than three unfinished large worlds.
+- Procedural grayboxing comes first for mechanics; finished visuals require coherent, licensed realistic 3D assets, PBR textures, lighting and a visually inspected art pass.
+- One polished realistic third-person walkable forest and a light prologue are better than three unfinished large worlds. A visible controllable avatar, camera follow/orbit, collisions and idle/walk/run are now required; visual quality needs screenshot-based author approval.
 - Mobile-friendly controls, reduced-motion preference, explicit loading/error states, accessibility, and deterministic replay.
 - Store versioned local saves and handle incompatible save data gracefully.
 - Keep secrets out of the client, Git history, logs and sample data.
@@ -32,7 +32,7 @@ Record source URL, creator, usage terms and any required attribution for externa
 
 ## Work order
 1. Confirm current repo contents and user-approved scene behavior.
-2. Produce a tiny vertical slice: camera, inspectable object, dialogue choice, environmental response, persistent event.
+2. Produce a tiny third-person vertical slice: move a visible humanoid, orbit/follow camera, collide with environment, approach and inspect an object, choose an option, see environmental response, persist the event.
 3. Verify in browser and test on a mobile viewport.
 4. Integrate art assets behind replaceable interfaces.
 5. Only then add additional scenes or visual polish.
