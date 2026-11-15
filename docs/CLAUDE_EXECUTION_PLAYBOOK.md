@@ -1,6 +1,6 @@
 # Sage — Claude Code Execution Playbook
 **Purpose:** Get a beautiful, reliable result with a small number of deliberate requests while keeping the author informed and learning.
-**Use after:** docs/PRODUCT_SPEC.md, docs/TECH_SPEC.md, story/CANON.md.
+**Use after:** docs/THIRD_PERSON_DIRECTION.md, docs/PRODUCT_SPEC.md, docs/TECH_SPEC.md, story/CANON.md. The third-person document supersedes older guided-camera instructions.
 **Birthday:** November 24, 2026.
 
 > Claude is the implementation partner, not the product manager and not the author of Sage's story. Every prompt should produce a demonstrable result and evidence that the owner can inspect.
@@ -31,8 +31,8 @@
 If undecided, use placeholders; continue building the **mechanic**, not the unfinished fiction.
 
 ### Creative-technical decisions (owner)
-- Camera: guided authored perspectives (default).
-- First playable 3D space: one intimate forest clearing (default).
+- Camera: free third-person follow/orbit while exploring, authored cinematic angles for reveals.
+- First playable 3D space: one realistic walkable forest trail/clearing, 3D character and collisions.
 - Presentation: elegant literary HTML overlay plus scene.
 - Primary device: phone, then desktop.
 - Sound: opt-in, optional.
@@ -40,7 +40,7 @@ If undecided, use placeholders; continue building the **mechanic**, not the unfi
 - Export test: Intangible only after confirming account permissions/cost.
 
 ### Architectural decisions (already made)
-Static Vite React TS / R3F 9 app; one story reducer; release-only content; local saves; Vercel static delivery. No AI server, no monorepo, no generic editor.
+Static Vite React TS / R3F 9 app; Rapier physics and compatible third-person character controller; one story reducer; release-only content; local saves; Vercel static delivery. No AI server, no monorepo, no generic editor.
 
 ---
 
@@ -48,7 +48,7 @@ Static Vite React TS / R3F 9 app; one story reducer; release-only content; local
 
 Copy into Claude Code:
 
-> Read README.md, CLAUDE.md, story/CANON.md, docs/PROJECT_BRIEF.md, docs/PRODUCTION_PLAN.md, docs/PRODUCT_SPEC.md and docs/TECH_SPEC.md. Inspect the repository state. Do **not** write code yet. Return a concise implementation plan with: (1) proposed smallest file structure, (2) story-domain types and transition API, (3) first vertical-slice user journey using unmistakable placeholder dialogue, (4) risk/unknowns, (5) exact dependencies and compatible versions you plan to install, (6) test strategy, (7) no more than three truly blocking questions, and (8) the minimal first commit and exact acceptance demo. Explain why each dependency is needed and what you deliberately won't build. The author is writing an unfinished story; do not decide canon. Stop for approval.
+> Read README.md, CLAUDE.md, story/CANON.md, docs/PROJECT_BRIEF.md, docs/PRODUCTION_PLAN.md, docs/PRODUCT_SPEC.md and docs/TECH_SPEC.md. Inspect the repository state. Do **not** write code yet. Return a concise implementation plan with: (1) proposed smallest file structure, (2) story-domain types and transition API, (3) first *third-person* vertical-slice user journey with walking/running, orbit camera, collisions and unmistakable placeholder dialogue, (4) risk/unknowns, (5) exact dependencies and compatible versions you plan to install, (6) test strategy, (7) no more than three truly blocking questions, and (8) the minimal first commit and exact acceptance demo. Explain why each dependency is needed and what you deliberately won't build. The author is writing an unfinished story; do not decide canon. Stop for approval.
 
 **Owner review gate:** Can I explain the entire app in five minutes? Is every dependency justified? Did Claude accidentally invent story facts? Did it introduce a backend, generic framework or editor? Reject and simplify if so.
 
@@ -60,9 +60,9 @@ Copy into Claude Code:
 
 After approving prompt 0:
 
-> Implement only the approved vertical slice on a feature branch. Scaffold Vite/React/TypeScript with compatible React Three Fiber 9 and Drei. Use a procedural forest placeholder with one inspectable object. On inspect, show a clearly labeled placeholder dialogue panel with a choice; selecting it causes a visibly different forest state and records progress in versioned local storage. Keep all narrative transitions in a pure domain function, keep renderer and UI consumers separate, provide a useful WebGL failure fallback, and ensure touch and keyboard-accessible interaction. Add unit tests for story transitions and safe save loading, plus build/typecheck/lint commands. Do not add another area, model API, backend, editor, fully rigged avatar or unapproved lore. Run checks; show files changed, commands/results and the exact manual playtest steps. Stop after this slice.
+> Implement only the approved vertical slice on a feature branch. Scaffold Vite/React/TypeScript with compatible React Three Fiber 9, Drei, Rapier and a tested third-person character controller. Begin with a procedural graybox environment, a controllable humanoid, keyboard/mouse and mobile movement, idle/walk/run animations, a smoothed follow/orbit camera, static collisions and one nearby inspectable object (E/tap). On inspect, show a clearly labeled placeholder dialogue panel with a choice; selecting it causes a visibly different forest state and records progress in versioned local storage. Keep all narrative transitions in a pure domain function, keep renderer and UI consumers separate, provide a useful WebGL failure fallback, and ensure touch and keyboard-accessible interaction. Add unit tests for story transitions and safe save loading, plus build/typecheck/lint commands. Do not add another area, model API, backend, editor, fully rigged avatar or unapproved lore. Run checks; show files changed, commands/results and the exact manual playtest steps. Stop after this slice.
 
-**Acceptance:** Inspect → choose → see forest respond → reload → see consequence retained → restart → fresh experience. Failure loading the 3D canvas must not hide the narrative. Works with touch controls.
+**Acceptance:** Walk/run → orbit camera → collide with obstacles → approach → inspect → choose → see forest respond → reload → see consequence retained → restart → fresh experience. Failure loading the 3D canvas must not hide the narrative. Works with touch controls.
 
 **Learning check:** Trace one input through input handler → transition → state → scene effect. Explain where game truth lives.
 
@@ -84,9 +84,9 @@ Only after prompt 1 is accepted:
 
 Only after baseline is stable and the author approves art direction:
 
-> Replace procedural placeholders selectively with licensed or owned 3D assets. Preserve interaction IDs and story logic unchanged. Add a small asset manifest with provenance and licensing, authored camera positions, restrained atmospheric lighting, progressive loading and a graceful fallback for a missing GLB. Optimize for the target phone; report initial vs optimized load size, FPS measurements where you can actually measure them, and any changes in draw calls or texture sizes. Do not invent new locations, puzzles, voiceover or lore. Stop after the one-world polish pass.
+> Replace procedural graybox surfaces and objects with a coherent **realistic**, licensed or owned 3D forest environment, PBR textures and an appropriately realistic adult character. Use a screenshot-based visual approval gate before calling it complete. Preserve interaction IDs and story logic unchanged. Add a small asset manifest with provenance and licensing, authored camera positions, restrained atmospheric lighting, progressive loading and a graceful fallback for a missing GLB. Optimize for the target phone; report initial vs optimized load size, FPS measurements where you can actually measure them, and any changes in draw calls or texture sizes. Do not invent new locations, puzzles, voiceover or lore. Stop after the one-world polish pass.
 
-**Acceptance:** The game still works when the fancy visuals are unavailable. The forest feels intentional rather than overloaded. License provenance is clear.
+**Acceptance:** The game still works when the fancy visuals are unavailable. The desktop reference screenshot is convincing, grounded and not toy-like; visual quality is approved by the author. License provenance is clear.
 
 **Learning check:** Explain the difference between a 3D mesh, glTF/GLB, a Gaussian splat, a texture, a material, a camera and a semantic hotspot.
 
