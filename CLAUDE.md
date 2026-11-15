@@ -4,7 +4,7 @@
 Build a reliable, beautiful, personal interactive fantasy experience, while preserving the author's time for writing a 10–20-page story. Do not treat this project as a SaaS platform or general-purpose game engine.
 
 ## Required context
-Read `docs/THIRD_PERSON_DIRECTION.md` first (it supersedes conflicting prior guided-camera scope); then `docs/PRODUCT_SPEC.md`, `docs/TECH_SPEC.md`, `docs/CLAUDE_EXECUTION_PLAYBOOK.md`, `docs/PROJECT_BRIEF.md`, `docs/PRODUCTION_PLAN.md`, `story/CANON.md`, and `story/WRITING_WORKBOOK.md` before major implementation decisions. The product and technical specs define release scope; the execution playbook defines review gates. The manuscript and approved canon are owned by the author; all plot, character and lore details outside `story/CANON.md` are provisional.
+Read `docs/THIRD_PERSON_DIRECTION.md`, `docs/VISUAL_ART_DIRECTION.md`, `docs/THIRD_PERSON_IMPLEMENTATION.md` and `docs/CLAUDE_TECH_ART_SPIKE.md` first (they supersede conflicting earlier guided-camera scope and define the art/technical spike); then `docs/PRODUCT_SPEC.md`, `docs/TECH_SPEC.md`, `docs/CLAUDE_EXECUTION_PLAYBOOK.md`, `docs/PROJECT_BRIEF.md`, `docs/PRODUCTION_PLAN.md`, `story/CANON.md`, and `story/WRITING_WORKBOOK.md` before major implementation decisions. The product and technical specs define release scope; the execution playbook defines review gates. The manuscript and approved canon are owned by the author; all plot, character and lore details outside `story/CANON.md` are provisional.
 
 ## Non-negotiable story boundaries
 - Never invent canon and write it into production content without explicit author approval.
@@ -31,6 +31,7 @@ Prefer simple modules, named domain concepts, small cohesive components, typed c
 Record source URL, creator, usage terms and any required attribution for external content. Verify commercial/redistribution rights before later reuse. Keep original source assets separate from optimized runtime versions. Do not assume Intangible images or splats are game-ready GLBs.
 
 ## Work order
+**Before any new implementation:** Start with Prompt A (plan-only) from `docs/CLAUDE_TECH_ART_SPIKE.md`. Do not install dependencies or create an app until the owner approves the proposed versions and acquisition shortlist. Gate A proves mechanics; Gate B proves actual in-browser realistic art. Never claim visual completion from graybox behavior or a generated concept image.
 1. Confirm current repo contents and user-approved scene behavior.
 2. Produce a tiny third-person vertical slice: move a visible humanoid, orbit/follow camera, collide with environment, approach and inspect an object, choose an option, see environmental response, persist the event.
 3. Verify in browser and test on a mobile viewport.
