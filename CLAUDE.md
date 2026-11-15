@@ -4,7 +4,7 @@
 Build a reliable, beautiful, personal interactive fantasy experience, while preserving the author's time for writing a 10–20-page story. Do not treat this project as a SaaS platform or general-purpose game engine.
 
 ## Required context
-Read `docs/PROJECT_BRIEF.md`, `docs/PRODUCTION_PLAN.md`, `story/CANON.md`, and `story/WRITING_WORKBOOK.md` before major implementation decisions. The manuscript and approved canon are owned by the author; all plot, character and lore details outside `story/CANON.md` are provisional.
+Read `docs/PRODUCT_SPEC.md`, `docs/TECH_SPEC.md`, `docs/CLAUDE_EXECUTION_PLAYBOOK.md`, `docs/PROJECT_BRIEF.md`, `docs/PRODUCTION_PLAN.md`, `story/CANON.md`, and `story/WRITING_WORKBOOK.md` before major implementation decisions. The product and technical specs define release scope; the execution playbook defines review gates. The manuscript and approved canon are owned by the author; all plot, character and lore details outside `story/CANON.md` are provisional.
 
 ## Non-negotiable story boundaries
 - Never invent canon and write it into production content without explicit author approval.
