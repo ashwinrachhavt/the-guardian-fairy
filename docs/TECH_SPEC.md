@@ -1,6 +1,7 @@
 # SAGE — THE GUARDIAN FAIRY
 ## Technical Design & Engineering Specification
-**Version:** 1.0 — planning contract  
+**Version:** 1.1 — third-person scope revision
+**Precedence:** `docs/THIRD_PERSON_DIRECTION.md` overrides former guided-camera, no-avatar and no-physics statements.  
 **Date:** November 15, 2026  
 **Target release:** November 24, 2026  
 **Audience:** Author, engineer, Claude Code  
@@ -12,13 +13,13 @@
 
 ## 1. Decision record: what we're building
 
-A static, browser-delivered interactive narrative, authored offline and played without server-side AI inference. A responsive React interface presents a 2D/2.5D prologue and an interactive Three.js forest. A deterministic story engine records discoveries and choices. Rendered scenes react to those decisions. The final gift includes a separate printed manuscript produced by the author.
+A static, browser-delivered interactive narrative, authored offline and played without server-side AI inference. A responsive React interface presents a 2D/2.5D prologue and a **third-person walkable** Three.js forest with a visible animated player avatar, follow camera and collision world. A deterministic story engine records discoveries and choices. Rendered scenes react to those decisions. The final gift includes a separate printed manuscript produced by the author.
 
 This is a **single application**, not a microservice architecture.
 
 ### Chosen baseline
 - **Application:** Vite + React 19 + TypeScript (strict).
-- **3D:** Three.js, React Three Fiber v9, Drei. Pin compatible release versions at initialization; avoid R3F v10 alpha for this release.
+- **3D:** Three.js, React Three Fiber v9, Drei; Rapier physics/collision and an evaluated third-person controller (e.g., ecctrl) when compatible. Pin compatible release versions at initialization; avoid R3F v10 alpha for this release.
 - **Logic:** Pure TypeScript reducer/transition function and explicit event/effect definitions.
 - **Content:** Authored TypeScript data modules with stable IDs and types. No CMS and no embedded JavaScript snippets in story data.
 - **3D assets:** GLB/glTF 2.0, plus procedural geometry as a reliable fallback. Blender for authoring; optional Intangible or other provider output is imported only after format and rights validation.
@@ -30,7 +31,7 @@ This is a **single application**, not a microservice architecture.
 - Next.js unless the repo already depends on it (it currently does not).
 - Pydantic AI/FastMCP service or an agent backend just to serve static authored content.
 - Runtime DeepSeek/GLM calls and generation-on-demand.
-- Database, user accounts, multiplayer, WebSockets, real-time collaboration, state sync, generic ECS, full game physics, avatar rigging, pathfinding, shader framework, or custom 3D editor.
+- Database, user accounts, multiplayer, WebSockets, real-time collaboration, state sync, generic ECS, full ragdoll/vehicle physics, combat, navmesh AI pathfinding, shader framework, or custom 3D editor. Basic walking-avatar rig/animation and collision physics are required.
 - A multi-package monorepo created in anticipation of future customers.
 
 **Reason:** Each adds an operational boundary without improving the first player's experience.
@@ -208,10 +209,10 @@ Subplots and relationship histories belong first in the author's notes. When nee
 ## 5. Rendering and interaction
 
 ### Scene model
-The birthday release contains one spatially complete 3D forest environment. The bookstore and threshold can be beautifully illustrated UI sequences. Rendering should be based on a **guided cinematic camera**, not a locomotion controller.
+The birthday release contains one spatially complete **walkable** 3D forest environment. The bookstore and threshold can be illustrated UI sequences. Rendering uses a **visible third-person avatar and locomotion controller**, with cinematic camera framing only for scripted reveals.
 
 3D scene composition:
-- Camera and a small number of predefined viewpoints.
+- Player avatar with idle/walk/run animations, movement inputs, static collision world and an orbit/follow camera.
 - Environment mesh or procedural geometry.
 - 3–5 clearly identifiable inspectable hotspots.
 - Subtle ambient movement (particles, foliage, lighting).
@@ -219,12 +220,12 @@ The birthday release contains one spatially complete 3D forest environment. The 
 - Optional GLB decorative assets. Semantic hotspot objects remain authored in code/data, not inferred from arbitrary mesh names.
 
 ### Hit testing
-Use R3F pointer handlers on dedicated invisible or visible hit targets with adequate hit areas. Objects should expose focusable accessible equivalents in a separate HTML interaction list; keyboard and screen-reader users should not require picking in 3D space.
+Use proximity/forward-facing interaction triggers for a character standing near an authored hotspot; the user presses E or taps the action button. Optional R3F pointer picking may supplement these controls. Objects should expose focusable accessible equivalents in a separate HTML interaction list; keyboard and screen-reader users should not require picking in 3D space.
 
-A click/tap sends a typed **inspect** event; the narrative engine returns effects; the renderer animates cues. A renderer must never modify flags directly.
+An action input sends a typed **inspect** event; the narrative engine returns effects; the renderer animates cues. A renderer must never modify flags directly.
 
 ### Camera
-Keep a small set of authored camera poses. Animate transitions with a bounded interpolation (time, cancellation on unmount, reduced-motion shortcut). Do not introduce full camera-orbit freedoms if they harm scene composition or hit targeting.
+The camera follows the avatar with smoothed orbit and sensible distance/pitch limits, and avoids geometry occlusion. Transition briefly to authored cinematic poses for story moments; honor reduced-motion settings.
 
 ### Fallbacks
 - Detect WebGL capability or catch canvas initialization/render failures.
@@ -293,7 +294,7 @@ Targets must be verified in browsers, not asserted from source code:
 - Aim for meaningful first screen within ~3 seconds on normal broadband.
 - Prefer compressed GLBs, limited transparent particles, sensible shadow use, small texture atlases and fewer draw calls; profile before optimizing.
 - Dispose three.js geometry/material resources appropriately when scenes are unmounted.
-- A slow or broken GLB cannot cause a blank game.
+- A slow or broken GLB cannot cause a blank game. Use authored realistic assets for the final art pass; a graybox is not visually acceptable as final.
 - The story remains navigable offline from generation services; a full offline downloadable build is a later deliverable.
 
 ## 10. Test architecture and release gates
@@ -323,7 +324,7 @@ Targets must be verified in browsers, not asserted from source code:
 A single simple check is enough: install, typecheck, lint, unit tests, production build. A lightweight Playwright smoke test can follow. Avoid elaborate pipelines before test coverage exists.
 
 ### Exit criteria for first vertical slice
-A reader can inspect a placeholder magical object, see an authored dialogue choice, make it, see the forest change and reload without losing the outcome. The scene works in a desktop browser, has a touch-accessible path and requires no model API key.
+A player can move a visible humanoid in third person, orbit the camera, collide with ground/obstacles, approach and inspect a magical object, choose an authored dialogue option, see the forest change and reload without losing the outcome. The scene works in a desktop browser, has a touch-accessible path and requires no model API key.
 
 ### Final birthday release gate
 All P0 items in docs/PRODUCT_SPEC.md and docs/PRODUCTION_PLAN.md must pass. No new feature work after the November 23 freeze unless fixing a release blocker.
@@ -332,7 +333,7 @@ All P0 items in docs/PRODUCT_SPEC.md and docs/PRODUCTION_PLAN.md must pass. No n
 
 - **ADR-001:** Static client app instead of agent backend (less cost, more reliability).
 - **ADR-002:** Pure story engine separate from Three.js (allows story revision and fallback).
-- **ADR-003:** Guided cinematic movement instead of free-roaming character controller (better authored pacing and mobile UX).
+- **ADR-003:** Third-person controllable character and follow/orbit camera in a small authored forest (exploration feel without full open world).
 - **ADR-004:** Imported GLB/procedural fallback rather than relying on live provider worlds (portability and predictable execution).
 - **ADR-005:** Versioned local save without accounts (privacy, time-to-ship; explicit portability limitation).
 
