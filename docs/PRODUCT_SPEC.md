@@ -1,6 +1,7 @@
 # SAGE — THE GUARDIAN FAIRY
 ## Product Requirements & Experience Specification
-**Version:** 1.0 (planning baseline, not story canon)  
+**Version:** 1.1 (third-person experience revision; not story canon)
+**Important:** `docs/THIRD_PERSON_DIRECTION.md` overrides earlier point-and-click/guided-camera assumptions; Sage is a third-person walkable adventure.  
 **Date:** November 15, 2026  
 **Release:** November 24, 2026  
 **Owner:** Author and creator  
@@ -39,7 +40,7 @@ When I build a world, I want to understand scene graphs, assets, rendering, game
 ## 3. What the gift contains
 
 1. **The manuscript:** An original short story written and revised by the author, targeting 10–20 designed pages (approximately 4,000–5,000 words as a working estimate; final pagination depends on layout). A complete emotional arc and a deliberate ending matter more than a particular word count.
-2. **The playable companion:** A 10–15 minute web experience, accessible by URL or QR card, with a 3D forest, a light narrative prologue, discoveries, meaningful player choice, a visible consequence, and a conclusion.
+2. **The playable companion:** A 10–15 minute web experience, accessible by URL or QR card, with a realistic, third-person **walkable** 3D forest, a visible controllable adult female character, a light narrative prologue, discoveries, meaningful player choice, a visible consequence, and a conclusion.
 3. **The dedication:** A separate personal message in the physical book and in the digital experience, deliberately outside the fictional canon.
 4. **The keepsake:** Exportable/printable story, preserved source and game assets, and an experience designed for revisiting rather than expiring with API credits.
 
@@ -81,14 +82,14 @@ Every interactive object should justify its presence by revealing character, enr
 **Wonder with unease.** The forest is beautiful but not a theme park; it has intentions and secrets.  
 **Readable composition.** Fewer carefully lit focal points are preferable to dense asset clutter.  
 **Change communicates meaning.** Light, wind, sound, movement and spatial framing react to narrative events.  
-**Avoid premature character animation.** Use guided perspective and camera movement for the first release. A fully rigged walking avatar is not a prerequisite.
+**Avoid premature character animation.** Use guided perspective and camera movement for the first release. A rigged walking avatar with believable idle/walk/run animation and movement controls is now a birthday-release requirement.
 
 Working motifs (not established lore): marginal notes, paper fibers, luminous motes, bark, roots, soft gold against deep blue/green, patterns that evoke remembrance. These are art-direction proposals, not canon.
 
 ### Interface principles
 The interface should resemble a beautiful book brought to life—not a game dashboard. Large legible typography, restrained controls, meaningful animations, no constant floating HUD. Use a contextual **Inspect** cue, a minimal journal, a clear menu and a visible way to pause or return. Mobile is first-class.
 
-The camera is intentionally guided. Players click or tap points of interest. We will not build an open-world movement system, combat or physics puzzles for the birthday.
+The camera smoothly follows an avatar in third person with orbit control. Players walk/run through the scene and inspect nearby points of interest via E or tap. We do not build a huge open-world map, combat or physics puzzles for the birthday.
 
 ### Sound
 Sound is optional and **off until user interaction**. Ambient layers can increase presence, but the game must remain fully understandable without audio. Provide mute and reduced-motion controls. All music must be original or correctly licensed.
@@ -177,7 +178,7 @@ The recipient can tell what is happening, why her actions matter, and when the e
 - Aim for responsive 30 FPS on a typical recent phone during interactive scenes, and 60 FPS where practical on desktop.
 - Aim for a first meaningful screen within approximately 3 seconds on ordinary broadband; progressive load for the 3D scene.
 - Start with a compressed scene asset budget of about 10–15 MB, to be revised after actual mobile tests.
-- Optimize actual bottlenecks rather than implementing an elaborate performance framework up front.
+- Optimize actual bottlenecks rather than implementing an elaborate performance framework up front. Prioritize desktop visual fidelity and reduce effects/assets on mobile.
 
 ### Security and privacy
 A private GitHub repository does **not** make a deployed Vercel URL private. The birthday game should include only the material the recipient is meant to see. An unlisted URL is convenience, not access control. Do not expose personal contact details, secrets, unpublished prose, or private photos without explicit consent.
