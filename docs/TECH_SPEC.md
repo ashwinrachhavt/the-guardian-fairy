@@ -1,7 +1,7 @@
 # SAGE — THE GUARDIAN FAIRY
 ## Technical Design & Engineering Specification
 **Version:** 1.1 — third-person scope revision
-**Precedence:** `docs/THIRD_PERSON_DIRECTION.md` overrides former guided-camera, no-avatar and no-physics statements.  
+**Precedence:** `docs/THIRD_PERSON_DIRECTION.md`, `docs/VISUAL_ART_DIRECTION.md`, and `docs/THIRD_PERSON_IMPLEMENTATION.md` override former guided-camera, no-avatar and no-physics statements. `docs/CLAUDE_TECH_ART_SPIKE.md` is the canonical first execution and review contract.  
 **Date:** November 15, 2026  
 **Target release:** November 24, 2026  
 **Audience:** Author, engineer, Claude Code  
