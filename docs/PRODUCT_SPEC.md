@@ -1,7 +1,7 @@
 # SAGE — THE GUARDIAN FAIRY
 ## Product Requirements & Experience Specification
 **Version:** 1.1 (third-person experience revision; not story canon)
-**Important:** `docs/THIRD_PERSON_DIRECTION.md` overrides earlier point-and-click/guided-camera assumptions; Sage is a third-person walkable adventure.  
+**Important:** `docs/THIRD_PERSON_DIRECTION.md` overrides earlier point-and-click/guided-camera assumptions; Sage is a third-person walkable adventure. `docs/VISUAL_ART_DIRECTION.md` defines the required in-engine visual approval, and `docs/THIRD_PERSON_IMPLEMENTATION.md` defines movement/physics acceptance.  
 **Date:** November 15, 2026  
 **Release:** November 24, 2026  
 **Owner:** Author and creator  
