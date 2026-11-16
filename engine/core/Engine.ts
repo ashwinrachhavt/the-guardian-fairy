@@ -1,0 +1,129 @@
+/**
+ * Renderer, post pipeline and the frame loop. WebGPU first; three falls back to WebGL 2 on its own, and
+ * `forceWebGL` makes the fallback testable. Pattern follows Island's core/Engine.ts (MIT).
+ */
+import * as THREE from 'three/webgpu';
+import { pass } from 'three/tsl';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import type { Knobs } from './quality';
+
+export type Updater = (dt: number, elapsed: number) => void;
+
+export type FrameStats = {
+  backend: 'webgpu' | 'webgl2';
+  fps: number;
+  frameMsP95: number;
+  drawCalls: number;
+  triangles: number;
+  /** frames rendered since start */
+  frames: number;
+};
+
+const MAX_DT = 1 / 15;
+const FRAME_WINDOW = 240;
+
+export class Engine {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(55, 16 / 9, 0.1, 2000);
+  private readonly pipeline: THREE.RenderPipeline;
+  private readonly updaters: Updater[] = [];
+  private readonly frameMs: number[] = [];
+  private readonly resizeObserver: ResizeObserver;
+  private lastTime = -1;
+  elapsed = 0;
+  frames = 0;
+  /** main-thread ms spent in the last frame's updates and render submission */
+  cpuMs = 0;
+  /** stops world time for deterministic captures; rendering continues */
+  frozen = false;
+
+  private constructor(
+    readonly renderer: THREE.WebGPURenderer,
+    private readonly container: HTMLElement,
+    private readonly knobs: Knobs,
+  ) {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.9;
+    renderer.shadowMap.enabled = knobs.shadows;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
+    container.appendChild(renderer.domElement);
+    renderer.domElement.style.display = 'block';
+
+    this.pipeline = new THREE.RenderPipeline(renderer);
+    const scenePass = pass(this.scene, this.camera);
+    const color = scenePass.getTextureNode('output');
+    this.pipeline.outputNode = knobs.bloom ? color.add(bloom(color, 0.18, 0.35, 0.9)) : color;
+
+    this.resizeObserver = new ResizeObserver(() => this.resize());
+    this.resizeObserver.observe(container);
+    this.resize();
+  }
+
+  static async create(container: HTMLElement, knobs: Knobs, forceWebGL: boolean): Promise<Engine> {
+    const renderer = new THREE.WebGPURenderer({ antialias: true, forceWebGL, powerPreference: 'high-performance' });
+    await renderer.init();
+    return new Engine(renderer, container, knobs);
+  }
+
+  get backend(): FrameStats['backend'] {
+    const b = this.renderer.backend as unknown as { isWebGPUBackend?: boolean };
+    return b.isWebGPUBackend ? 'webgpu' : 'webgl2';
+  }
+
+  onUpdate(fn: Updater) {
+    this.updaters.push(fn);
+  }
+
+  start() {
+    void this.renderer.setAnimationLoop((now: number) => this.frame(now));
+  }
+
+  private frame(nowMs: number) {
+    const now = nowMs / 1000;
+    const rawDt = this.lastTime < 0 ? 1 / 60 : now - this.lastTime;
+    this.lastTime = now;
+    const dt = Math.min(rawDt, MAX_DT);
+    if (!this.frozen) this.elapsed += dt;
+    const t0 = performance.now();
+    for (const fn of this.updaters) fn(this.frozen ? 0 : dt, this.elapsed);
+    this.pipeline.render();
+    this.frames++;
+    this.frameMs.push(rawDt * 1000);
+    if (this.frameMs.length > FRAME_WINDOW) this.frameMs.shift();
+    this.cpuMs = performance.now() - t0;
+  }
+
+  stats(): FrameStats {
+    const sorted = [...this.frameMs].sort((a, b) => a - b);
+    const mean = sorted.reduce((s, v) => s + v, 0) / Math.max(1, sorted.length);
+    const info = this.renderer.info.render;
+    return {
+      backend: this.backend,
+      fps: mean > 0 ? 1000 / mean : 0,
+      frameMsP95: sorted[Math.floor(sorted.length * 0.95)] ?? 0,
+      drawCalls: info.drawCalls,
+      triangles: info.triangles,
+      frames: this.frames,
+    };
+  }
+
+  private resize() {
+    const w = Math.max(1, this.container.clientWidth);
+    const h = Math.max(1, this.container.clientHeight);
+    const ratio = Math.min(window.devicePixelRatio || 1, this.knobs.maxPixelRatio) * this.knobs.renderScale;
+    this.renderer.setPixelRatio(ratio);
+    this.renderer.setSize(w, h, false);
+    this.renderer.domElement.style.width = '100%';
+    this.renderer.domElement.style.height = '100%';
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  dispose() {
+    void this.renderer.setAnimationLoop(null);
+    this.resizeObserver.disconnect();
+    this.pipeline.dispose();
+    this.renderer.dispose();
+    this.renderer.domElement.remove();
+  }
+}

@@ -1,0 +1,72 @@
+/**
+ * Launches the installed Chrome for the harness scripts: GPU on, never throttled, pointer lock stubbed.
+ * Headless by default; HEADED=1 opens a window. BASE_URL points at a running server (default: pnpm dev).
+ */
+import { chromium, type Browser, type Page } from 'playwright-core';
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+
+export const ROOT = join(import.meta.dirname, '..', '..');
+export const BASE_URL = process.env.BASE_URL ?? 'http://localhost:3100';
+export const VIEWPORT = { width: 1920, height: 1080 };
+
+export type Session = { browser: Browser; console: string[]; newPage(): Promise<Page> };
+
+export async function launch(): Promise<Session> {
+  const browser = await chromium.launch({
+    channel: 'chrome',
+    headless: process.env.HEADED !== '1',
+    args: [
+      '--enable-unsafe-webgpu',
+      '--enable-gpu',
+      '--ignore-gpu-blocklist',
+      '--disable-background-timer-throttling',
+      '--disable-renderer-backgrounding',
+      '--disable-backgrounding-occluded-windows',
+      '--mute-audio',
+    ],
+  });
+  const lines: string[] = [];
+  let current: Page | null = null;
+  // a fresh page per capture: each game holds a GPU device, and headless Chrome runs out after a few navigations
+  const newPage = async () => {
+    await current?.close();
+    const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+    page.on('console', (m) => {
+      if (m.type() === 'error' || m.type() === 'warning') lines.push(`[${m.type()}] ${m.text()}`);
+    });
+    page.on('pageerror', (e) => lines.push(`[pageerror] ${e.message}`));
+    await page.addInitScript(() => {
+      Element.prototype.requestPointerLock = function () {
+        return Promise.resolve();
+      } as typeof Element.prototype.requestPointerLock;
+    });
+    return (current = page);
+  };
+  return { browser, console: lines, newPage };
+}
+
+/** open the game with test params and wait until it has rendered `frames` frames */
+export async function openGame(page: Page, query: Record<string, string>, frames = 90) {
+  const q = new URLSearchParams({ debug: '1', test: '1', hud: '0', ...query });
+  await page.goto(`${BASE_URL}/?${q}`, { waitUntil: 'load' });
+  try {
+    await page.waitForFunction((n) => (window.__sage?.stats().frames ?? 0) >= n, frames, { timeout: 60_000 });
+  } catch (err) {
+    const state = await page.evaluate(() => ({
+      text: document.body.innerText.slice(0, 200),
+      sage: typeof window.__sage,
+      stats: window.__sage?.stats(),
+      visibility: document.visibilityState,
+      webgpu: 'gpu' in navigator,
+    }));
+    throw new Error(`game did not render ${frames} frames: ${JSON.stringify(state)}`, { cause: err });
+  }
+}
+
+export function outDir(kind: 'shots' | 'perf'): string {
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const dir = join(ROOT, 'artifacts', kind, stamp);
+  mkdirSync(dir, { recursive: true });
+  return dir;
+}

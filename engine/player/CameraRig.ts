@@ -1,0 +1,150 @@
+/**
+ * Third-person camera (DESIGN_SYSTEM §5). Adapted from Island's player/CameraRig.ts (MIT,
+ * github.com/starknightt/island): lagging pivot, shoulder offset, ease-behind after idle look, spring-arm pull-in.
+ * Modes: follow (play), orbit and pose (harness captures and authored shots).
+ */
+import * as THREE from 'three/webgpu';
+import type { Intent } from '../core/Input';
+
+export type CameraWorld = {
+  groundAt(x: number, z: number): number;
+  /** distance along a ray to the first obstacle, or Infinity */
+  raycast(from: THREE.Vector3, dir: THREE.Vector3, maxDist: number): number;
+};
+
+export type CameraMode =
+  | { kind: 'follow' }
+  | { kind: 'orbit'; center: THREE.Vector3; distance: number; speed: number }
+  | { kind: 'pose'; position: THREE.Vector3; target: THREE.Vector3 };
+
+export const CAMERA_TUNING = {
+  distance: 3.2,
+  minDistance: 1.6,
+  maxDistance: 6,
+  pivotHeight: 1.45,
+  shoulder: 0.38,
+  fov: 55,
+  minPitch: THREE.MathUtils.degToRad(-10),
+  maxPitch: THREE.MathUtils.degToRad(55),
+  recenterAfterSeconds: 2,
+  recenterMaxAngle: 1.1,
+};
+
+const back = new THREE.Vector3();
+const right = new THREE.Vector3();
+const up = new THREE.Vector3();
+const scratch = new THREE.Vector3();
+const pivot = new THREE.Vector3();
+/** extra collision rays round the camera (right, up; m) so a trunk just beside the line of sight can't fill the frame */
+const WHISKERS: readonly (readonly [number, number])[] = [[0.3, 0], [-0.3, 0], [0, 0.2], [0, -0.2]];
+
+export class CameraRig {
+  mode: CameraMode = { kind: 'follow' };
+  yaw = 0;
+  pitch = 0.18;
+  distance = CAMERA_TUNING.distance;
+  private currentDistance = CAMERA_TUNING.distance;
+  private readonly smoothPivot = new THREE.Vector3();
+  private snapNext = true;
+  private secondsSinceLook = 10;
+
+  constructor(
+    readonly camera: THREE.PerspectiveCamera,
+    private readonly world: CameraWorld,
+  ) {
+    camera.fov = CAMERA_TUNING.fov;
+    camera.updateProjectionMatrix();
+  }
+
+  /** place the follow camera behind a heading with no smoothing on the next frame */
+  snapBehind(yaw: number) {
+    this.yaw = yaw;
+    this.pitch = 0.18;
+    this.snapNext = true;
+  }
+
+  update(dt: number, intent: Intent, playerPos: THREE.Vector3, playerSpeed: number, playerHeading: number) {
+    const cam = this.camera;
+    const mode = this.mode;
+    if (mode.kind === 'pose') {
+      cam.position.copy(mode.position);
+      cam.lookAt(mode.target);
+      return;
+    }
+    this.yaw += intent.lookX;
+    this.pitch = THREE.MathUtils.clamp(this.pitch + intent.lookY, CAMERA_TUNING.minPitch, CAMERA_TUNING.maxPitch);
+    this.secondsSinceLook = Math.abs(intent.lookX) + Math.abs(intent.lookY) > 1e-4 ? 0 : this.secondsSinceLook + dt;
+
+    if (mode.kind === 'orbit') {
+      this.yaw += mode.speed * dt;
+      this.placeAround(mode.center, mode.distance);
+      cam.lookAt(mode.center);
+      return;
+    }
+
+    this.distance = THREE.MathUtils.clamp(this.distance + intent.zoom * 0.4, CAMERA_TUNING.minDistance, CAMERA_TUNING.maxDistance);
+    const wanted = this.distance * (1 + Math.min(playerSpeed, 4) * 0.03);
+    const target = scratch.copy(playerPos).setY(playerPos.y + CAMERA_TUNING.pivotHeight);
+    if (this.snapNext) {
+      this.smoothPivot.copy(target);
+      this.currentDistance = wanted;
+      this.snapNext = false;
+    }
+    // ease round behind the direction of travel once the player stops steering the camera
+    if (this.secondsSinceLook > CAMERA_TUNING.recenterAfterSeconds && playerSpeed > 0.5) {
+      const d = Math.atan2(Math.sin(playerHeading - this.yaw), Math.cos(playerHeading - this.yaw));
+      // only when she walks roughly away from the camera: recentring on a strafe makes her run in circles
+      if (Math.abs(d) < CAMERA_TUNING.recenterMaxAngle) this.yaw += d * (1 - Math.exp(-dt * 0.6 * Math.min(playerSpeed, 4)));
+    }
+    // the pivot lags the player, more horizontally than vertically, so starts and stops read in frame
+    const kH = 1 - Math.exp(-dt * 7);
+    const kV = 1 - Math.exp(-dt * 5);
+    this.smoothPivot.x += (target.x - this.smoothPivot.x) * kH;
+    this.smoothPivot.z += (target.z - this.smoothPivot.z) * kH;
+    this.smoothPivot.y += (target.y - this.smoothPivot.y) * kV;
+
+    const cp = Math.cos(this.pitch);
+    back.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp).normalize();
+    right.set(Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    pivot.copy(this.smoothPivot).addScaledVector(right, CAMERA_TUNING.shoulder);
+
+    let free = this.groundLimitedDistance(wanted);
+    free = Math.min(free, Math.max(0.6, this.world.raycast(pivot, back, wanted) - 0.3));
+    up.crossVectors(right, back).normalize();
+    for (const [sx, sy] of WHISKERS) {
+      const end = scratch.copy(back).multiplyScalar(wanted).addScaledVector(right, sx).addScaledVector(up, sy);
+      const len = end.length();
+      const hit = this.world.raycast(pivot, end.normalize(), len);
+      if (hit < len) free = Math.min(free, Math.max(0.6, (hit / len) * wanted - 0.25));
+    }
+    // pull in fast, ease back out slowly
+    const k = free < this.currentDistance ? 1 - Math.exp(-dt * 25) : 1 - Math.exp(-dt * 3);
+    this.currentDistance += (free - this.currentDistance) * k;
+    cam.position.copy(pivot).addScaledVector(back, this.currentDistance);
+    cam.position.y = Math.max(cam.position.y, this.world.groundAt(cam.position.x, cam.position.z) + 0.3);
+    cam.lookAt(scratch.copy(pivot).setY(pivot.y - 0.05));
+  }
+
+  private groundLimitedDistance(wanted: number): number {
+    const steps = 16;
+    for (let i = 1; i <= steps; i++) {
+      const d = (wanted * i) / steps;
+      const x = pivot.x + back.x * d;
+      const y = pivot.y + back.y * d;
+      const z = pivot.z + back.z * d;
+      if (y < this.world.groundAt(x, z) + 0.35) return Math.max(0.6, d - wanted / steps);
+    }
+    return wanted;
+  }
+
+  private placeAround(center: THREE.Vector3, distance: number) {
+    const cp = Math.cos(this.pitch);
+    this.camera.position.set(
+      center.x - Math.sin(this.yaw) * cp * distance,
+      center.y + Math.sin(this.pitch) * distance,
+      center.z + Math.cos(this.yaw) * cp * distance,
+    );
+    const g = this.world.groundAt(this.camera.position.x, this.camera.position.z);
+    this.camera.position.y = Math.max(this.camera.position.y, g + 0.4);
+  }
+}

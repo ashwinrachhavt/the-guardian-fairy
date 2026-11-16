@@ -32,7 +32,7 @@ Core document, loaded every session. It defines how code is written, how the env
 
 ## 2. Reproducible environment
 
-- **Node:** the version in `.nvmrc` (Node 22 LTS). Package manager: **pnpm**, version pinned in `package.json#packageManager`. Never use npm or yarn.
+- **Node:** the version in `.nvmrc` (Node 24). Package manager: **pnpm**, version pinned in `package.json#packageManager`. Never use npm or yarn.
 - **Exact versions:** no `^` or `~` in `package.json`. Lockfile committed. Upgrades happen only in a dedicated commit.
 - **Env vars**, all listed in `.env.example`, never committed with values:
   - `AI_PROVIDER`
@@ -53,8 +53,8 @@ Core document, loaded every session. It defines how code is written, how the env
 | `pnpm test` | Vitest unit tests |
 | `pnpm shots` | Playwright: opens fixed camera spots × times of day × tiers and writes PNGs to `artifacts/shots/<timestamp>/` |
 | `pnpm perf` | Playwright: frame time p50/p95/p99, draw calls, triangles per spot and tier, written to `artifacts/perf/` |
-| `pnpm playthrough` | Playwright: scripted full run using the debug API, asserting every chapter completes |
-| `pnpm assets:build` | Raw sources in `assets-src/` → optimized runtime files in `public/assets/` (KTX2, meshopt, Ogg) |
+| `pnpm playthrough` (from P08) | Playwright: scripted full run using the debug API, asserting every chapter completes |
+| `pnpm assets:build` (from P03) | Raw sources in `assets-src/` → optimized runtime files in `public/assets/` (KTX2, meshopt, Ogg) |
 
 - **Deterministic URLs** for testing and screenshots. These are honored in dev and preview, and ignored in production unless `?debug=1`:
   - `?scene=bookstore|forest`

@@ -1,0 +1,150 @@
+/**
+ * Boots the engine for a scene and wires input, world, player, camera and lighting into one frame loop.
+ * The only engine entry point the React layer calls.
+ */
+import { Engine, type FrameStats } from './core/Engine';
+import { Input, type Intent } from './core/Input';
+import { Assets } from './core/assets';
+import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/params';
+import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
+import { Lighting } from './sky/Lighting';
+import { buildTestField } from './world/testField';
+import { buildTestFieldScene } from './world/TestFieldScene';
+import { Colliders } from './world/Colliders';
+import { Player, type ClipInfo, type Ground } from './player/Player';
+import { CameraRig, type CameraWorld } from './player/CameraRig';
+
+export type GameStatus =
+  | { kind: 'loading'; step: string }
+  | { kind: 'ready'; backend: FrameStats['backend']; tier: string; gpu: string }
+  | { kind: 'error'; message: string };
+
+export type GameHandle = {
+  /** present when ?debug=1 (or in dev); the React layer publishes it as window.__sage for the mounted game only */
+  debug: DebugApi | null;
+  dispose(): void;
+};
+
+export type DebugApi = {
+  params: Params;
+  spots: string[];
+  teleport(spot: string): boolean;
+  setTimeOfDay(tod: TimeOfDay): void;
+  walk(seconds: number, intent: Partial<Intent>): void;
+  freeze(on: boolean): void;
+  state(): { position: number[]; heading: number; speed: number; tod: TimeOfDay; cameraYaw: number };
+  stats(): FrameStats & { cpuMs: number; tier: string; gpu: string };
+};
+
+declare global {
+  interface Window {
+    __sage?: DebugApi;
+  }
+}
+
+const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, zoom: 0 };
+
+export async function startGame(container: HTMLElement, onStatus: (s: GameStatus) => void): Promise<GameHandle> {
+  const params = readParams(window.location.search, process.env.NODE_ENV === 'production');
+  const gpu = cleanGpuName(webglRendererName());
+  const tier = params.tier ?? (params.test ? 'high' : guessTier(gpu));
+  const knobs = KNOBS[tier];
+
+  onStatus({ kind: 'loading', step: 'Waking the renderer' });
+  const engine = await Engine.create(container, knobs, params.forceWebGL);
+  const assets = new Assets(engine.renderer);
+
+  onStatus({ kind: 'loading', step: 'Growing the forest' });
+  const layout = buildTestField();
+  const colliders = new Colliders([...layout.boulders, ...layout.trunks]);
+  const ground: Ground = {
+    heightAt: (x, z) => layout.heightfield.heightAt(x, z),
+    resolve: (x, z, r) => colliders.resolve(x, z, r),
+    contains: (x, z, margin) => layout.heightfield.contains(x, z, margin),
+  };
+  const [world, character, clipInfo] = await Promise.all([
+    buildTestFieldScene(layout, assets),
+    assets.loadGLTF('/assets/character/placeholder-hero.glb'),
+    fetch('/assets/character/placeholder-hero.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
+  ]);
+  engine.scene.add(world);
+
+  const lighting = new Lighting(engine.scene, knobs.shadowMapSize, knobs.shadows);
+  let tod: TimeOfDay = params.tod;
+  lighting.apply(tod, engine.renderer);
+
+  const player = new Player(character, clipInfo);
+  engine.scene.add(player.root);
+  const cameraWorld: CameraWorld = {
+    groundAt: (x, z) => layout.heightfield.heightAt(x, z),
+    raycast: (from, dir, maxDist) => {
+      const horizontal = Math.hypot(dir.x, dir.z);
+      if (horizontal < 1e-3) return Infinity;
+      const xz = colliders.raycastXZ(from.x, from.z, dir.x, dir.z, maxDist * horizontal, 0.15);
+      return xz / horizontal;
+    },
+  };
+  const rig = new CameraRig(engine.camera, cameraWorld);
+  const input = new Input(engine.renderer.domElement, !params.test);
+
+  const teleport = (name: string) => {
+    const spot = layout.spots[name];
+    if (!spot) return false;
+    player.place(spot.x, spot.z, spot.yaw, ground);
+    rig.snapBehind(spot.yaw);
+    return true;
+  };
+  teleport(params.spot && layout.spots[params.spot] ? params.spot : 'spawn');
+  engine.frozen = params.freeze;
+
+  engine.onUpdate((dt) => {
+    const intent = dt > 0 ? input.read(dt) : IDLE_INTENT;
+    player.update(dt, intent, rig.yaw, ground);
+    rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
+    lighting.follow(player.position);
+  });
+
+  let debugApi: DebugApi | null = null;
+  if (params.debug) {
+    debugApi = {
+      params,
+      spots: Object.keys(layout.spots),
+      teleport,
+      setTimeOfDay: (next) => {
+        if (!TIMES_OF_DAY.includes(next)) throw new Error(`unknown time of day ${next}`);
+        tod = next;
+        lighting.apply(tod, engine.renderer);
+      },
+      walk: (seconds, intent) => {
+        input.scripted = { secondsLeft: seconds, intent };
+      },
+      freeze: (on) => {
+        engine.frozen = on;
+      },
+      state: () => ({
+        position: player.position.toArray(),
+        heading: player.heading,
+        speed: player.speed,
+        tod,
+        cameraYaw: rig.yaw,
+      }),
+      stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu }),
+    };
+  }
+
+  // compile shaders before the first visible frame so the player never sees a hitch
+  onStatus({ kind: 'loading', step: 'Warming the light' });
+  await engine.renderer.compileAsync(engine.scene, engine.camera);
+  engine.start();
+  onStatus({ kind: 'ready', backend: engine.backend, tier, gpu });
+
+  return {
+    debug: debugApi,
+    dispose() {
+      input.dispose();
+      assets.dispose();
+      engine.dispose();
+    },
+  };
+}
+

@@ -20,7 +20,9 @@ The architecture for the product in `../PRODUCT_SPEC.md`, built under `../CODING
 | Tests | Vitest (unit), Playwright (shots, perf, playthrough) | |
 | Asset tools | `@gltf-transform/*`, `meshoptimizer`, `ktx2-encoder`, `sharp`, Blender (CLI) for the Rocketbox conversion | Same toolchain as Island. |
 
-Versions are pinned exactly at scaffold time (Packet 1) and recorded here.
+Versions pinned in P01 (2026-11-16): Next.js 16.4.6, React 19.3.1, three 0.187.0, TypeScript 6.0.3, Vitest 5.1.0, ESLint 10.15.0 with eslint-config-next 16.4.6, playwright-core 1.65.1, Node 24, pnpm 10.18.3.
+
+TypeScript stays on 6.x because typescript-eslint does not support TypeScript 7 yet. Revisit when it does.
 
 ## 2. Repository layout
 

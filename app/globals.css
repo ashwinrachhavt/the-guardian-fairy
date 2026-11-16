@@ -1,0 +1,20 @@
+:root {
+  --moss-900: #1f2a1c;
+  --moss-600: #4a5d3a;
+  --sage-300: #a7b79a;
+  --mist-100: #eceeea;
+  --parchment-50: #f5eedd;
+  --ember-300: #f2c46d;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--moss-900);
+  color: var(--mist-100);
+  font-family: var(--font-body), Georgia, serif;
+}

@@ -80,7 +80,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 - Damped follow, with the time constant given in seconds (never per frame). Spring-arm obstruction pull-in. Never clip through trees.
 - Gentle auto-recenter behind Sage after 2 s of no mouse input while moving.
 - **Authored shots:** each healing, the transformation, the den reveal and dawn use a scripted camera move of 3–8 s, with ease-in-out and letterbox bars. Control returns smoothly.
-- **Movement:** walk 1.6 m/s, run 3.6 m/s (Shift). Acceleration is about 0.25 s, so movement has weight and never snaps. No jump. Footsteps are synced to the animation.
+- **Movement:** walk 1.4 m/s, run 4.0 m/s (Shift). Acceleration is about 0.25 s, so movement has weight and never snaps. No jump. Footsteps are synced to the animation.
 
 ## 6. Characters
 
@@ -214,3 +214,4 @@ Each spot is shot at its chapter time of day.
 ## Change log
 
 - 2026-11-16: v1 of the design system from the planning grill.
+- 2026-11-16 (P01): walk 1.6 → 1.4 m/s and run 3.6 → 4.0 m/s, to match the authored stride of the walk and jog clips so feet don't slide.

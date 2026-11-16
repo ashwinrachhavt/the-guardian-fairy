@@ -1,0 +1,7 @@
+{
+  "assets": [
+    { "path": "public/assets/character/placeholder-hero.glb", "source": "https://github.com/starknightt/island/blob/master/public/assets/character/hero.glb", "author": "Microsoft Rocketbox (MIT) via Island (MIT); animations Quaternius (CC0)", "licence": "MIT + CC0", "bytes": 4404000, "approvedForRelease": false, "note": "placeholder until P02 builds Sage" },
+    { "path": "public/assets/tex/forest_ground_04/diff_1k.jpg", "source": "https://polyhaven.com/a/forest_ground_04", "author": "Poly Haven", "licence": "CC0", "bytes": 561800, "approvedForRelease": true },
+    { "path": "public/assets/tex/forest_ground_04/rough_1k.jpg", "source": "https://polyhaven.com/a/forest_ground_04", "author": "Poly Haven", "licence": "CC0", "bytes": 360700, "approvedForRelease": true }
+  ]
+}
