@@ -1,0 +1,19 @@
+# deps / build
+node_modules/
+.next/
+out/
+dist/
+*.tsbuildinfo
+.vercel/
+
+# env
+.env*
+!.env.example
+
+# private and raw material: never commit
+references/
+assets-src/
+artifacts/
+
+# os
+.DS_Store

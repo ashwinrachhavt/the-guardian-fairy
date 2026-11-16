@@ -1,0 +1,111 @@
+# Decisions Log — v2 (planning grill, 2026-11-16)
+
+**Status:** Approved by the author in the planning session of 2026-11-16. This file supersedes every conflicting statement in `docs/archive/v1/` (including the Hollowing draft). Where an older doc disagrees, this file wins. When a decision changes, edit its row, set the status, and add a line to the change log at the bottom. Do not delete history.
+
+Legend: **A** = approved by the author · **C** = Claude's call (author delegated code, architecture and asset selection) · **P** = provisional, author may still change.
+
+---
+
+## 1. The gift
+
+| # | Decision | Status |
+|---|---|---|
+| G1 | The gift is for the author's girlfriend, Sage, on her 27th birthday. She grew up in Bryson City, NC, near Deep Creek, and studied higher education, social justice and communications. | A |
+| G2 | Two deliverables: (1) a deployed browser game on Vercel; (2) a ~5,000-word short story written entirely by the author. | A |
+| G3 | **Hard deadline Nov 24, 2026. Game freeze target: Nov 22.** The story is outside the build and the author finishes it by Nov 24. The game does not contain the story text. | A |
+| G4 | Primary device: her Mac laptop. Secondary: her older Windows laptop (must be playable, can look lower-tier). Phones are out of scope. | A |
+| G5 | Quality bar: "feels like a real PlayStation game", achieved through camera, light, sound and pacing in a small space, not map size. Nothing may feel broken or amateur. | A |
+| G6 | Visual references the author chose: **Michi-Neko** (https://c1t1zen1.github.io/Michi-Neko-The-Cat-Philosophers-Path/, MIT) for warmth, density and the explorable valley; **Island** (https://starknightt.github.io/island/, MIT) for realistic third-person rendering, day cycle and sound. | A |
+
+## 2. Story canon (supersedes `story/CANON.md` where they differ)
+
+| # | Decision | Status |
+|---|---|---|
+| S1 | Fictional Sage is **27** (supersedes 23 / 22). She works in a bookstore. She resembles the real Sage. | A |
+| S2 | Granny is based on Sage's real, late grandmother. Her illness is **not named**. The story only hints at her forgetting and at her vanishing suddenly in old age. | A |
+| S3 | People lost to the forest become part of its consciousness. Granny gave herself to the forest to hold its remaining memories together. The forest is the one place she was understood whole. | A |
+| S4 | **The Hollowing**: the forest is forgetting itself. Water forgets how to flow, trees turn to glass, animals forget their own voices (they are swapped). Its fragmented state mirrors Granny's fragmented memory, so Sage's healing is also tenderness toward her grandmother's mind. | A |
+| S5 | **Bigfoot** was once the keeper of the forest's memories. In the logging era (c. 1900–1930s, when Deep Creek and the Smokies were clear-cut) he trusted the timber men and showed them the old paths; they used those paths to cut the forest down. Hurt, he began **hoarding** memories to protect them. The hoarding caused the Hollowing. | A |
+| S6 | Granny's sacrifice woke the forest for a brief moment, but it was not enough and it lost its sentience again. **That brief awakening is what reached Sage** (the dream). This answers "why now" and "why Sage". | A |
+| S7 | Granny's birthday is also the anniversary of her disappearance. The night sequence happens on that day. | A |
+| S8 | The cryptic note arrives inside **Granny's old book, found in the bookstore's donation box** at closing time. This is the "bookstore incident". The "bookstore shadow" idea is cut. | A |
+| S9 | Sage transforms into a forest fairy when the river heals (end of Chapter 1). She wears grounded Appalachian "witchy" clothes from then on. **No wings.** | A |
+| S10 | The climax has **no fight**. Sage tracks Bigfoot to his den, full of stolen memories glowing in glass. She offers him a memory, shows him memories live by being shared, he releases them, color floods back, and Granny appears and blesses her. | A |
+| S11 | Covenant: Sage keeps her memory but shares it; the forest now holds it too and she becomes its guardian. She is not erased, but she is bound. | A |
+| S12 | Granny's signature details: flower = **Catawba rhododendron** (blooms at every healing); phrase = **"Listen with your whole heart."**; bird = **Carolina chickadee** (Granny's messenger, the player's guide). | A |
+| S13 | Granny's folk tale about the keeper who trusted the timber men is told through the **note pages** found in Chapter 2. | A |
+| S14 | Granny appears at dawn as **a figure of drifting rhododendron petals and morning light**, never a realistic face. Her words are text only, written by the author. | A |
+| S15 | No Cherokee names, symbols or legends. The forest is unnamed ("the old forest"). The mythology stays our own. | A |
+
+## 3. Experience structure
+
+| # | Decision | Status |
+|---|---|---|
+| E1 | Sequence: Title → **Bookstore (playable, ~2 min)** → **Night video (1–2 min)** → **Dream video (~1 min)** → **Drive video (~30 s)** → **Forest (playable, 20–30 min, one continuous world)** → Dawn ending + dedication. | A |
+| E2 | Bookstore: small, beautiful 3D shop. Sage shelves three returned books, then finds Granny's book in the donation box. Shelves hold Jane Austen's six novels; *The Wildwood Whispers* (Willa Reece) sits face-out on a "Staff Pick: Sage" display. The chickadee appears at the window. | A |
+| E3 | Night video: closing up, the commute home, alone at her kitchen table with one candle on a small cake for Granny's birthday, opening the book, the note, falling asleep. | A |
+| E4 | The forest is an **open creek valley** (Michi-Neko style), not a corridor. The four chapter sites are spread around it and unlock in story order. Between beats the player can wander, sit, skip stones, write in the journal, and follow the chickadee. | A |
+| E5 | Time of day carries progress: misty morning (illusion) → grey overcast (Hollowing revealed) → golden afternoon (trees and animals healed) → dusk into night (Bigfoot hunt, lantern and fireflies) → dawn (ending). | A |
+| E6 | One mechanic per chapter: (1) **River**: write a memory in the journal, the words fall into the water. (2) **Glass grove**: find Granny's scattered note pages; each thaws a tree and tells part of the folk tale. (3) **Animals**: listening puzzle, give each animal its own voice back. (4) **Bigfoot**: tracking at dusk (footprints, broken branches, sounds) to the den, then the final memory, **written by the player** from a prompt. | A |
+| E7 | Voice-swap animals: **frog, deer, ruby-throated hummingbird, raven.** The chickadee is the guide, outside the puzzle. A rabbit is added only if 3D credits remain. | A |
+| E8 | Final journal prompt (draft): *"He has forgotten that he was ever loved. Tell him about someone who loved you, even when they forgot."* | P |
+| E9 | The title menu offers: Continue/New, Settings, **Your memories** (what she wrote, read back), Dedication, Credits. | A |
+| E10 | A hidden memory written by the author surfaces from the river at the end and leads into the dedication. | A |
+
+## 4. Look and sound
+
+| # | Decision | Status |
+|---|---|---|
+| V1 | **Painterly realism**: Michi-Neko's warmth and richness, Smokies flora and light, Island's rendering craft. This replaces the v1 "grounded cinematic realism" rule. No low-poly, no cartoon, no neon bloom. | A |
+| V2 | Flora: cove hardwoods (tulip poplar, yellow birch), eastern hemlock, dense rhododendron thickets, ferns, moss, wet grey boulders, leaf litter, a rocky creek with small cascades and a waterfall. | A |
+| V3 | Sage outfits: **bookstore and night** = pink-and-cream knit cardigan, pale pink top, blue straight jeans, cream sneakers (from her real photo). **Dream** = grey tee and blue plaid pajama pants, barefoot. **Drive and forest before transformation** = sage-green cardigan, white tee, dark jeans, brown boots. **Fairy** = long moss-green layered skirt, deep-umber wrap or short cloak embroidered with rhododendron and fern, leather satchel holding the journal, boots, hair half-up with small leaves woven in. Curly shoulder-length brown hair with caramel highlights and round wire glasses throughout. No tattoo. | A |
+| V4 | Music: Appalachian and intimate (mountain dulcimer, fiddle, soft piano, low strings). One recurring "Granny" motif that opens with the chickadee's two-note *fee-bee*: broken in the Hollowing, warmer with each healing, whole at dawn. **Free-to-use sources only.** No AI-generated music. | A |
+| V5 | Ambient sound from Freesound (CC0 filter) and the Sonniss GDC bundle. | C |
+
+## 5. Runtime AI and data
+
+| # | Decision | Status |
+|---|---|---|
+| D1 | Runtime AI is used for: the forest's spoken reply to the two written memories (river, den), ambient forest "whispers", and varied hint lines. **Not** for Granny's note, story beats, Granny's dawn words, the dedication or the hidden memory; the author writes those. | A |
+| D2 | Guardrails: in-character system prompt, 1–3 sentences, ~3 s timeout, an author-approved fallback line for every call site. The game never blocks on AI. | A |
+| D3 | Provider: **Hive (OpenAI-compatible API) with `deepseek-ai/deepseek-v4.1-flash-1017` for development**, behind a one-setting provider switch. Never call api.deepseek.com directly. The production model is chosen on **Nov 21** after a retention check. | A |
+| D4 | The forest speaks as "we": slow and fragmentary while broken, more fluent with each healing, with Granny's turns of phrase surfacing. It never claims to be Granny. | A |
+| D5 | Data: **one Supabase table** keeps her written memories and the forest's replies as a keepsake. No accounts. Game progress stays in localStorage. The journal tells her: *"Your memories will be kept."* | A |
+
+## 6. Technology (author delegated architecture to Claude; supersedes `docs/TECH_SPEC.md` stack)
+
+| # | Decision | Status |
+|---|---|---|
+| T1 | **Next.js (latest stable, App Router, Turbopack)** on Vercel. The game mounts as a client-only component; AI and Supabase calls go through Next.js route handlers so keys never reach the browser. (Author's choice, overrides v1 "no Next.js".) | A |
+| T2 | **Vanilla three.js (r186+) with `WebGPURenderer` and TSL, which falls back to WebGL 2 automatically.** No React Three Fiber, no ecctrl. Reason: both reference games are vanilla three.js under MIT, and porting their proven systems (terrain, grass, foliage, sky, water, character, audio, quality tiers, test harness) is far faster than rebuilding them in R3F. Island runs this exact setup with a WebGL 2 fallback. React renders only the UI layer (menus, journal, HUD) over the canvas. | C |
+| T3 | Quality tiers auto-picked per GPU (low / medium / high), as in Island. High targets the Mac; low/medium must hold ~30+ fps on the Windows laptop. | C |
+| T4 | Physics: a heightfield plus simple primitive colliders (Island / Michi-Neko collider-grid approach). Add Rapier only if that proves insufficient. | C |
+| T5 | Sage's base body: a **Microsoft Rocketbox female adult avatar (MIT)**, converted to GLB, outfits repainted per scene, procedural glasses mesh, hair evaluated against the reference. Animations: **Quaternius Universal Animation Library (CC0)** retargeted, plus Mixamo if needed. Meshy/Tripo free credits are reserved for the **fairy outfit**, Bigfoot and extras (see `CREDIT_SPEND_SHEET.md`). | C |
+| T6 | Trees: EZ-Tree (MIT) and/or Island-style procedural trees tuned to Smokies species. Ground and rocks: Poly Haven CC0, compressed to 1K–2K KTX2. Total download budget ~40 MB for the forest. | C |
+| T7 | Water: flowmap creek shader with a `flow` uniform (0 = still and glassy, 1 = running) so the river can heal on screen. | C |
+| T8 | Work method: Island's **builder / critic loop**. After each packet a separate critic agent screenshots fixed camera spots and lists concrete gaps against references; the builder fixes the biggest gaps first. | C |
+| T9 | Attribution: every third-party asset goes into `CREDITS.md` and the in-game credits screen. Code adapted from Michi-Neko and Island keeps their MIT notices. | C |
+
+## 7. Budget and process
+
+| # | Decision | Status |
+|---|---|---|
+| B1 | **Zero cash spend. Free credits only.** Meshy (100/mo, Meshy 6 Lite downloads only), Tripo (~200), World Labs Marble (free plan cannot export, so preview-only), Intangible (400), Google Flow (50/day). Prompts are written and approved before any credit is spent. | A |
+| B2 | Claude Code runs in 5-hour usage windows. The build is split into packets of one window each, ~2 per day, Nov 17–22. | A |
+| B3 | Claude decides code, architecture, asset selection and minor/mid creative details. The author decides anything major that is not already decided here. | A |
+| B4 | Author text deadlines: book list (done), Granny's note and the folk-tale pages by Nov 19; Granny's dawn words, the dedication and the hidden memory by Nov 20. Until then the build uses placeholders marked `DRAFT`. | A |
+
+## Superseded v1 statements (for the record)
+
+- Age 23 / 22 → 27 (S1).
+- "Game does not show the Bigfoot confrontation" → it is the climax (S10, E6).
+- Linear trail / guided camera → open creek valley, third person (E4).
+- Vite + R3F + ecctrl → Next.js + vanilla three.js WebGPU/WebGL 2 (T1, T2).
+- "No LLM inference or API keys in the player's core flow" → AI is used with fallbacks; the flow never depends on it (D1, D2).
+- "No backend or database" → Next.js route handlers + one Supabase table (D5).
+- "Grounded cinematic realism" → painterly realism (V1).
+- Phone support → out of scope (G4).
+
+## Change log
+
+- 2026-11-16: v2 created from the planning grill. v1 docs archived to `docs/archive/v1/`.
