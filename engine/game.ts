@@ -10,6 +10,7 @@ import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/pa
 import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
 import { Lighting } from './sky/Lighting';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
+import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
 import { inPlayArea, SPOTS } from './world/valley/layout';
 import { Colliders } from './world/Colliders';
 import { Player, type ClipInfo, type Ground } from './player/Player';
@@ -35,6 +36,9 @@ export type DebugApi = {
   walk(seconds: number, intent: Partial<Intent>): void;
   freeze(on: boolean): void;
   setOutfit(name: Outfit): void;
+  setLook(look: WorldLook): void;
+  /** raw world uniforms for tuning: hollow 0..1, glass 0..1, creek flow front (z), healing radii (m) */
+  setWorld(values: { hollow?: number; glass?: number; flowFront?: number; heal?: Partial<Record<HealSite, number>> }): void;
   /** hold the camera at a world position looking at a target (close-ups, authored shots) */
   cameraPose(position: [number, number, number], target: [number, number, number]): void;
   cameraFollow(): void;
@@ -71,8 +75,10 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       }),
     ),
   ) as Record<Outfit, THREE.Texture>;
+  const world = new WorldState();
+  world.setLook(params.look);
   const [valley, character, clipInfo] = await Promise.all([
-    buildValley(assets, knobs),
+    buildValley(assets, knobs, world),
     assets.loadGLTF('/assets/character/sage.glb'),
     fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);
@@ -137,6 +143,13 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       },
       walk: (seconds, intent) => {
         input.scripted = { secondsLeft: seconds, intent };
+      },
+      setLook: (look) => world.setLook(look),
+      setWorld: (values) => {
+        if (values.hollow !== undefined) world.hollow.value = values.hollow;
+        if (values.glass !== undefined) world.glass.value = values.glass;
+        if (values.flowFront !== undefined) world.flowFront.value = values.flowFront;
+        for (const site of HEAL_SITES) if (values.heal?.[site] !== undefined) world.healRadius[site].value = values.heal[site]!;
       },
       setOutfit: (name) => {
         outfit = name;

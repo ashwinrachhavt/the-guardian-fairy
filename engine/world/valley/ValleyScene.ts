@@ -2,8 +2,11 @@
 import * as THREE from 'three/webgpu';
 import { mix, normalWorld, smoothstep, texture, vec3 } from 'three/tsl';
 import type { Assets } from '../../core/assets';
+import type { Vec3Node } from '../../core/tsl';
 import type { Knobs } from '../../core/quality';
 import { InstancedLod, splitVariants, wholeParts, type LodLevel, type LodPart } from '../../veg/InstancedLod';
+import { hollowed, SWAY, vegetationMaterial, type Sway } from '../../veg/materials';
+import type { WorldState } from '../WorldState';
 import type { Circle } from '../Colliders';
 import type { Heightfield } from '../Heightfield';
 import { buildTerrainMaterial } from './terrainMaterial';
@@ -22,14 +25,14 @@ const TREES: Record<TreeKind, TreeAsset> = {
 
 /** near: switch to the far geometry beyond this distance (m); farFile: a decimated copy with the same variants,
  *  or omitted to reuse the set's cheapest variant */
-type PropAsset = { file: string; split: boolean; cull: number; shadow: boolean; scale: number; near?: number; farFile?: string };
+type PropAsset = { file: string; split: boolean; cull: number; shadow: boolean; scale: number; sway: Sway; near?: number; farFile?: string };
 const PROPS: Record<Exclude<PlacementKind, TreeKind>, PropAsset> = {
-  fern: { file: 'fern_02', split: true, cull: 30, shadow: false, scale: 1.8, near: 14 },
-  moss: { file: 'moss_01', split: true, cull: 26, shadow: false, scale: 4 },
-  sorrel: { file: 'shrub_sorrel_01', split: true, cull: 30, shadow: false, scale: 3.2 },
-  rock: { file: 'rock_moss_set_02', split: true, cull: 150, shadow: true, scale: 1, near: 22, farFile: 'rock_moss_set_02_far' },
-  log: { file: 'dead_tree_trunk', split: false, cull: 120, shadow: true, scale: 1 },
-  stump: { file: 'tree_stump_01', split: false, cull: 90, shadow: true, scale: 1 },
+  fern: { file: 'fern_02', split: true, cull: 30, shadow: false, scale: 1.8, sway: SWAY.plant, near: 14 },
+  moss: { file: 'moss_01', split: true, cull: 26, shadow: false, scale: 4, sway: SWAY.none },
+  sorrel: { file: 'shrub_sorrel_01', split: true, cull: 30, shadow: false, scale: 3.2, sway: SWAY.plant },
+  rock: { file: 'rock_moss_set_02', split: true, cull: 150, shadow: true, scale: 1, sway: SWAY.none, near: 22, farFile: 'rock_moss_set_02_far' },
+  log: { file: 'dead_tree_trunk', split: false, cull: 120, shadow: true, scale: 1, sway: SWAY.none },
+  stump: { file: 'tree_stump_01', split: false, cull: 90, shadow: true, scale: 1, sway: SWAY.none },
 };
 
 export type Valley = {
@@ -42,11 +45,11 @@ export type Valley = {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-export async function buildValley(assets: Assets, knobs: Knobs): Promise<Valley> {
+export async function buildValley(assets: Assets, knobs: Knobs, world: WorldState): Promise<Valley> {
   const group = new THREE.Group();
   group.name = 'valley';
   const heightfield = buildValleyHeightfield();
-  group.add(await terrainMesh(heightfield, assets), creekWater(heightfield));
+  group.add(await terrainMesh(heightfield, assets, world), creekWater(heightfield));
 
   const placements = scatterValley(knobs.density);
   const colliders: Circle[] = [];
@@ -65,11 +68,11 @@ export async function buildValley(assets: Assets, knobs: Knobs): Promise<Valley>
     await Promise.all(
       asset.variants.map(async (variant, vi) => {
         const files = await Promise.all(asset.lodDistances.map((_, lod) => assets.loadGLTF(`/assets/veg/trees/${kind}_${variant}_lod${lod}.glb`)));
-        const lod0 = wholeParts(files[0]!.scene);
+        const lod0 = wholeParts(files[0]!.scene).map((part) => ({ ...part, material: treeMaterial(kind, part.material, world) }));
         // every LOD shares the LOD0 materials (same textures, one GPU copy)
         const levels: LodLevel[] = files.map((g, lod) => ({
           maxDistance: asset.lodDistances[lod]! * knobs.lodScale,
-          parts: wholeParts(g.scene).map((part) => ({ geometry: part.geometry, material: lod0.find((p) => p.material.name === part.material.name)?.material ?? part.material })),
+          parts: wholeParts(g.scene).map((part) => ({ geometry: part.geometry, material: lod0.find((p) => p.material.name === part.material.name)?.material ?? treeMaterial(kind, part.material, world) })),
         }));
         const mine = placements.filter((p) => p.kind === kind && p.variant % asset.variants.length === vi);
         for (const p of mine) colliders.push({ x: p.x, z: p.z, r: asset.trunkRadius * p.scale * (p.girth ?? 1) });
@@ -92,7 +95,7 @@ export async function buildValley(assets: Assets, knobs: Knobs): Promise<Valley>
             { maxDistance: asset.cull * knobs.lodScale, parts: [far?.[vi] ? { geometry: far[vi]!.geometry, material: part.material } : cheapest] },
           ]
         : [{ maxDistance: asset.cull * knobs.lodScale, parts: [part] }];
-    if (kind === 'rock') for (const v of [...variants, ...(far ?? [])]) v.material = mossyRock(v.material);
+    for (const v of [...variants, ...(far ?? [])]) v.material = kind === 'rock' ? mossyRock(v.material, world) : vegetationMaterial(v.material, asset.sway, world, false);
     variants.forEach((part, vi) => {
       const mine = placements.filter((p) => p.kind === kind && p.variant % variants.length === vi);
       if (!mine.length) return;
@@ -130,7 +133,7 @@ function firstPart(parts: LodPart[]): LodPart {
   return first;
 }
 
-async function terrainMesh(hf: Heightfield, assets: Assets): Promise<THREE.Mesh> {
+async function terrainMesh(hf: Heightfield, assets: Assets, world: WorldState): Promise<THREE.Mesh> {
   const segs = hf.resolution - 1;
   const geo = new THREE.PlaneGeometry(hf.size, hf.size, segs, segs);
   geo.rotateX(-Math.PI / 2);
@@ -149,7 +152,7 @@ async function terrainMesh(hf: Heightfield, assets: Assets): Promise<THREE.Mesh>
     splat.set([trail, mud, rock], i * 3);
   }
   geo.setAttribute('splat', new THREE.BufferAttribute(splat, 3));
-  const mesh = new THREE.Mesh(geo, await buildTerrainMaterial(assets));
+  const mesh = new THREE.Mesh(geo, await buildTerrainMaterial(assets, world));
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
   return mesh;
@@ -178,9 +181,16 @@ function creekWater(hf: Heightfield): THREE.Mesh {
   return mesh;
 }
 
+/** bark and leaves sway differently; rhododendron never turns to glass (only the grove's canopy trees do) */
+function treeMaterial(kind: TreeKind, source: THREE.Material, world: WorldState): THREE.Material {
+  const leaves = /leaves/i.test(source.name);
+  const sway = kind === 'rhodo' ? SWAY.bush : leaves ? SWAY.canopy : SWAY.trunk;
+  return vegetationMaterial(source, sway, world, kind !== 'rhodo');
+}
+
 const moss = new Map<THREE.Material, THREE.Material>();
 /** grey granite with moss on the upward faces (the scan's albedo is ochre) */
-function mossyRock(source: THREE.Material): THREE.Material {
+function mossyRock(source: THREE.Material, world: WorldState): THREE.Material {
   const cached = moss.get(source);
   if (cached) return cached;
   const src = source as THREE.MeshStandardMaterial;
@@ -188,7 +198,7 @@ function mossyRock(source: THREE.Material): THREE.Material {
   const albedo = src.map ? texture(src.map).rgb : vec3(0.5);
   const lum = albedo.r.mul(0.3).add(albedo.g.mul(0.59)).add(albedo.b.mul(0.11));
   const granite = mix(albedo, vec3(lum), 0.75).mul(vec3(0.92, 0.95, 0.93));
-  m.colorNode = mix(granite, vec3(0.2, 0.3, 0.09).mul(lum.mul(1.6).add(0.4)), smoothstep(0.5, 0.85, normalWorld.y));
+  m.colorNode = hollowed(mix(granite, vec3(0.2, 0.3, 0.09).mul(lum.mul(1.6).add(0.4)), smoothstep(0.5, 0.85, normalWorld.y)) as unknown as Vec3Node, world);
   moss.set(source, m);
   return m;
 }

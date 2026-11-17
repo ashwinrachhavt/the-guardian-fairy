@@ -1,0 +1,84 @@
+/**
+ * Node materials for everything that grows: the GLB's textures, plus wind sway, the Hollowing's grey-blue drain,
+ * and (in the grove) the turn to glass. One material per source material, cached.
+ */
+import * as THREE from 'three/webgpu';
+import { abs, cos, dot, float, hash, instanceIndex, mix, mx_noise_float, normalView, positionLocal, positionView, pow, saturate, sin, smoothstep, texture, time, vec3 } from 'three/tsl';
+import type { WorldState } from '../world/WorldState';
+import type { Vec3Node } from '../core/tsl';
+
+export type Sway = {
+  /** metres of sway at swayHeight */
+  amount: number;
+  /** local height (m, before instance scale) where sway reaches `amount` */
+  height: number;
+  /** extra quick flutter for leaves */
+  flutter: number;
+};
+
+export const SWAY = {
+  none: { amount: 0, height: 1, flutter: 0 },
+  trunk: { amount: 0.25, height: 30, flutter: 0 },
+  canopy: { amount: 0.4, height: 30, flutter: 0.03 },
+  bush: { amount: 0.06, height: 3, flutter: 0.015 },
+  plant: { amount: 0.05, height: 0.6, flutter: 0.01 },
+} satisfies Record<string, Sway>;
+
+const GLASS = vec3(0.5, 0.62, 0.68);
+const GLASS_EDGE = vec3(0.82, 0.92, 0.98);
+const HOLLOW_TINT = vec3(0.86, 0.91, 0.97);
+
+type ColorNode = Vec3Node;
+
+/** the Hollowing: colour drains toward a cold grey-blue (DESIGN_SYSTEM §2: desaturated ~70%) */
+export function hollowed(color: ColorNode, world: WorldState): ColorNode {
+  const lum = color.dot(vec3(0.299, 0.587, 0.114));
+  return mix(color, vec3(lum).mul(HOLLOW_TINT), world.hollowAt().mul(0.72)) as unknown as ColorNode;
+}
+
+function swayed(sway: Sway) {
+  if (sway.amount === 0) return positionLocal;
+  const phase = hash(instanceIndex).mul(6.283);
+  const reach = positionLocal.y.div(sway.height).clamp(0, 1.5);
+  const bend = reach.mul(reach).mul(sway.amount);
+  const t = time;
+  const gust = sin(t.mul(0.35).add(phase.mul(0.3))).mul(0.5).add(0.6);
+  const flutter = sin(t.mul(7).add(positionLocal.y.mul(3)).add(phase)).mul(sway.flutter).mul(reach);
+  return positionLocal.add(vec3(sin(t.mul(1.3).add(phase)).mul(bend).mul(gust).add(flutter), 0, cos(t.mul(1.1).add(phase.mul(1.3))).mul(bend).mul(gust).mul(0.6)));
+}
+
+const cache = new Map<string, THREE.Material>();
+
+export function vegetationMaterial(source: THREE.Material, sway: Sway, world: WorldState, glassable: boolean): THREE.Material {
+  const key = `${source.uuid}:${sway.amount}:${sway.height}:${glassable}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const src = source as THREE.MeshStandardMaterial;
+  const m = new THREE.MeshStandardNodeMaterial({
+    name: src.name,
+    normalMap: src.normalMap,
+    alphaTest: src.alphaTest,
+    side: src.side,
+    transparent: false,
+  });
+  const base = (src.map ? texture(src.map).rgb.mul(vec3(src.color.r, src.color.g, src.color.b)) : vec3(src.color.r, src.color.g, src.color.b)) as unknown as ColorNode;
+  if (src.map && src.alphaTest > 0) m.opacityNode = texture(src.map).a;
+  const living = hollowed(base, world);
+  if (glassable) {
+    const g = world.glassAt();
+    // glass: dark cool body, bright fresnel edge, faint cracks of light inside
+    const facing = saturate(dot(normalView, positionView.normalize().negate()));
+    const rim = pow(facing.oneMinus(), 3);
+    const crack = smoothstep(0.02, 0, abs(mx_noise_float(positionLocal.mul(3.2)))).mul(0.32);
+    m.colorNode = mix(living, GLASS, g);
+    m.roughnessNode = mix(float(src.roughness), float(0.05), g);
+    m.metalnessNode = mix(float(0), float(0.35), g);
+    m.emissiveNode = GLASS_EDGE.mul(rim.mul(0.55).add(crack)).mul(g);
+  } else {
+    m.colorNode = living;
+    m.roughness = src.roughness;
+  }
+  m.positionNode = swayed(sway);
+  cache.set(key, m);
+  return m;
+}

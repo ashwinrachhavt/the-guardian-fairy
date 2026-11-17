@@ -5,12 +5,15 @@
 import * as THREE from 'three/webgpu';
 import { attribute, mix, normalMap, positionWorld, texture, vec2, vec3, float, sin, smoothstep } from 'three/tsl';
 import type { Assets } from '../../core/assets';
+import type { Vec3Node } from '../../core/tsl';
+import { hollowed } from '../../veg/materials';
+import type { WorldState } from '../WorldState';
 
 const LAYERS = ['forest_leaves_02', 'rocky_trail', 'brown_mud_leaves_01', 'mossy_rock'] as const;
 const TILE_METRES = [3.5, 3, 3, 5] as const;
 const ROUGHNESS = [0.95, 0.9, 0.75, 0.85] as const;
 
-export async function buildTerrainMaterial(assets: Assets): Promise<THREE.MeshStandardNodeMaterial> {
+export async function buildTerrainMaterial(assets: Assets, world: WorldState): Promise<THREE.MeshStandardNodeMaterial> {
   const load = (layer: string, map: 'diff' | 'nor') =>
     assets.loadTexture(`/assets/tex/ground/${layer}_${map}.jpg`, { color: map === 'diff', repeat: 1 });
   const maps = await Promise.all(LAYERS.map(async (l) => ({ diff: await load(l, 'diff'), nor: await load(l, 'nor') })));
@@ -32,7 +35,7 @@ export async function buildTerrainMaterial(assets: Assets): Promise<THREE.MeshSt
   const ground = mix(mix(mix(mossy, sample(1, 'diff').rgb, w.x), sample(2, 'diff').rgb.mul(0.8), w.y), sample(3, 'diff').rgb, w.z);
 
   const material = new THREE.MeshStandardNodeMaterial();
-  material.colorNode = ground;
+  material.colorNode = hollowed(ground as unknown as Vec3Node, world);
   material.normalNode = normalMap(blend('nor').rgb);
   material.roughnessNode = mix(mix(mix(r(0), r(1), w.x), r(2), w.y), r(3), w.z);
   return material;

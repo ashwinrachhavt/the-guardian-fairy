@@ -6,7 +6,7 @@ import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { launch, openGame, outDir } from './lib/browser';
 
-type Shot = { spot: string; tod: string };
+type Shot = { spot: string; tod: string; look?: string };
 
 const SHOTS: Shot[] = [
   { spot: 'trailhead', tod: 'morning' },
@@ -15,6 +15,8 @@ const SHOTS: Shot[] = [
   { spot: 'meadow', tod: 'golden' },
   { spot: 'falls', tod: 'dusk' },
   { spot: 'trailhead', tod: 'night' },
+  { spot: 'river-bend', tod: 'overcast', look: 'hollow' },
+  { spot: 'glass-grove', tod: 'overcast', look: 'hollow' },
 ];
 
 const args = process.argv.slice(2);
@@ -28,8 +30,8 @@ try {
   for (const backend of backends) {
     for (const shot of SHOTS.filter((s) => !only || only.includes(s.spot))) {
       const page = await newPage();
-      await openGame(page, { spot: shot.spot, tod: shot.tod, freeze: '1', ...(backend === 'webgl' ? { webgl: '1' } : {}) });
-      const name = `${shot.spot}-${shot.tod}-${backend}`;
+      await openGame(page, { spot: shot.spot, tod: shot.tod, freeze: '1', ...(shot.look ? { look: shot.look } : {}), ...(backend === 'webgl' ? { webgl: '1' } : {}) });
+      const name = `${shot.spot}-${shot.tod}${shot.look ? `-${shot.look}` : ''}-${backend}`;
       await page.screenshot({ path: join(dir, `${name}.png`) });
       const stats = await page.evaluate(() => window.__sage?.stats());
       report.push({ name, ...stats });

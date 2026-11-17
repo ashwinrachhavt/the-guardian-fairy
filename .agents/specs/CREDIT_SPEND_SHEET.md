@@ -4,6 +4,8 @@ Every generation the project will make, with its prompt, ready to paste. **Free 
 
 **The author runs the generations** (the accounts are theirs). Agents prepare prompts, keyframes and shot lists, then review the results.
 
+> **2026-11-17: Google Flow is no longer available to the author.** Films shift further toward in-engine shots (SHOT_BIBLE Levels 1–2). The remaining AI clips (close-ups such as N5, N8, D5) go to Intangible's credits first, then any free daily allowance (Kling, Dreamina) if the author has an account. The author has also asked Claude to run the generators, so Claude drives Tripo, Meshy and Intangible in the built-in browser after the author signs in there. Claude names every credit spend before making it.
+
 ## 0. Budgets and order
 
 | Tool | Free allowance | Spend on | Start |

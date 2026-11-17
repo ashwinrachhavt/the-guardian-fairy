@@ -7,6 +7,8 @@ export type TimeOfDay = (typeof TIMES_OF_DAY)[number];
 export type Params = {
   scene: 'testfield';
   spot: string | null;
+  /** forest state for captures: illusion (default), hollow, restored */
+  look: 'illusion' | 'hollow' | 'restored';
   tod: TimeOfDay;
   tier: Tier | null;
   forceWebGL: boolean;
@@ -30,6 +32,7 @@ export function readParams(search: string, production: boolean): Params {
   return {
     scene: 'testfield',
     spot: get('spot'),
+    look: oneOf(get('look'), ['illusion', 'hollow', 'restored'] as const) ?? 'illusion',
     tod: oneOf(get('tod'), TIMES_OF_DAY) ?? 'morning',
     tier: oneOf(get('tier'), TIERS),
     forceWebGL: get('webgl') === '1',

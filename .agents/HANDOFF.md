@@ -1,8 +1,25 @@
 # Handoff
 
-**Last updated:** 2026-11-17 (P03 window).
+**Last updated:** 2026-11-17 (P04 paused mid-packet by the author).
 **State:** P03 done. `main` builds and passes `pnpm check`. Preview deploy still blocked on Vercel linking.
-**Next packet:** P04: flowing creek and waterfall, the Hollowing material states, audio, the shot player and the R3 proof.
+**In progress:** P04 on branch `feat/p04-water-hollow-audio-shots` (WIP commit, not merged).
+
+## P04 status
+- Done: `engine/world/WorldState.ts` (uniforms `hollow`, `glass`, `flowFront`, and healing radii per site, plus the `hollowAt` and `glassAt` TSL helpers and `setLook`). `engine/veg/materials.ts` holds the shared node materials: wind sway by kind, the Hollowing desaturation, and grove glass (dark body, fresnel rim, faint cracks). All valley materials use them. URL `?look=illusion|hollow|restored`; debug `__sage.setLook()` and `__sage.setWorld()`. Shots include hollow River Bend and the hollow grove; both verified visually.
+- Next, in order:
+  1. `engine/world/valley/creek.ts`, which replaces the `creekWater` stand-in in ValleyScene. Its parts:
+     - a ribbon with `along`/`across` attributes
+     - a flow factor `smoothstep(front+10, front-10, z)`
+     - ripples from `mx_fractal_noise_float`, scrolling downstream with flow, normals via `bumpMap`
+     - fresnel against a sky-tint uniform that Lighting sets
+     - foam at high ripple and flow
+     - still water as a nearly opaque dark mirror
+     - a falls sheet (Bézier from the lip at fallsZ−6 to the pool at fallsZ+1.5) with scrolling streak opacity, and mist sprites (SpriteNodeMaterial)
+
+     Also steepen the cliff in `valleyHeight` (smoothstep fallsZ−1 → fallsZ−6), and split the ribbon above and below the falls. The first write of this file failed, so nothing exists yet.
+  2. Procedural Web Audio (creek noise with distance and flow, wind, birds silenced by hollow, the chickadee fee-bee, footsteps from the Player stride phase).
+  3. The shot player plus R3 (camera blends into the live follow camera for a seamless handoff).
+  4. Shots, critic, perf, merge.
 
 ## Done in P03
 - `engine/world/valley/layout.ts`: the creek valley as pure data. Creek spline, half-width, height function (floor rising to the falls, U-shaped walls, carved channel, flattened trail and clearings), four sites, the trail polyline, named spots (`trailhead`, `river-bend`, `glass-grove`, `meadow`, `falls`), the play area, and a deterministic scatter (~15k placements at high tier) with per-kind rules. Tested: deterministic, spots on dry ground, trail and clearings free of solid objects, walkable trail slope.
