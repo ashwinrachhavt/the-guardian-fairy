@@ -15,11 +15,11 @@ export const FOREST_FALLBACK: Record<ForestSite, string> = {
 };
 
 /**
- * The den's fallback when her river memory gives the forest an image to return (DECISIONS E13). DRAFT wording by
- * Claude: the author must approve or rewrite it; `{echo}` is a few of her own words from the river.
+ * The den's fallback when her river memory gives the forest an image to return (DECISIONS E13). Approved by the
+ * author, 2026-11-17; `{echo}` is a few of her own words from the river.
  */
 export const DEN_ECHO_FALLBACK = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   template: 'Keeper. The river still carries what she gave it... {echo}... Open your hands, and remember you were loved.',
 };
 
