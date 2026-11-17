@@ -1,73 +1,128 @@
-# Shot Bible
+# Shot Bible (v2, 2026-11-17)
 
-One record per cinematic shot. The game's three.js world is the source of truth (DECISIONS E11). AI generators enhance shots that benefit from it. They never redesign Sage, a set, or a camera the player also sees.
+Every film shot, with its approved references, reproducible camera and continuity checks. The game's three.js world is the source of truth (DECISIONS E11, E14). Generators add motion and finish; they never design Sage, a set, or a camera the player also sees.
 
-## Production levels
+**The rule (author, 2026-11-17):** every cinematic has an approved visual reference and a reproducible camera setup. The films and the gameplay must belong to the exact same world.
 
-| Level | Method | Control | Use for |
+## 1. Where each kind of reference comes from
+
+| Subject | Master (the only allowed source) | How it is made | Never |
 |---|---|---|---|
-| 1 | In-engine, rendered from the game with the shot player | Exact | Anything the player also sees: bookstore, trailhead, river, grove, transformations, handoffs into play |
-| 2 | 3D-staged (Intangible or in-engine stills), then AI image/video | High | Granny's petal figure, the kitchen candle scene |
-| 3 | Reference-conditioned AI video (Flow first+last frame, or ingredients) | Moderate | Emotional close-ups (faces), car interior, hands and props |
-| 4 | Text-to-video only | Low | Character-free scenic inserts (aerials) |
+| Game locations (bookstore, trailhead, creek, glass grove, falls) | Three.js renders from this repo | `pnpm capture-shot <id>` (Level 1 records in `content/cinematics/shots.ts`) or a debug `cameraPose` still | Generate a location the player walks through |
+| Sage | Character sheets in `references/character/` plus in-engine renders (`pnpm character-shots`) | Attach the sheet for the outfit to every generation | A prompt-only Sage; a real photo |
+| Kitchen (night film) | One approved **kitchen master** staged in Intangible | Built in Intangible's Build mode (free), cameras saved by name, 1K stills | Re-describing the kitchen per shot |
+| Car interior (drive) | One approved **car master** still | Intangible stage or one approved image | A new car per clip |
+| Granny | Petals and ember light only, from the in-engine `grannyAppear` figure | In-engine plate, optionally restyled | A face, hands or body |
 
-The closer a shot is to gameplay, the lower its level number. Faces in close-up go to Level 3, because a game character's face is its weakest asset.
+**Outfit sheets:**
 
-## Shared foundations
+| Outfit | Sheet | Status |
+|---|---|---|
+| Sage-green (drive, forest) | `references/character/sage-green-cardigan.png` | have |
+| Pajamas (dream) | `references/character/pajamas.png` | have |
+| Pink cardigan (bookstore, night film) | `references/character/pink-cardigan.png` | **to make** (author) |
 
-- **Character master:** `public/assets/character/sage.glb` plus the outfits in `public/assets/character/outfits/`. Reference renders for AI shots come from `pnpm character-shots`. Generated shots must match its hair, glasses, silhouette and wardrobe.
-- **Set master:** every playable location is a three.js scene. Anchors (named camera and actor positions) live in `content/cinematics/anchors.ts` (from P04).
-- **Cinematography master:** shot records live in `content/cinematics/shots.ts` (from P04). Each record gives the camera from/to anchors, the lens, the actor, their outfit and animation, the time of day, the forest state, and the handoff.
-- **Sound and grade:** films use the game's own sound library and the colour targets in DESIGN_SYSTEM §3–4. Generated audio is never used.
+## 2. Production levels
 
-## Review for every shot
+| Level | Method | Camera control | Use for |
+|---|---|---|---|
+| 1 | In-engine, rendered by the shot player | Exact, in code | Anything the player sees in play |
+| 1+ | In-engine plate, then **video-to-video** restyle (Luma Ray 3.14 "Adhere" or Seedance 2.0 v2v) | Exact: the plate's camera is kept | Dream shots in our forest that need a dream finish |
+| 2 | Intangible stage → approved 1K stills → image-to-video with **first and last frame** | Saved named camera in the stage | Kitchen, car |
+| 3 | Approved still → image-to-video (Canva, Flow) | Start frame only | Hands and props inserts |
+| 4 | Text-to-video | None | Scenic only (R1 is done) |
 
-Each shot must pass these checks:
-1. Character identity.
-2. Spatial continuity.
-3. Camera continuity.
-4. Lighting and style.
-5. Action continuity.
-6. For handoffs into play only: the film's last frame and the first live frame match at the same viewport.
+**How a camera is made reproducible:**
+- Level 1 and 1+: the shot record in `content/cinematics/shots.ts` (anchor positions, lens, duration). Re-rendering gives the same frames.
+- Level 2: the Intangible scene is saved as `sage-kitchen` or `sage-car`. Each camera is named after its shot (`N4-wide`). Its lens (mm), height (m) and move are written in the shot record below, with a screenshot of the camera setup in `artifacts/cinematic-reviews/<shot>/camera.png`.
+- Every generation's model, settings, seed (if shown) and prompt go in `artifacts/cinematic-reviews/<shot>/settings.md`.
 
-Review material goes in `artifacts/cinematic-reviews/<shot>/`, which is local only. It holds the first, middle and last frames, the video, the generation settings and the approval note. The author gives final approval.
+## 3. Approval gates (no video credits before gate 2)
 
-## Shot records
+1. **Stage:** the set and cameras are built (in-engine or in Intangible, free). Claude or the author screenshots each camera.
+2. **Still:** a 1K still per shot, and a last-frame still where the shot moves. **The author approves the composition.**
+3. **Motion:** one video generation from the approved first and last frames. A cheap tier first (Seedance 2.0 Mini 720p or Veo 3.1 Fast) as a motion test, then the final tier.
+4. **Review:** the continuity checks below, then the author's approval. Approved files go to `assets-src/films/<shot>.mp4`.
 
-| ID | Shot | Level | Character / outfit | Light / state | Notes |
-|---|---|---|---|---|---|
-| N1 | Closing the bookstore | 1 | Sage, bookstore | golden → blue hour | Same bookstore the player just walked |
-| N2 | Locking up, town at blue hour | 3 | Sage, bookstore | blue hour | No readable signage |
-| N3 | Night drive | 3 | Sage, bookstore | night, dashboard glow | Car interior from references |
-| N4 | Cake and one candle | 2 | Sage, bookstore | warm practical + blue window | Kitchen master layout staged first |
-| N5 | Candlelit whisper (close-up) | 3 | Sage, bookstore | candle | Start/end frames from N4's staging |
-| N6 | Granny's book, note, pressed petals | 3 | hands only | candle | Note text overlaid by the game |
-| N7 | Chickadee at the window | 4 | none | night, rain-beaded glass | |
-| N8 | Asleep at the table | 3 | Sage, bookstore | candle burning low | |
-| D1 | Waking on moss | 2 | Sage, pajamas | moonlit dream | Staged in the forest set, dream grade |
-| D2 | Creek with no reflection | 1 | Sage, pajamas | moonlit dream | River set, hollow water state |
-| D3 | Trees turning to glass | 1 | none | moonlit dream | Glass material transition |
-| D4 | Granny's petal figure | 2 | Sage from behind, pajamas | moonlit dream | Never a face or hands |
-| D5 | Chickadee on a fingertip | 3 | hand | moonlit | |
-| D6 | Forest collapses into leaves | 2 | Sage, pajamas | dream → white | |
-| D7 | Leaf on the note at dawn | 3 | none | dawn kitchen | |
-| R1 | Aerial, car on a misty mountain road | 4 | none | misty morning | |
-| R2 | Sage driving, book on the seat | 3 | Sage, forest | morning through trees | |
-| R3 | Arrival at the trailhead → play | 1 | Sage, forest | misty morning, illusion | **First proof.** Ends exactly on the gameplay camera; control hands over with no cut |
+## 4. Continuity checks (every shot)
 
-## R3 in detail (the proof shot)
+1. **Sage:** same curls (mid-back, caramel), thin dark round glasses, outfit for the scene, adult proportions.
+2. **Set:** matches its master (furniture, window, props) with nothing new.
+3. **Camera:** matches the record's lens, height and move. No unplanned cuts or zooms.
+4. **Light:** matches the time of day in DESIGN_SYSTEM §3 and the shot's preset.
+5. **Action:** begins where the previous shot ended (hand positions, book open or closed, candle lit or out).
+6. **Magic colour:** only rhododendron pink and ember gold.
+7. **Text:** no readable text in the frame. The game overlays the note's handwriting.
+8. **Handoffs into play:** the last frame equals the first live frame at the same viewport.
 
-| Property | Locked value |
-|---|---|
-| World | Forest trailhead (P03 layout) |
-| Character | Sage, forest outfit |
-| Lighting | `morning`, forest state `illusion` |
-| Camera | Starts beside the parked car (prop only); ends at the follow camera's resting pose behind Sage at the `trailhead` spawn |
-| Action | Sage closes the car door, shoulders her bag, walks toward the trail |
-| Ending | The shot player hands the camera to the follow rig; the first live frame equals the last film frame |
-| Production | In-engine. AI enhancement only if it clearly adds something, and only up to the last second before the handoff |
-| Acceptance | Six-point review above; author approval |
+## 5. Shot records
+
+Durations are targets. Lens is the full-frame equivalent focal length. Tools: **I** = Intangible, **C** = Canva, **F** = Google Flow (retries, precise first/last frames), **E** = in-engine.
+
+### Night film, "Closing Time" (~45 s)
+
+| ID | Shot | Lvl | Tool | Start → end frame | Camera | Sage / outfit | Light | Continuity notes |
+|---|---|---|---|---|---|---|---|---|
+| N1 | Granny's book in her hands at the donation box; she straightens, still | 1 | E | Last gameplay frame (`08-grannys-book` framing) → medium on her hands and the book | 35 mm, 1.3 m, slow push-in, 5 s | Sage, pink | `shopDusk`, counter lamp on | Same book cover as the game (gilt border, pressed bloom) |
+| N3 | Night drive, the wrapped book on the passenger seat | 2 | I stage → C/F video | Car master `N3-seat` → same, lights sliding across | 28 mm from the back seat, right shoulder, locked off, 5 s | Sage, pink, from behind | Night, dashboard glow | Book cover matches N1; no readable signs |
+| N4 | Kitchen wide: she sets the small cake by the book and lights one candle | 2 | I | Kitchen master `N4-wide` first frame → candle lit, last frame | 35 mm, 1.4 m, slow dolly in 0.5 m, 5 s | Sage, pink | Warm candle and blue window | Cake, book, quilt chair as in the master |
+| N5 | Close: candlelight on her face; a whispered happy birthday | 2 | I | `N5-close` first → last | 85 mm, eye level, locked off, 4 s | Sage, pink | Candle only | Glasses catch the flame; eyes glisten, no tears falling |
+| N6 | Hands open the book; the folded note slips out; pressed petals | 3 | C (F retry) | `N6-hands` still (made in the I kitchen) → note on the table | 50 mm overhead, locked off, 5 s | Hands, pink cuffs | Candle | Note is blank (text overlaid); same cover |
+| N8 | Asleep at the table beside the note; the candle burns low | 2 | C (F retry) | `N8-asleep` still → same with the room bluer | 35 mm, slow pull-back, 5 s | Sage, pink | Candle low → blue | Candle height lower than N5 |
+
+### Dream film, "The Forest Calls" (~45 s)
+
+The dream takes place in **our** valley at night, graded as a dream. Every plate is an in-engine render of the same places she will walk the next morning.
+
+| ID | Shot | Lvl | Tool | Start → end frame | Camera | Sage / outfit | Light | Continuity notes |
+|---|---|---|---|---|---|---|---|---|
+| D1 | She opens her eyes on moss by the creek | 1+ | E plate → I v2v | Engine plate at the river bend, top-down → slow rotation, 5 s | 24 mm overhead, 2.2 m, 20° rotation | Sage, pajamas | Moonlit dream (`night`, `hollow` 0) | Same boulders and ferns as River Bend |
+| D2 | The creek holds the moon but not her | 1 | E | `?spot=river-bend` dream grade, still water | 35 mm low over the water, slow push, 6 s | Sage, pajamas | Moonlit | Uses the game's still-water state |
+| D3 | Tree trunks turning to glass from the roots up | 1 | E | Glass grove, `glass` 0 → 1 | 28 mm, slow tilt up, 6 s | none | Moonlit | The game's glass material, exactly |
+| D4 | Granny's petal figure between the trees; she turns and dissolves | 1+ | E plate → I v2v (optional) | `grannyAppear` in the grove | 50 mm behind Sage's shoulder, slow drift in, 6 s | Sage from behind, pajamas | Moonlit, ember inside the petals | No face or hands, ever; pink and ember only |
+| D6 | The forest collapses into falling leaves and petals; white | 1+ | E plate → I i2v (end frame white) | D4's last frame → pure white | 35 mm, locked off, 4 s | Sage, pajamas | Moonlit → white | Petals pink, leaves real Smokies species |
+| D7 | Dawn kitchen: a fresh leaf on the folded note | 3 | C | Kitchen master `D7-note` still → light rises | 50 mm, locked off, 4 s | none | Dawn through the window | Same table, book, burnt-out candle |
+
+### Drive, "Going Home" (~20 s)
+
+| ID | Shot | Lvl | Tool | Notes |
+|---|---|---|---|---|
+| R1 | Aerial, misty mountain road | 4 | F | **Done** (author, Flow). Check it against §4 checks 4 and 7. |
+| R2 | Inside the car, she glances at the book on the seat | 2 | I stage → C/F | Same car master as N3; sage-green outfit; morning light |
+| R3 | Arrival at the trailhead → play | 1 | E | Built. Ends on the gameplay camera with no cut |
+
+### In-game (no generator, for the record)
+
+Bigfoot's den reveal, the reconciliation and the release are directed and rendered in-engine with the game's own Bigfoot (author, 2026-11-17). They are authored camera moves (`EngineApi.regard` and shot records), not films.
+
+## 6. Intangible budget (550 credits)
+
+Exact per-model prices appear only on Studio's generate button. The author reads them before any spend (see §7). Planning estimates from Intangible's pack sizes: a 1K still costs about 6 credits, and video about 12.5 credits per second.
+
+| Use | Shots | Estimate |
+|---|---|---|
+| Stills for gate 2 (kitchen, car, dream finishes), about 15 | N3, N4, N5, N6, N8, D7, R2 start/end frames | ~90 |
+| Motion tests at a cheap tier | 3 × 4 s | ~75 |
+| Final video | N4 5 s, N5 4 s, D1 5 s, D6 4 s | ~225 |
+| Optional | D4 restyle, 6 s | ~75 |
+| **Reserve** | — | **~80** |
+| **Total** | | **~545** |
+
+Canva (Education) and Flow get N3, N6, N8, D7 and R2 from Intangible's approved stills, so the expensive renders stay with Intangible. Canva's allowance is unconfirmed; the author is checking it.
+
+## 7. What to read off Intangible's generate button before spending
+
+For each, the credits shown at **1080p, 5 s, audio off** (and 720p if offered):
+- Seedance 2.0 (US), image-to-video with first and last frame
+- Seedance 2.0 Mini, 720p (motion tests)
+- Veo 3.1 Fast and Veo 3.1, first and last frame
+- Kling o3 Pro, image-to-video with references
+- Luma Ray 3.14, video-to-video (for the D1 and D4 plates)
+- Omni Flash, image-to-video with end frame
+- Direct Render (the flat fee)
+- One 1K still with Nano Banana Pro, and with GPT Image 2.5 Sunburst
 
 ## Change log
 
-- 2026-11-17: created from the author's world-first virtual production proposal (GPT session) and Claude's review.
+- 2026-11-17: v1 from the author's world-first proposal.
+- 2026-11-17: v2. Intangible for the Dream and the kitchen; Bigfoot in-engine only; Dream plates rendered from our valley; approval gates; continuity checks per shot; budget and the price checklist.

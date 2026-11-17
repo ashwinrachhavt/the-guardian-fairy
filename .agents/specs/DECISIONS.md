@@ -54,7 +54,7 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | E10 | A hidden memory written by the author surfaces from the river at the end and leads into the dedication. | A |
 | E12 | **The bookstore is a closing ritual (~3 min):** a visible returns cart; Sage carries each book to its gap, which glows when she is near, and thinks one line; then she turns the door sign to Closed and switches off the lamps, which dims the room toward blue hour (the night film's light); the donation box is lit last. A single objective line at the top keeps her oriented. | A |
 | E13 | **Three innovations, no more, before the freeze:** (1) her written words lift off the journal page as glowing letters and sink into the river; (2) the forest remembers her: the den reply echoes an image from her river memory (AI, with fallback); (3) a keepsake page at the end, her memories and the forest's replies on parchment, saveable as a PDF. | A |
-| E14 | **Films:** every AI clip starts from a frame captured from the game (same Sage, set and light); Canva (Education plan) and free Veo add motion only. **Intangible (550 credits)** takes the bigger staged scenes: the Dream and the Bigfoot/den. **The Dream stays a film, not playable.** World Labs Marble is not used (export needs a paid plan). | A |
+| E14 | **Films:** every AI clip starts from a frame captured from the game (same Sage, set and light); Canva (Education plan) and free Veo add motion only. **Intangible (550 credits)** takes the Dream and the kitchen birthday scenes; Dream plates are rendered from our own valley first. **Bigfoot appears only in-engine** (den, reveal, reconciliation, release). Canva for complementary clips, Google Flow for retries and precise first/last frames (R1 done in Flow). No video credits before the author approves the still. Every cinematic has an approved reference and a reproducible camera (SHOT_BIBLE v2). **The Dream stays a film, not playable.** World Labs Marble is not used (export needs a paid plan). | A |
 
 ## 4. Look and sound
 
@@ -121,5 +121,6 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 - 2026-11-16: v2 created from the planning grill. v1 docs archived to `docs/archive/v1/`.
 - 2026-11-17: D4a forest voice approved; Sage's Rocketbox look **rejected** by the author ("does not look like her at all"); T5b below.
 - 2026-11-17: V3 hair to mid-back, V3b look refined on the Rocketbox base (author).
+- 2026-11-17 (round-2 grill): E14 refined (Intangible = Dream + kitchen; Bigfoot in-engine only; Flow back for retries; stills approved before video); Sage's four bookstore lines approved.
 - 2026-11-17 (round-1 grill): E12 bookstore ritual, E13 three innovations, E14 film tools (Intangible for Dream and den; Dream is a film); V3b locked; Marble dropped.
 - 2026-11-17: E11 world-first production (author); T5a base avatar and pipeline, T10 shot player, V3a bookstore boots (Claude).

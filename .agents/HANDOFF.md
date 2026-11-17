@@ -2,12 +2,22 @@
 
 **Last updated:** 2026-11-17 (P10 window, part 1).
 **State:** P10 in progress: polish that needs no outside assets is done; author text, real models and the production AI model are still open. `main` passes `pnpm check` (58 tests, 1 release-gate test skipped) and `pnpm playthrough` (25 checks).
-**Next:** finish P10 when the author's text and the generated models arrive, then P11 (QA on her Mac and the Windows laptop) and P12 (freeze).
+**Next (author-approved order, 2026-11-17):**
+1. Her written words lift off the journal page as glowing letters into the river.
+2. The forest echoes her river memory at the den.
+3. The keepsake page (PDF).
+4. A better in-engine Bigfoot.
+5. Bookstore camera, carried-book visibility and sound.
+
+Also needed for the films: a pajamas outfit for the in-engine dream plates (SHOT_BIBLE D1, D2, D4) and capture records for N1, D1–D4. Then P11 (QA on her Mac and the Windows laptop) and P12 (freeze).
+
+**Preview (bookstore branch):** https://the-guardian-fairy-ild5j6cdy-ashwinrachhaunar-9455.vercel.app (Vercel login needed for previews).
 
 ## Done 2026-11-17 afternoon (branch `feat/p10-bookstore-ritual`, not merged or pushed)
 - Round-1 grill with the author: DECISIONS E12 (bookstore closing ritual), E13 (three innovations: words-as-glyphs, the forest echoes her river memory at the den, a keepsake page/PDF), E14 (films start from game frames; Intangible 550 credits for the bigger staged scenes; the Dream stays a film; Marble dropped, export is paid). Sage's look is locked (V3b).
 - The bookstore is playable: returns cart → carry → glowing gap → Sage's thought (author placeholders in `content/bookstore.ts`, release-gated) → door sign → reading lamp → ceiling lights (blend to `shopDusk`) → donation box. One objective line at the top. `game/bookstoreEvening.ts`, `game/story/bookstore.ts` (`nextClosingStep`), `engine/interiors/closingUp.ts`. Save v3 with v2 migration. `pnpm check`, `pnpm build` and `pnpm playthrough` (27 checks) green.
-- Gaps: no sounds for the sign, switch or book; the camera clips into Sage's hair near walls; the held book is hidden behind her from the follow camera; fps read 7–40 in the hidden preview pane, so measure on the Mac.
+- Sage's four lines approved and in. `pnpm bookstore-tour` records the ritual (debug `walkTo`, no teleports) to `artifacts/bookstore/<stamp>/`. 60 fps p95 16.7 ms in a real tab. Compass hidden indoors. Granny's book has a cloth cover. SHOT_BIBLE v2 written (gates, continuity, Intangible budget, price checklist).
+- Gaps: blue hour still reads dark; at the donation box the follow camera can face the door; the curls look like sticks in close-ups; no sounds for the sign, switch or book; the camera clips into Sage's hair near walls; the held book is hidden behind her from the follow camera; fps read 7–40 in the hidden preview pane, so measure on the Mac.
 
 ## Done in P10 so far
 - Rhododendron blooms (`bloomPart` in ValleyScene): seven trusses per bush, open wherever the forest is alive and shut in the Hollow, so each healing ring leaves flowers behind it.
