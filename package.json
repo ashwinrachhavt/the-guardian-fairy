@@ -16,7 +16,9 @@
     "test": "vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
     "shots": "tsx scripts/shots.ts",
-    "perf": "tsx scripts/perf.ts"
+    "perf": "tsx scripts/perf.ts",
+    "character-shots": "tsx scripts/character-shots.ts",
+    "character-clip": "tsx scripts/character-clip.ts"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -25,6 +27,9 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
     "@types/node": "26.6.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
@@ -32,7 +37,9 @@
     "@webgpu/types": "0.1.74",
     "eslint": "10.15.0",
     "eslint-config-next": "16.4.6",
+    "meshoptimizer": "1.3.0",
     "playwright-core": "1.65.1",
+    "sharp": "0.35.5",
     "tsx": "4.23.15",
     "typescript": "6.0.3",
     "vitest": "5.1.0"

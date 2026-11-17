@@ -6,6 +6,7 @@
 import * as THREE from 'three/webgpu';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import type { Intent } from '../core/Input';
+import { addCurls, addGlasses, darkenBaseHair, findBodyMaterial, headFrame } from './appearance';
 
 export type Ground = {
   heightAt(x: number, z: number): number;
@@ -41,8 +42,15 @@ export class Player {
   private readonly actions: Record<Locomotion, THREE.AnimationAction>;
   private readonly strides: { walk: number; jog: number };
 
-  constructor(gltf: GLTF, clips: Record<string, ClipInfo>) {
+  private readonly body: THREE.MeshStandardMaterial;
+
+  constructor(gltf: GLTF, clips: Record<string, ClipInfo>, look: { curls: number }) {
     const model = gltf.scene;
+    const frame = headFrame(model);
+    addGlasses(frame);
+    addCurls(frame, look.curls);
+    darkenBaseHair(model);
+    this.body = findBodyMaterial(model);
     model.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
@@ -68,6 +76,12 @@ export class Player {
       return info.speed * info.duration;
     };
     this.strides = { walk: stride('walk'), jog: stride('jog') };
+  }
+
+  /** swap the body albedo for an outfit painted on the same UV layout */
+  wear(texture: THREE.Texture) {
+    this.body.map = texture;
+    this.body.needsUpdate = true;
   }
 
   get position(): THREE.Vector3 {

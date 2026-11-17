@@ -50,6 +50,7 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | E7 | Voice-swap animals: **frog, deer, ruby-throated hummingbird, raven.** The chickadee is the guide, outside the puzzle. A rabbit is added only if 3D credits remain. | A |
 | E8 | Final journal prompt (draft): *"He has forgotten that he was ever loved. Tell him about someone who loved you, even when they forgot."* | P |
 | E9 | The title menu offers: Continue/New, Settings, **Your memories** (what she wrote, read back), Dedication, Credits. | A |
+| E11 | **World-first virtual production.** The game world is the source of truth for every film. Shots are classified Level 1–4 in `SHOT_BIBLE.md`; anything the player also sees is rendered in-engine; AI video enhances, never redesigns. | A |
 | E10 | A hidden memory written by the author surfaces from the river at the end and leads into the dedication. | A |
 
 ## 4. Look and sound
@@ -60,6 +61,7 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | V2 | Flora: cove hardwoods (tulip poplar, yellow birch), eastern hemlock, dense rhododendron thickets, ferns, moss, wet grey boulders, leaf litter, a rocky creek with small cascades and a waterfall. | A |
 | V3 | Sage outfits: **bookstore and night** = pink-and-cream knit cardigan, pale pink top, blue straight jeans, cream sneakers (from her real photo). **Dream** = grey tee and blue plaid pajama pants, barefoot. **Drive and forest before transformation** = sage-green cardigan, white tee, dark jeans, brown boots. **Fairy** = long moss-green layered skirt, deep-umber wrap or short cloak embroidered with rhododendron and fern, leather satchel holding the journal, boots, hair half-up with small leaves woven in. Curly shoulder-length brown hair with caramel highlights and round wire glasses throughout. No tattoo. | A |
 | V4 | Music: Appalachian and intimate (mountain dulcimer, fiddle, soft piano, low strings). One recurring "Granny" motif that opens with the chickadee's two-note *fee-bee*: broken in the Hollowing, warmer with each healing, whole at dawn. **Free-to-use sources only.** No AI-generated music. | A |
+| V3a | Bookstore and night outfit keeps the base model's brown slouchy boots instead of cream sneakers (geometry, not texture). | C |
 | V5 | Ambient sound from Freesound (CC0 filter) and the Sonniss GDC bundle. | C |
 
 ## 5. Runtime AI and data
@@ -80,10 +82,12 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | T2 | **Vanilla three.js (r186+) with `WebGPURenderer` and TSL, which falls back to WebGL 2 automatically.** No React Three Fiber, no ecctrl. Reason: both reference games are vanilla three.js under MIT, and porting their proven systems (terrain, grass, foliage, sky, water, character, audio, quality tiers, test harness) is far faster than rebuilding them in R3F. Island runs this exact setup with a WebGL 2 fallback. React renders only the UI layer (menus, journal, HUD) over the canvas. | C |
 | T3 | Quality tiers auto-picked per GPU (low / medium / high), as in Island. High targets the Mac; low/medium must hold ~30+ fps on the Windows laptop. | C |
 | T4 | Physics: a heightfield plus simple primitive colliders (Island / Michi-Neko collider-grid approach). Add Rapier only if that proves insufficient. | C |
+| T5a | Base avatar is Rocketbox **Female_Adult_14** (wrap cardigan, jeans, slouchy boots). Converted without Blender (three's FBXLoader → GLTFExporter in headless Chrome); clips copied by bone name from Island's retargeted set with a pelvis rest-frame fix; outfits repainted from the albedo; glasses and curly hair are procedural, parented to the head bone. | C |
 | T5 | Sage's base body: a **Microsoft Rocketbox female adult avatar (MIT)**, converted to GLB, outfits repainted per scene, procedural glasses mesh, hair evaluated against the reference. Animations: **Quaternius Universal Animation Library (CC0)** retargeted, plus Mixamo if needed. Meshy/Tripo free credits are reserved for the **fairy outfit**, Bigfoot and extras (see `CREDIT_SPEND_SHEET.md`). | C |
 | T6 | Trees: EZ-Tree (MIT) and/or Island-style procedural trees tuned to Smokies species. Ground and rocks: Poly Haven CC0, compressed to 1K–2K KTX2. Total download budget ~40 MB for the forest. | C |
 | T7 | Water: flowmap creek shader with a `flow` uniform (0 = still and glassy, 1 = running) so the river can heal on screen. | C |
 | T8 | Work method: Island's **builder / critic loop**. After each packet a separate critic agent screenshots fixed camera spots and lists concrete gaps against references; the builder fixes the biggest gaps first. | C |
+| T10 | A small data-driven shot player inside the engine (no second framework) drives every Level 1 shot and can capture at a fixed timestep. | C |
 | T9 | Attribution: every third-party asset goes into `CREDITS.md` and the in-game credits screen. Code adapted from Michi-Neko and Island keeps their MIT notices. | C |
 
 ## 7. Budget and process
@@ -109,3 +113,4 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 ## Change log
 
 - 2026-11-16: v2 created from the planning grill. v1 docs archived to `docs/archive/v1/`.
+- 2026-11-17: E11 world-first production (author); T5a base avatar and pipeline, T10 shot player, V3a bookstore boots (Claude).

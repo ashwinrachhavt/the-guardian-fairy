@@ -26,6 +26,7 @@ The **author's track** runs in parallel and appears at the end of this file.
 - Footsteps synced to the animation.
 - Side-by-side shots against `references/character/`.
 - **Exit:** the author sees a 20 s clip and says "that's her from behind". If not, list the fixes and decide whether to spend Meshy credits (escalate).
+- **Done 2026-11-17:** see HANDOFF for the clip path and what is left (fairy outfit, approval).
 
 ### P03: The valley, layout and look (Nov 18 AM)
 - Layout script:
@@ -49,7 +50,9 @@ The **author's track** runs in parallel and appears at the end of this file.
   - positional creek and waterfall
   - footsteps by surface
   - the lowpass "hollow" filter
-- **Exit:** the `?debug` slider sweeps Illusion → Hollow → Restored at River Bend and it looks and sounds right in shots and a recorded clip.
+- **Shot player (SHOT_BIBLE):** a typed `CinematicShot` record (anchors, lens, actor, outfit, animation, light, forest state, handoff), a player that runs it live or at a fixed timestep for capture, and `pnpm capture-shot <id>`. Built on the existing camera `pose` mode, time-of-day presets and outfit swap, not as a second engine.
+- **Proof R3:** the trailhead arrival rendered in-engine, ending exactly on the follow camera with control handed over.
+- **Exit:** the `?debug` slider sweeps Illusion → Hollow → Restored at River Bend and it looks and sounds right in shots and a recorded clip; R3 passes the six-point shot review.
 
 ### P05: Story core, Journal, AI, Chapter 1 (Nov 19 AM)
 - `game/story` reducer, events and checkpoints, plus unit tests. The Director with the `EngineApi`.
@@ -93,7 +96,7 @@ The **author's track** runs in parallel and appears at the end of this file.
 
 ### P09: The bookstore, films, and the shell (Nov 21 AM)
 - Bookstore interior per DESIGN_SYSTEM §7: Austen spines, *The Wildwood Whispers* staff pick, three shelving interactions, the chickadee at the window, the donation box, Granny's book.
-- The film player (letterbox, skip after first view, subtitles), the note-text overlay on N6/N8, and the forest preloading during the films.
+- The film player (letterbox, skip after first view, subtitles), the note-text overlay on N6/N8, and the forest preloading during the films. In-engine shots (N1, D2, D3) play through the shot player.
 - Title over a live forest shot. Menu: Continue/New, Settings, Your memories, Dedication, Credits. Save/continue at checkpoints.
 - **Exit:** a cold load → title → bookstore → films → forest works on a fresh browser profile.
 

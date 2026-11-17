@@ -2,6 +2,7 @@
  * Boots the engine for a scene and wires input, world, player, camera and lighting into one frame loop.
  * The only engine entry point the React layer calls.
  */
+import * as THREE from 'three/webgpu';
 import { Engine, type FrameStats } from './core/Engine';
 import { Input, type Intent } from './core/Input';
 import { Assets } from './core/assets';
@@ -13,6 +14,7 @@ import { buildTestFieldScene } from './world/TestFieldScene';
 import { Colliders } from './world/Colliders';
 import { Player, type ClipInfo, type Ground } from './player/Player';
 import { CameraRig, type CameraWorld } from './player/CameraRig';
+import { OUTFITS, type Outfit } from './player/appearance';
 
 export type GameStatus =
   | { kind: 'loading'; step: string }
@@ -32,7 +34,11 @@ export type DebugApi = {
   setTimeOfDay(tod: TimeOfDay): void;
   walk(seconds: number, intent: Partial<Intent>): void;
   freeze(on: boolean): void;
-  state(): { position: number[]; heading: number; speed: number; tod: TimeOfDay; cameraYaw: number };
+  setOutfit(name: Outfit): void;
+  /** hold the camera at a world position looking at a target (close-ups, authored shots) */
+  cameraPose(position: [number, number, number], target: [number, number, number]): void;
+  cameraFollow(): void;
+  state(): { position: number[]; heading: number; speed: number; tod: TimeOfDay; cameraYaw: number; outfit: Outfit };
   stats(): FrameStats & { cpuMs: number; tier: string; gpu: string };
 };
 
@@ -62,10 +68,19 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     resolve: (x, z, r) => colliders.resolve(x, z, r),
     contains: (x, z, margin) => layout.heightfield.contains(x, z, margin),
   };
+  const outfitTextures = Object.fromEntries(
+    await Promise.all(
+      OUTFITS.map(async (name) => {
+        const t = await assets.loadTexture(`/assets/character/outfits/body_${name}.webp`, { color: true, repeat: 1 });
+        t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+        return [name, t] as const;
+      }),
+    ),
+  ) as Record<Outfit, THREE.Texture>;
   const [world, character, clipInfo] = await Promise.all([
     buildTestFieldScene(layout, assets),
-    assets.loadGLTF('/assets/character/placeholder-hero.glb'),
-    fetch('/assets/character/placeholder-hero.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
+    assets.loadGLTF('/assets/character/sage.glb'),
+    fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);
   engine.scene.add(world);
 
@@ -73,7 +88,9 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   let tod: TimeOfDay = params.tod;
   lighting.apply(tod, engine.renderer);
 
-  const player = new Player(character, clipInfo);
+  const player = new Player(character, clipInfo, { curls: knobs.hairCurls });
+  let outfit: Outfit = 'forest';
+  player.wear(outfitTextures[outfit]);
   engine.scene.add(player.root);
   const cameraWorld: CameraWorld = {
     groundAt: (x, z) => layout.heightfield.heightAt(x, z),
@@ -118,6 +135,17 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       walk: (seconds, intent) => {
         input.scripted = { secondsLeft: seconds, intent };
       },
+      setOutfit: (name) => {
+        outfit = name;
+        player.wear(outfitTextures[name]);
+      },
+      cameraPose: (position, target) => {
+        rig.mode = { kind: 'pose', position: new THREE.Vector3(...position), target: new THREE.Vector3(...target) };
+      },
+      cameraFollow: () => {
+        rig.mode = { kind: 'follow' };
+        rig.snapBehind(player.headingAsYaw);
+      },
       freeze: (on) => {
         engine.frozen = on;
       },
@@ -127,6 +155,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         speed: player.speed,
         tod,
         cameraYaw: rig.yaw,
+        outfit,
       }),
       stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu }),
     };

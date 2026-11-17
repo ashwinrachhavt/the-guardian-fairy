@@ -22,6 +22,7 @@ Everything an agent needs to build this project repeatably lives here.
 | [specs/WORK_PACKETS.md](specs/WORK_PACKETS.md) | Choosing what to do in this window |
 | [specs/CREDIT_SPEND_SHEET.md](specs/CREDIT_SPEND_SHEET.md) | Anything involving generated video, images or 3D |
 | [specs/AI_FOREST_VOICE.md](specs/AI_FOREST_VOICE.md) | Touching `/api/forest` or forest text |
+| [specs/SHOT_BIBLE.md](specs/SHOT_BIBLE.md) | Any film, cutscene, authored camera move or AI video |
 
 ## Rules for changing these files
 

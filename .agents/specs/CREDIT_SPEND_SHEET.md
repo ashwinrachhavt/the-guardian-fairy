@@ -39,6 +39,8 @@ Make one still per clip first: the clip's opening frame at 16:9. Keep the best o
 
 ## 3. Films: shot list and Flow prompts
 
+> **Updated 2026-11-17 (world-first production, see `SHOT_BIBLE.md`):** N1, R3, D2 and D3 are **Level 1, rendered in-engine. Do not spend credits on them.** D1, D4 and D6 are staged in the game's forest set first; the prompts below become the enhancement pass. Close-ups (N5, N6, N8) stay with Flow using first and last frames. Prefer Flow's first-and-last-frame mode wherever a shot's start or end must match something else.
+
 Priority: **P1** = must have (12 clips), **P2** = if credits allow. Each clip is about 8 s. Expect roughly half the generations to be usable, so the P1 list alone needs about 24 generations, or about 5 days of Flow.
 
 ### Night film: "Closing Time" (target 60–90 s)
@@ -86,8 +88,8 @@ The note's handwriting is overlaid by the game in N6 and N8. Don't put words on 
 
 | Day | Clips |
 |---|---|
-| Nov 17 | N4 test, N3, R1, R3, D2 |
-| Nov 18 | D1, D3, D4, N1, N6 |
+| Nov 17 | N3, R1, R2, N7 (R3 and D2 are in-engine now) |
+| Nov 18 | N6, N8, D5 (D1, D3, D4 and N1 wait for the in-engine staging) |
 | Nov 19 | N8, D6, plus retries of the weakest |
 | Nov 20 | Retries |
 | Nov 21 | P2 clips |

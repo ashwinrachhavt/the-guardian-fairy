@@ -1,7 +1,54 @@
 {
   "assets": [
-    { "path": "public/assets/character/placeholder-hero.glb", "source": "https://github.com/starknightt/island/blob/master/public/assets/character/hero.glb", "author": "Microsoft Rocketbox (MIT) via Island (MIT); animations Quaternius (CC0)", "licence": "MIT + CC0", "bytes": 4404000, "approvedForRelease": false, "note": "placeholder until P02 builds Sage" },
-    { "path": "public/assets/tex/forest_ground_04/diff_1k.jpg", "source": "https://polyhaven.com/a/forest_ground_04", "author": "Poly Haven", "licence": "CC0", "bytes": 561800, "approvedForRelease": true },
-    { "path": "public/assets/tex/forest_ground_04/rough_1k.jpg", "source": "https://polyhaven.com/a/forest_ground_04", "author": "Poly Haven", "licence": "CC0", "bytes": 360700, "approvedForRelease": true }
+    {
+      "path": "public/assets/character/sage.glb",
+      "source": "https://github.com/microsoft/Microsoft-Rocketbox/tree/master/Assets/Avatars/Adults/Female_Adult_14",
+      "author": "Microsoft (Rocketbox Studios); animations Quaternius via Island",
+      "licence": "MIT + CC0",
+      "bytes": 1981176,
+      "approvedForRelease": false,
+      "note": "built by tools/char/rocketbox-to-glb.mts + attach-clips.mts; awaiting the author's look approval"
+    },
+    {
+      "path": "public/assets/character/outfits/body_forest.webp",
+      "source": "repaint of Female_Adult_14 f017_body_color",
+      "author": "Microsoft (Rocketbox Studios), repainted by tools/char/paint-outfits.mts",
+      "licence": "MIT",
+      "bytes": 236344,
+      "approvedForRelease": false
+    },
+    {
+      "path": "public/assets/character/outfits/body_bookstore.webp",
+      "source": "repaint of Female_Adult_14 f017_body_color",
+      "author": "Microsoft (Rocketbox Studios), repainted by tools/char/paint-outfits.mts",
+      "licence": "MIT",
+      "bytes": 329802,
+      "approvedForRelease": false
+    },
+    {
+      "path": "assets/source/island-hero.glb",
+      "source": "https://github.com/starknightt/island/blob/master/public/assets/character/hero.glb",
+      "author": "Microsoft Rocketbox via Island; animations Quaternius",
+      "licence": "MIT + CC0",
+      "bytes": 4376640,
+      "approvedForRelease": false,
+      "note": "build input only (clip source), not shipped"
+    },
+    {
+      "path": "public/assets/tex/forest_ground_04/diff_1k.jpg",
+      "source": "https://polyhaven.com/a/forest_ground_04",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 561800,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/tex/forest_ground_04/rough_1k.jpg",
+      "source": "https://polyhaven.com/a/forest_ground_04",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 360700,
+      "approvedForRelease": true
+    }
   ]
 }
