@@ -16,11 +16,18 @@ Every third-party asset and adapted source file in this project, with author, so
 | Animation clips retargeted onto the Rocketbox skeleton by Island (`hero.glb`) | Island project (Prasenjit / StarKnightt) | MIT | [github.com/starknightt/island](https://github.com/starknightt/island) | clip source `assets/source/island-hero.glb`, copied into `sage.glb` by `tools/char/attach-clips.mts` |
 | Universal Animation Library 1 and 2 | Quaternius | CC0 1.0 | [quaternius.itch.io](https://quaternius.itch.io/universal-animation-library) | idle, walk, jog, sprint, interact, sit, crouch and carry clips inside `sage.glb` |
 
+## Trees and plants
+
+| Asset | Author | Licence | Source | Used for |
+|---|---|---|---|---|
+| EZ-Tree procedural tree generator (code and its bark/leaf textures) | Daniel Greenheck | MIT (`licenses/ez-tree-MIT.txt`) | [github.com/dgreenheck/ez-tree](https://github.com/dgreenheck/ez-tree) | baked tulip poplar, yellow birch, hemlock and rhododendron GLBs in `public/assets/veg/trees/` (`tools/veg/bake-trees.mts`) |
+| Fern 02, Moss 01, Shrub Sorrel 01, Rock Moss Set 02, Dead Tree Trunk, Tree Stump 01 | Poly Haven | CC0 1.0 | [polyhaven.com](https://polyhaven.com/models) (fern_02, moss_01, shrub_sorrel_01, rock_moss_set_02, dead_tree_trunk, tree_stump_01) | ground cover, boulders, logs and stumps in `public/assets/veg/props/` (decimated and webp-compressed) |
+
 ## Textures
 
 | Asset | Author | Licence | Source | Used for |
 |---|---|---|---|---|
-| Forest Ground 04 | Poly Haven | CC0 1.0 | [polyhaven.com/a/forest_ground_04](https://polyhaven.com/a/forest_ground_04) | test-field ground (`public/assets/tex/forest_ground_04/`) |
+| Forest Leaves 02, Rocky Trail, Brown Mud Leaves 01, Mossy Rock | Poly Haven | CC0 1.0 | [polyhaven.com](https://polyhaven.com/textures) | valley ground layers (`public/assets/tex/ground/`) |
 
 ## Fonts
 

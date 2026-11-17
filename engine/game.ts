@@ -9,8 +9,8 @@ import { Assets } from './core/assets';
 import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/params';
 import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
 import { Lighting } from './sky/Lighting';
-import { buildTestField } from './world/testField';
-import { buildTestFieldScene } from './world/TestFieldScene';
+import { buildValley, type Valley } from './world/valley/ValleyScene';
+import { inPlayArea, SPOTS } from './world/valley/layout';
 import { Colliders } from './world/Colliders';
 import { Player, type ClipInfo, type Ground } from './player/Player';
 import { CameraRig, type CameraWorld } from './player/CameraRig';
@@ -39,7 +39,7 @@ export type DebugApi = {
   cameraPose(position: [number, number, number], target: [number, number, number]): void;
   cameraFollow(): void;
   state(): { position: number[]; heading: number; speed: number; tod: TimeOfDay; cameraYaw: number; outfit: Outfit };
-  stats(): FrameStats & { cpuMs: number; tier: string; gpu: string };
+  stats(): FrameStats & { cpuMs: number; tier: string; gpu: string; world: ReturnType<Valley['stats']> };
 };
 
 declare global {
@@ -61,13 +61,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const assets = new Assets(engine.renderer);
 
   onStatus({ kind: 'loading', step: 'Growing the forest' });
-  const layout = buildTestField();
-  const colliders = new Colliders([...layout.boulders, ...layout.trunks]);
-  const ground: Ground = {
-    heightAt: (x, z) => layout.heightfield.heightAt(x, z),
-    resolve: (x, z, r) => colliders.resolve(x, z, r),
-    contains: (x, z, margin) => layout.heightfield.contains(x, z, margin),
-  };
+
   const outfitTextures = Object.fromEntries(
     await Promise.all(
       OUTFITS.map(async (name) => {
@@ -77,12 +71,18 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       }),
     ),
   ) as Record<Outfit, THREE.Texture>;
-  const [world, character, clipInfo] = await Promise.all([
-    buildTestFieldScene(layout, assets),
+  const [valley, character, clipInfo] = await Promise.all([
+    buildValley(assets, knobs),
     assets.loadGLTF('/assets/character/sage.glb'),
     fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);
-  engine.scene.add(world);
+  engine.scene.add(valley.group);
+  const colliders = new Colliders(valley.colliders);
+  const ground: Ground = {
+    heightAt: (x, z) => valley.heightfield.heightAt(x, z),
+    resolve: (x, z, r) => colliders.resolve(x, z, r),
+    contains: (x, z) => inPlayArea(x, z),
+  };
 
   const lighting = new Lighting(engine.scene, knobs.shadowMapSize, knobs.shadows);
   let tod: TimeOfDay = params.tod;
@@ -93,7 +93,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   player.wear(outfitTextures[outfit]);
   engine.scene.add(player.root);
   const cameraWorld: CameraWorld = {
-    groundAt: (x, z) => layout.heightfield.heightAt(x, z),
+    groundAt: (x, z) => valley.heightfield.heightAt(x, z),
     raycast: (from, dir, maxDist) => {
       const horizontal = Math.hypot(dir.x, dir.z);
       if (horizontal < 1e-3) return Infinity;
@@ -105,27 +105,30 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const input = new Input(engine.renderer.domElement, !params.test);
 
   const teleport = (name: string) => {
-    const spot = layout.spots[name];
+    const spot = SPOTS[name];
     if (!spot) return false;
     player.place(spot.x, spot.z, spot.yaw, ground);
     rig.snapBehind(spot.yaw);
     return true;
   };
-  teleport(params.spot && layout.spots[params.spot] ? params.spot : 'spawn');
+  teleport(params.spot && SPOTS[params.spot] ? params.spot : 'trailhead');
   engine.frozen = params.freeze;
 
+  const viewForward = new THREE.Vector3();
   engine.onUpdate((dt) => {
     const intent = dt > 0 ? input.read(dt) : IDLE_INTENT;
     player.update(dt, intent, rig.yaw, ground);
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     lighting.follow(player.position);
+    engine.camera.getWorldDirection(viewForward).setY(0).normalize();
+    valley.update(engine.camera.position, viewForward);
   });
 
   let debugApi: DebugApi | null = null;
   if (params.debug) {
     debugApi = {
       params,
-      spots: Object.keys(layout.spots),
+      spots: Object.keys(SPOTS),
       teleport,
       setTimeOfDay: (next) => {
         if (!TIMES_OF_DAY.includes(next)) throw new Error(`unknown time of day ${next}`);
@@ -157,7 +160,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         cameraYaw: rig.yaw,
         outfit,
       }),
-      stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu }),
+      stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu, world: valley.stats() }),
     };
   }
 

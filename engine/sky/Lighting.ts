@@ -1,6 +1,7 @@
 /** Sun, sky dome, ambient and fog, driven by a time-of-day preset. The sun's shadow box follows the player. */
 import * as THREE from 'three/webgpu';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
+import { densityFogFactor, exp, fog, max, mix, positionWorld, uniform } from 'three/tsl';
 import type { TimeOfDay } from '../core/params';
 import { LIGHT_PRESETS, type LightPreset } from './timeOfDay';
 
@@ -11,7 +12,8 @@ export class Lighting {
   readonly sun = new THREE.DirectionalLight(0xffffff, 2);
   readonly hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   readonly sky = new SkyMesh();
-  private readonly fog = new THREE.FogExp2(0xffffff, 0.01);
+  private readonly fogColor = uniform(new THREE.Color());
+  private readonly fogDensity = uniform(0.01);
   private readonly sunDir = new THREE.Vector3();
   private readonly background = new THREE.Color();
   private preset: LightPreset = LIGHT_PRESETS.morning;
@@ -28,7 +30,10 @@ export class Lighting {
     this.sun.shadow.normalBias = 0.03;
     this.sky.scale.setScalar(1500);
     scene.add(this.sun, this.sun.target, this.hemi, this.sky);
-    scene.fog = this.fog;
+    // mist pools low in the valley: full density near the floor, a third of it 10 m up (the floor rises toward the falls)
+    const floorY = positionWorld.z.negate().add(200).mul(0.045);
+    const height = max(positionWorld.y.sub(floorY), 0);
+    scene.fogNode = fog(this.fogColor, densityFogFactor(this.fogDensity).mul(mix(0.35, 1, exp(height.div(-6)))));
     scene.background = this.background;
   }
 
@@ -42,8 +47,8 @@ export class Lighting {
     this.hemi.color.setHex(p.skyColor);
     this.hemi.groundColor.setHex(p.groundColor);
     this.hemi.intensity = p.hemiIntensity;
-    this.fog.color.setHex(p.fogColor);
-    this.fog.density = p.fogDensity;
+    this.fogColor.value.setHex(p.fogColor);
+    this.fogDensity.value = p.fogDensity;
     this.sky.sunPosition.value.copy(this.sunDir);
     this.sky.turbidity.value = p.turbidity;
     this.sky.rayleigh.value = p.rayleigh;

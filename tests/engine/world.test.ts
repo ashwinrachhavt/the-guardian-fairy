@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Heightfield } from '@/engine/world/Heightfield';
 import { Colliders } from '@/engine/world/Colliders';
-import { buildTestField } from '@/engine/world/testField';
+import { inPlayArea, scatterValley, SITES, SPOTS, trailDistance, valleyHeight, creekDistance } from '@/engine/world/valley/layout';
 
 describe('Heightfield', () => {
   it('interpolates between grid points and clamps outside', () => {
@@ -30,12 +30,32 @@ describe('Colliders', () => {
   });
 });
 
-describe('test field', () => {
-  it('is deterministic and keeps the spawn clear', () => {
-    const a = buildTestField();
-    const b = buildTestField();
-    expect(a.boulders).toEqual(b.boulders);
-    const near = [...a.boulders, ...a.trunks].filter((c) => Math.hypot(c.x, c.z) < 6);
-    expect(near).toHaveLength(0);
+describe('valley layout', () => {
+  const placements = scatterValley();
+  const solid = placements.filter((p) => ['poplar', 'birch', 'hemlock', 'rhodo', 'log', 'stump'].includes(p.kind));
+
+  it('is deterministic', () => {
+    expect(scatterValley()).toEqual(placements);
+  });
+
+  it('puts every named spot inside the play area and on dry ground', () => {
+    for (const [name, s] of Object.entries(SPOTS)) {
+      expect(inPlayArea(s.x, s.z), name).toBe(true);
+      expect(creekDistance(s.x, s.z), name).toBeGreaterThan(2);
+    }
+  });
+
+  it('keeps the trail and the clearings free of trees, bushes and logs', () => {
+    expect(solid.filter((p) => trailDistance(p.x, p.z) < 2.5 && inPlayArea(p.x, p.z))).toHaveLength(0);
+    for (const site of Object.values(SITES).filter((s) => s.clearing)) {
+      expect(solid.filter((p) => Math.hypot(p.x - site.x, p.z - site.z) < site.radius)).toHaveLength(0);
+    }
+  });
+
+  it('has walkable slopes along the trail', () => {
+    for (let z = 180; z > -135; z -= 2) {
+      const step = Math.abs(valleyHeight(0, z) - valleyHeight(0, z - 2));
+      expect(step).toBeLessThan(2);
+    }
   });
 });

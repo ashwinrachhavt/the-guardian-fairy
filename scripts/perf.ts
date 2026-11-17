@@ -8,7 +8,7 @@ import { launch, openGame, outDir } from './lib/browser';
 
 const BUDGET_P95_MS = { low: 33.4, medium: 25, high: 16.8 } as const;
 const tiers = (process.argv.find((a) => a.startsWith('--tiers='))?.slice(8).split(',') ?? ['high', 'low']) as (keyof typeof BUDGET_P95_MS)[];
-const spots = ['spawn', 'trees'];
+const spots = ['trailhead', 'river-bend', 'glass-grove'];
 
 const dir = outDir('perf');
 const { browser, newPage } = await launch();

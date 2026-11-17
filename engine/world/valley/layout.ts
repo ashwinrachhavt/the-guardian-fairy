@@ -1,0 +1,221 @@
+/**
+ * The creek valley (PRODUCT_SPEC §5.3): one authored Smokies cove. The creek runs from the falls at the valley head
+ * (−Z) to the trailhead (+Z). Pure functions and data only, so it is testable and every run is identical.
+ * Units: metres. Y up. Sage enters at the trailhead facing −Z.
+ */
+import { Heightfield } from '../Heightfield';
+import { mulberry32 } from '../../core/random';
+import type { Spot } from '../types';
+
+export const VALLEY = {
+  sizeX: 300,
+  sizeZ: 420,
+  /** play area along the valley (m) */
+  zMin: -158,
+  zMax: 186,
+  fallsZ: -152,
+};
+
+export type SiteId = 'riverBend' | 'glassGrove' | 'meadow' | 'falls';
+export type Site = { x: number; z: number; radius: number; clearing: boolean };
+
+export const creekX = (z: number) => 10 * Math.sin(z * 0.017) + 5 * Math.sin(z * 0.043 + 1.3);
+export const halfWidth = (z: number) => 38 + 10 * Math.sin(z * 0.011 + 0.5);
+const smoothstep = (a: number, b: number, v: number) => {
+  const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+
+export const SITES: Record<SiteId, Site> = {
+  riverBend: { x: creekX(110) + 6, z: 110, radius: 11, clearing: true },
+  glassGrove: { x: creekX(28) + 24, z: 28, radius: 20, clearing: false },
+  meadow: { x: creekX(-52) - 24, z: -52, radius: 16, clearing: true },
+  falls: { x: creekX(-146), z: -146, radius: 12, clearing: true },
+};
+
+/** the walking trail, trailhead to falls (crosses the creek once, before the meadow) */
+export const TRAIL: readonly (readonly [number, number])[] = [
+  [creekX(182) + 14, 182],
+  [creekX(150) + 11, 150],
+  [creekX(122) + 9, 122],
+  [SITES.riverBend.x + 4, SITES.riverBend.z - 6],
+  [creekX(80) + 12, 80],
+  [creekX(50) + 16, 50],
+  [SITES.glassGrove.x - 4, SITES.glassGrove.z],
+  [creekX(0) + 10, 0],
+  [creekX(-20) + 2, -20],
+  [creekX(-30) - 8, -30],
+  [SITES.meadow.x + 6, SITES.meadow.z + 4],
+  [creekX(-85) - 12, -85],
+  [creekX(-115) - 9, -115],
+  [creekX(-138) - 6, -138],
+];
+
+/** distance from (x, z) to the trail polyline */
+export function trailDistance(x: number, z: number): number {
+  let best = Infinity;
+  for (let i = 0; i < TRAIL.length - 1; i++) {
+    const [ax, az] = TRAIL[i]!;
+    const [bx, bz] = TRAIL[i + 1]!;
+    const dx = bx - ax;
+    const dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz)));
+    best = Math.min(best, Math.hypot(x - (ax + dx * t), z - (az + dz * t)));
+  }
+  return best;
+}
+
+export const creekDistance = (x: number, z: number) => Math.abs(x - creekX(z));
+
+function noise(x: number, z: number): number {
+  return Math.sin(x * 0.13 + z * 0.07) * 0.35 + Math.sin(x * 0.041 - z * 0.093 + 2) * 0.6 + Math.sin(x * 0.29 + z * 0.31) * 0.12;
+}
+
+export function valleyHeight(x: number, z: number): number {
+  const floor = (200 - z) * 0.045 + 9 * smoothstep(VALLEY.fallsZ, VALLEY.fallsZ - 12, z);
+  const d = creekDistance(x, z);
+  const w = halfWidth(z);
+  const wall = Math.pow(smoothstep(w, w + 50, d), 1.3) * 48;
+  const bank = Math.min(d, w) * 0.035;
+  const carve = 1.15 * Math.exp(-((d / 2.7) ** 2));
+  const trail = Math.exp(-((trailDistance(x, z) / 1.8) ** 2));
+  const clearing = Object.values(SITES).reduce((s, site) => (site.clearing ? Math.max(s, 1 - smoothstep(site.radius * 0.6, site.radius * 1.3, Math.hypot(x - site.x, z - site.z))) : s), 0);
+  const roughness = noise(x, z) * (1 - trail * 0.8) * (1 - clearing * 0.6) * (1 - Math.exp(-((d / 4) ** 2)) * 0.7);
+  return floor + bank + wall - carve + roughness;
+}
+
+export function inPlayArea(x: number, z: number): boolean {
+  return z > VALLEY.zMin && z < VALLEY.zMax && creekDistance(x, z) < halfWidth(z) + 8;
+}
+
+export const SPOTS: Record<string, Spot> = {
+  trailhead: { x: TRAIL[0]![0], z: TRAIL[0]![1], yaw: 0 },
+  spawn: { x: TRAIL[0]![0], z: TRAIL[0]![1], yaw: 0 },
+  'river-bend': { x: SITES.riverBend.x + 3, z: SITES.riverBend.z + 6, yaw: -0.5 },
+  'glass-grove': { x: SITES.glassGrove.x - 6, z: SITES.glassGrove.z + 10, yaw: 0.3 },
+  meadow: { x: SITES.meadow.x + 8, z: SITES.meadow.z + 10, yaw: 0.6 },
+  falls: { x: SITES.falls.x - 4, z: SITES.falls.z + 14, yaw: 0.1 },
+};
+
+export function buildValleyHeightfield(resolution = 281): Heightfield {
+  // square grid covering the longer axis; the extra width is wall
+  return Heightfield.fromFunction(resolution, VALLEY.sizeZ, valleyHeight);
+}
+
+export type PlacementKind = 'poplar' | 'birch' | 'hemlock' | 'rhodo' | 'fern' | 'moss' | 'sorrel' | 'rock' | 'log' | 'stump';
+/** girth widens a trunk without making the tree taller (1 = as baked) */
+export type Placement = { kind: PlacementKind; variant: number; x: number; z: number; rotY: number; scale: number; girth?: number };
+
+/** deterministic scatter: every placement rule for the valley in one place */
+export function scatterValley(density = 1, seed = 42): Placement[] {
+  const rand = mulberry32(seed);
+  const out: Placement[] = [];
+  const near = (x: number, z: number, site: SiteId, pad = 0) => Math.hypot(x - SITES[site].x, z - SITES[site].z) < SITES[site].radius + pad;
+  const blocked = (x: number, z: number, trailPad: number, creekPad: number) =>
+    !inPlayArea(x, z) || trailDistance(x, z) < trailPad || creekDistance(x, z) < creekPad || Object.entries(SITES).some(([id, s]) => s.clearing && near(x, z, id as SiteId, 1));
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)]!;
+
+  // canopy trees on a jittered grid, also up the lower walls for depth
+  const cell = 11 / Math.sqrt(Math.max(0.3, density));
+  for (let z = VALLEY.zMin - 10; z < VALLEY.zMax + 30; z += cell) {
+    for (let x = -VALLEY.sizeX / 2; x < VALLEY.sizeX / 2; x += cell) {
+      const px = x + (rand() - 0.5) * cell * 0.9;
+      const pz = z + (rand() - 0.5) * cell * 0.9;
+      const d = creekDistance(px, pz);
+      if (d > halfWidth(pz) + 34 || pz < VALLEY.fallsZ - 60) continue;
+      if (d < halfWidth(pz) + 8 && blocked(px, pz, 3.5, 4.5)) continue;
+      if (rand() < 0.15) continue;
+      const grove = near(px, pz, 'glassGrove', 6);
+      const r = rand();
+      const kind: PlacementKind = grove ? (r < 0.55 ? 'hemlock' : 'poplar') : d < 12 ? (r < 0.5 ? 'hemlock' : r < 0.75 ? 'birch' : 'poplar') : r < 0.45 ? 'poplar' : r < 0.75 ? 'hemlock' : 'birch';
+      out.push({ kind, variant: Math.floor(rand() * 2), x: px, z: pz, rotY: rand() * Math.PI * 2, scale: 0.8 + rand() * 0.45, girth: 0.75 + rand() * rand() * 1.6 });
+    }
+  }
+
+  // a massive tulip poplar beside every named spot, so each opening frame has a real trunk in it
+  for (const spot of Object.values(SPOTS)) {
+    const fx = Math.sin(spot.yaw);
+    const fz = -Math.cos(spot.yaw);
+    for (const side of [-1, 1]) {
+      const x = spot.x + fx * 9 + -fz * side * (5 + rand() * 2);
+      const z = spot.z + fz * 9 + fx * side * (5 + rand() * 2);
+      if (blocked(x, z, 2.5, 3)) continue;
+      out.push({ kind: 'poplar', variant: Math.floor(rand() * 2), x, z, rotY: rand() * Math.PI * 2, scale: 1.25, girth: 2.4 });
+      break;
+    }
+  }
+
+  // rhododendron thickets: clusters along the banks and the lower slopes
+  const thickets = Math.round(150 * density);
+  const alongTrail = (minOff: number, maxOff: number) => {
+    const t = Math.floor(rand() * (TRAIL.length - 1));
+    const [ax, az] = TRAIL[t]!;
+    const [bx, bz] = TRAIL[t + 1]!;
+    const u = rand();
+    const len = Math.hypot(bx - ax, bz - az);
+    const off = (rand() < 0.5 ? -1 : 1) * (minOff + rand() * (maxOff - minOff));
+    return [ax + (bx - ax) * u + (-(bz - az) / len) * off, az + (bz - az) * u + ((bx - ax) / len) * off] as const;
+  };
+  for (let i = 0; i < thickets; i++) {
+    const z0 = VALLEY.zMin + rand() * (VALLEY.zMax - VALLEY.zMin);
+    const [x, z] = i % 2 === 0 ? alongTrail(4, 15) : [creekX(z0) + (rand() < 0.5 ? -1 : 1) * (5 + rand() * (halfWidth(z0) + 6)), z0];
+    const n = 2 + Math.floor(rand() * 4);
+    for (let k = 0; k < n; k++) {
+      const px = x + (rand() - 0.5) * 7;
+      const pz = z + (rand() - 0.5) * 7;
+      if (blocked(px, pz, 3, 3.2) || near(px, pz, 'glassGrove', -6)) continue;
+      out.push({ kind: 'rhodo', variant: Math.floor(rand() * 3), x: px, z: pz, rotY: rand() * Math.PI * 2, scale: 0.8 + rand() * 0.6 });
+    }
+  }
+
+  // ground cover: ferns favour the damp banks, moss everywhere off the trail
+  const ferns = Math.round(3400 * density);
+  for (let i = 0; i < ferns; i++) {
+    const z0 = VALLEY.zMin + rand() * (VALLEY.zMax - VALLEY.zMin);
+    const spread = rand() < 0.5 ? 3 + rand() * 10 : rand() * (halfWidth(z0) + 4);
+    const [x, z] = i % 2 === 0 ? alongTrail(1.5, 10) : [creekX(z0) + (rand() < 0.5 ? -1 : 1) * spread, z0];
+    if (blocked(x, z, 1.4, 1.6)) continue;
+    out.push({ kind: 'fern', variant: Math.floor(rand() * 4), x, z, rotY: rand() * Math.PI * 2, scale: 0.7 + rand() * 0.8 });
+  }
+  const moss = Math.round(2600 * density);
+  for (let i = 0; i < moss; i++) {
+    const z = VALLEY.zMin + rand() * (VALLEY.zMax - VALLEY.zMin);
+    const x = creekX(z) + (rand() - 0.5) * 2 * (halfWidth(z) + 4);
+    if (blocked(x, z, 1.1, 1.2)) continue;
+    out.push({ kind: 'moss', variant: Math.floor(rand() * 12), x, z, rotY: rand() * Math.PI * 2, scale: 0.8 + rand() * 1.2 });
+  }
+
+  // wood sorrel carpets: dense low green near the trail edges, where the camera looks
+  const sorrel = Math.round(9000 * density);
+  for (let i = 0; i < sorrel; i++) {
+    const t = Math.floor(rand() * (TRAIL.length - 1));
+    const [ax, az] = TRAIL[t]!;
+    const [bx, bz] = TRAIL[t + 1]!;
+    const u = rand();
+    const side = (rand() < 0.5 ? -1 : 1) * (1.4 + rand() * rand() * 9);
+    const len = Math.hypot(bx - ax, bz - az);
+    const x = ax + (bx - ax) * u + (-(bz - az) / len) * side;
+    const z = az + (bz - az) * u + ((bx - ax) / len) * side;
+    if (blocked(x, z, 1.3, 1.5)) continue;
+    out.push({ kind: 'sorrel', variant: Math.floor(rand() * 11), x, z, rotY: rand() * Math.PI * 2, scale: 0.7 + rand() * 0.7 });
+  }
+
+  // rocks: small in the creek bed, boulders on the banks, a few on the slopes
+  for (let i = 0; i < 420; i++) {
+    const z = VALLEY.zMin + rand() * (VALLEY.zMax - VALLEY.zMin);
+    const band = rand();
+    const d = band < 0.5 ? (rand() - 0.5) * 5 : band < 0.85 ? (rand() < 0.5 ? -1 : 1) * (2.5 + rand() * 8) : (rand() < 0.5 ? -1 : 1) * (8 + rand() * halfWidth(z));
+    const x = creekX(z) + d;
+    if (!inPlayArea(x, z) || trailDistance(x, z) < 1.6) continue;
+    const scale = band < 0.5 ? 0.35 + rand() * 0.5 : band < 0.85 ? 0.8 + rand() * 1.6 : 0.6 + rand() * 1.2;
+    out.push({ kind: 'rock', variant: Math.floor(rand() * 7), x, z, rotY: rand() * Math.PI * 2, scale });
+  }
+
+  for (let i = 0; i < 26; i++) {
+    const z = VALLEY.zMin + rand() * (VALLEY.zMax - VALLEY.zMin);
+    const x = creekX(z) + (rand() < 0.5 ? -1 : 1) * (6 + rand() * halfWidth(z));
+    if (blocked(x, z, 3, 4)) continue;
+    out.push({ kind: pick(['log', 'stump'] as const), variant: 0, x, z, rotY: rand() * Math.PI * 2, scale: 0.8 + rand() * 0.4 });
+  }
+  return out;
+}

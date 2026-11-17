@@ -1,0 +1,194 @@
+/** Builds the creek valley's three.js objects from the layout: terrain, trees, thickets, ground cover, rocks, logs. */
+import * as THREE from 'three/webgpu';
+import { mix, normalWorld, smoothstep, texture, vec3 } from 'three/tsl';
+import type { Assets } from '../../core/assets';
+import type { Knobs } from '../../core/quality';
+import { InstancedLod, splitVariants, wholeParts, type LodLevel, type LodPart } from '../../veg/InstancedLod';
+import type { Circle } from '../Colliders';
+import type { Heightfield } from '../Heightfield';
+import { buildTerrainMaterial } from './terrainMaterial';
+import { buildValleyHeightfield, creekDistance, creekX, scatterValley, trailDistance, VALLEY, type Placement, type PlacementKind } from './layout';
+
+type TreeKind = 'poplar' | 'birch' | 'hemlock' | 'rhodo';
+type TreeAsset = { variants: string[]; lodDistances: number[]; xzStretch: number; trunkRadius: number };
+
+/** LOD distances at high tier (m); scaled by the tier's lodScale */
+const TREES: Record<TreeKind, TreeAsset> = {
+  poplar: { variants: ['a', 'b'], lodDistances: [30, 70, 140], xzStretch: 1.6, trunkRadius: 0.5 },
+  birch: { variants: ['a', 'b'], lodDistances: [30, 70, 140], xzStretch: 1.2, trunkRadius: 0.4 },
+  hemlock: { variants: ['a', 'b'], lodDistances: [30, 70, 140], xzStretch: 1.1, trunkRadius: 0.4 },
+  rhodo: { variants: ['a', 'b', 'c'], lodDistances: [24, 65], xzStretch: 1.4, trunkRadius: 1.0 },
+};
+
+/** near: switch to the far geometry beyond this distance (m); farFile: a decimated copy with the same variants,
+ *  or omitted to reuse the set's cheapest variant */
+type PropAsset = { file: string; split: boolean; cull: number; shadow: boolean; scale: number; near?: number; farFile?: string };
+const PROPS: Record<Exclude<PlacementKind, TreeKind>, PropAsset> = {
+  fern: { file: 'fern_02', split: true, cull: 30, shadow: false, scale: 1.8, near: 14 },
+  moss: { file: 'moss_01', split: true, cull: 26, shadow: false, scale: 4 },
+  sorrel: { file: 'shrub_sorrel_01', split: true, cull: 30, shadow: false, scale: 3.2 },
+  rock: { file: 'rock_moss_set_02', split: true, cull: 150, shadow: true, scale: 1, near: 22, farFile: 'rock_moss_set_02_far' },
+  log: { file: 'dead_tree_trunk', split: false, cull: 120, shadow: true, scale: 1 },
+  stump: { file: 'tree_stump_01', split: false, cull: 90, shadow: true, scale: 1 },
+};
+
+export type Valley = {
+  group: THREE.Group;
+  heightfield: Heightfield;
+  colliders: Circle[];
+  update(camera: THREE.Vector3, forward: THREE.Vector3): void;
+  stats(): { placements: number; kTrianglesByKind: Record<string, number> };
+};
+
+const UP = new THREE.Vector3(0, 1, 0);
+
+export async function buildValley(assets: Assets, knobs: Knobs): Promise<Valley> {
+  const group = new THREE.Group();
+  group.name = 'valley';
+  const heightfield = buildValleyHeightfield();
+  group.add(await terrainMesh(heightfield, assets), creekWater(heightfield));
+
+  const placements = scatterValley(knobs.density);
+  const colliders: Circle[] = [];
+  const lods: InstancedLod[] = [];
+  const matrixFor = (p: Placement, stretch: number, sink: number) => {
+    const s = p.scale;
+    const xz = s * stretch * (p.girth ?? 1);
+    return new THREE.Matrix4().compose(
+      new THREE.Vector3(p.x, heightfield.heightAt(p.x, p.z) - sink, p.z),
+      new THREE.Quaternion().setFromAxisAngle(UP, p.rotY),
+      new THREE.Vector3(xz, s, xz),
+    );
+  };
+
+  for (const [kind, asset] of Object.entries(TREES) as [TreeKind, TreeAsset][]) {
+    await Promise.all(
+      asset.variants.map(async (variant, vi) => {
+        const files = await Promise.all(asset.lodDistances.map((_, lod) => assets.loadGLTF(`/assets/veg/trees/${kind}_${variant}_lod${lod}.glb`)));
+        const lod0 = wholeParts(files[0]!.scene);
+        // every LOD shares the LOD0 materials (same textures, one GPU copy)
+        const levels: LodLevel[] = files.map((g, lod) => ({
+          maxDistance: asset.lodDistances[lod]! * knobs.lodScale,
+          parts: wholeParts(g.scene).map((part) => ({ geometry: part.geometry, material: lod0.find((p) => p.material.name === part.material.name)?.material ?? part.material })),
+        }));
+        const mine = placements.filter((p) => p.kind === kind && p.variant % asset.variants.length === vi);
+        for (const p of mine) colliders.push({ x: p.x, z: p.z, r: asset.trunkRadius * p.scale * (p.girth ?? 1) });
+        const lod = new InstancedLod(`${kind}-${variant}`, levels, mine.map((p) => matrixFor(p, asset.xzStretch, 0.15)), true);
+        lods.push(lod);
+        group.add(lod.group);
+      }),
+    );
+  }
+
+  for (const [kind, asset] of Object.entries(PROPS) as [Exclude<PlacementKind, TreeKind>, PropAsset][]) {
+    const gltf = await assets.loadGLTF(`/assets/veg/props/${asset.file}.glb`);
+    const variants: LodPart[] = asset.split ? splitVariants(gltf.scene) : [firstPart(wholeParts(gltf.scene))];
+    const far = asset.farFile ? splitVariants((await assets.loadGLTF(`/assets/veg/props/${asset.farFile}.glb`)).scene) : null;
+    const cheapest = variants.reduce((a, b) => (triangles(b) < triangles(a) ? b : a));
+    const levelsFor = (part: LodPart, vi: number): LodLevel[] =>
+      asset.near
+        ? [
+            { maxDistance: asset.near * knobs.lodScale, parts: [part] },
+            { maxDistance: asset.cull * knobs.lodScale, parts: [far?.[vi] ? { geometry: far[vi]!.geometry, material: part.material } : cheapest] },
+          ]
+        : [{ maxDistance: asset.cull * knobs.lodScale, parts: [part] }];
+    if (kind === 'rock') for (const v of [...variants, ...(far ?? [])]) v.material = mossyRock(v.material);
+    variants.forEach((part, vi) => {
+      const mine = placements.filter((p) => p.kind === kind && p.variant % variants.length === vi);
+      if (!mine.length) return;
+      if (kind === 'rock') for (const p of mine) if (p.scale > 0.9) colliders.push({ x: p.x, z: p.z, r: 0.45 * p.scale });
+      const lod = new InstancedLod(`${kind}-${vi}`, levelsFor(part, vi), mine.map((p) => matrixFor({ ...p, scale: p.scale * asset.scale }, 1, kind === 'rock' ? 0.32 * p.scale : 0.02)), asset.shadow);
+      lods.push(lod);
+      group.add(lod.group);
+    });
+  }
+
+  return {
+    group,
+    heightfield,
+    colliders,
+    update(camera, forward) {
+      for (const lod of lods) lod.update(camera, forward);
+    },
+    stats: () => {
+      const byKind: Record<string, number> = {};
+      for (const lod of lods) {
+        const kind = lod.group.name.split('-')[0]!;
+        byKind[kind] = (byKind[kind] ?? 0) + Math.round(lod.visibleTriangles() / 1000);
+      }
+      return { placements: placements.length, kTrianglesByKind: byKind };
+    },
+  };
+}
+
+const triangles = (p: LodPart) => (p.geometry.index?.count ?? p.geometry.attributes.position!.count) / 3;
+
+/** log and stump GLBs are a single mesh */
+function firstPart(parts: LodPart[]): LodPart {
+  const first = parts[0];
+  if (!first) throw new Error('prop has no meshes');
+  return first;
+}
+
+async function terrainMesh(hf: Heightfield, assets: Assets): Promise<THREE.Mesh> {
+  const segs = hf.resolution - 1;
+  const geo = new THREE.PlaneGeometry(hf.size, hf.size, segs, segs);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) pos.setY(i, hf.heightAt(pos.getX(i), pos.getZ(i)));
+  geo.computeVertexNormals();
+  const normals = geo.attributes.normal as THREE.BufferAttribute;
+  const splat = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const z = pos.getZ(i);
+    const trail = Math.exp(-((trailDistance(x, z) / 1.5) ** 2));
+    const mud = Math.exp(-((creekDistance(x, z) / 3.4) ** 2)) * (1 - trail);
+    const slope = 1 - normals.getY(i);
+    const rock = THREE.MathUtils.smoothstep(slope, 0.22, 0.42) * (1 - trail);
+    splat.set([trail, mud, rock], i * 3);
+  }
+  geo.setAttribute('splat', new THREE.BufferAttribute(splat, 3));
+  const mesh = new THREE.Mesh(geo, await buildTerrainMaterial(assets));
+  mesh.receiveShadow = true;
+  mesh.name = 'terrain';
+  return mesh;
+}
+
+/** P03 stand-in for the creek surface: a ribbon along the creek spline. P04 replaces the material with flowing water. */
+function creekWater(hf: Heightfield): THREE.Mesh {
+  const halfWidth = 2.6;
+  const zs: number[] = [];
+  for (let z = VALLEY.zMin - 6; z <= VALLEY.zMax + 14; z += 1) zs.push(z);
+  const positions = new Float32Array(zs.length * 2 * 3);
+  const index: number[] = [];
+  zs.forEach((z, i) => {
+    const cx = creekX(z);
+    const y = hf.heightAt(cx, z) + 0.42;
+    positions.set([cx - halfWidth, y, z, cx + halfWidth, y, z], i * 6);
+    if (i > 0) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ color: 0x3d5a5e, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+  mesh.name = 'creek-water';
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+const moss = new Map<THREE.Material, THREE.Material>();
+/** grey granite with moss on the upward faces (the scan's albedo is ochre) */
+function mossyRock(source: THREE.Material): THREE.Material {
+  const cached = moss.get(source);
+  if (cached) return cached;
+  const src = source as THREE.MeshStandardMaterial;
+  const m = new THREE.MeshStandardNodeMaterial({ normalMap: src.normalMap, roughness: 0.9 });
+  const albedo = src.map ? texture(src.map).rgb : vec3(0.5);
+  const lum = albedo.r.mul(0.3).add(albedo.g.mul(0.59)).add(albedo.b.mul(0.11));
+  const granite = mix(albedo, vec3(lum), 0.75).mul(vec3(0.92, 0.95, 0.93));
+  m.colorNode = mix(granite, vec3(0.2, 0.3, 0.09).mul(lum.mul(1.6).add(0.4)), smoothstep(0.5, 0.85, normalWorld.y));
+  moss.set(source, m);
+  return m;
+}

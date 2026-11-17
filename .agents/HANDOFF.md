@@ -1,25 +1,32 @@
 # Handoff
 
-**Last updated:** 2026-11-17 (P02 window).
-**State:** P02 done pending the author's look approval. `main` builds and passes `pnpm check`. Preview deploy still blocked on Vercel linking.
-**Next packet:** P03, the valley (`specs/WORK_PACKETS.md`). P04 now also carries the shot player and the R3 proof (`specs/SHOT_BIBLE.md`).
+**Last updated:** 2026-11-17 (P03 window).
+**State:** P03 done. `main` builds and passes `pnpm check`. Preview deploy still blocked on Vercel linking.
+**Next packet:** P04: flowing creek and waterfall, the Hollowing material states, audio, the shot player and the R3 proof.
 
-## Done in P02
-- Sage's base: Rocketbox `Female_Adult_14` (MIT), chosen for its wrap cardigan, jeans and slouchy boots.
-- `tools/char/rocketbox-to-glb.mts`: FBX → GLB with no Blender (three's FBXLoader + GLTFExporter in headless Chrome). Textures need PNG copies first (`sips`). Gotcha: keep `flipY = true` on loaded textures; the exporter flips images to glTF convention.
-- `tools/char/attach-clips.mts`: copies 9 clips (idle, walk, jog, sprint, interact, sit, crouch, idle_arms, walk_carry) from Island's retargeted Rocketbox rig by bone name. The pelvis track is rewritten as q' = Sp·Hp⁻¹·q because the two exports use different Bip01/pelvis rest frames; children transfer unchanged. Then webp textures at 1024 and meshopt. `sage.glb` is 1.98 MB.
-- `tools/char/paint-outfits.mts`: forest (sage-green knit, white tee, dark jeans, brown boots) and bookstore (pink-and-cream marl, pale pink top, mid-blue jeans) albedos on the same UVs. Runtime swap via `player.wear()` / `__sage.setOutfit()`.
-- `engine/player/appearance.ts`: round wire glasses from the eye bones; procedural shoulder-length curls (2 thin twisted strands per ringlet, draped over an ellipsoid scalp, dark roots to caramel ends), count per tier (low 170, medium 300, high 440). Both parented to the head bone.
-- `pnpm character-shots` (both outfits × face, front, back, back-close, side) and `pnpm character-clip` (22 s webm: walk, turn, run, stop, orbit in both outfits).
-- Debug API: `setOutfit`, `cameraPose`, `cameraFollow`.
-- Docs: `SHOT_BIBLE.md` (world-first production, Levels 1–4, R3 proof spec), credit sheet reclassified (N1, R3, D2, D3 are in-engine; don't spend on them), DECISIONS E11, T5a, T10, V3a.
+## Done in P03
+- `engine/world/valley/layout.ts`: the creek valley as pure data. Creek spline, half-width, height function (floor rising to the falls, U-shaped walls, carved channel, flattened trail and clearings), four sites, the trail polyline, named spots (`trailhead`, `river-bend`, `glass-grove`, `meadow`, `falls`), the play area, and a deterministic scatter (~15k placements at high tier) with per-kind rules. Tested: deterministic, spots on dry ground, trail and clearings free of solid objects, walkable trail slope.
+- Trees: EZ-Tree (MIT) baked offline in headless Chrome (`tools/veg/bake-trees.mts`, specs in `tools/veg/tree-specs.ts`). Tulip poplar (Aspen shape, 30 m), yellow birch (Ash shape, bronze bark), hemlock (Pine shape), and 3 rhododendron bushes. 3 LODs each (2 for rhododendron), webp 512. Trunk girth varies per instance; a massive poplar stands beside each named spot.
+- Poly Haven (CC0) via `tools/fetch-polyhaven.mts`: ground layers (forest_leaves_02, rocky_trail, brown_mud_leaves_01, mossy_rock) and props (fern_02, moss_01, shrub_sorrel_01, rock_moss_set_02 plus a decimated far set, dead_tree_trunk, tree_stump_01). `tools/optimize-glb.mts` handles webp, meshopt and `--simplify`.
+- `engine/veg/InstancedLod.ts`: distance-bucketed instancing with rebucketing on move or turn, and skipping of instances behind the camera. **Gotcha:** meshopt-quantized attributes must be dequantized before baking transforms (it is handled there).
+- Terrain: per-vertex splat (trail, bank mud, slope rock) with TSL blending, darker litter with procedural moss patches, and normal maps.
+- Mossy granite material for the rock scans (their albedo is ochre).
+- Height fog (TSL `fogNode`, denser near the valley floor). Brighter dusk and night presets.
+- Creek: a flat stand-in ribbon. P04 replaces it.
+- Per-kind triangle stats in `__sage.stats().world`.
 
-## Evidence (local, `artifacts/`)
-- Character sheet and clip under `artifacts/shots/2026-11-17T00-1*`.
-- Scene cost at spawn: 239k triangles, 59 draws (the character is ~140k, hair most of it at high tier).
+## Evidence (local)
+- Shots: `artifacts/shots/2026-11-17T00-33-22/` (6 spots).
+- Perf (production build, headless, author's Mac): 60 fps with p95 at 16.8 ms on both tiers. renderer.info triangles, which include the shadow pass: high 1.0–2.2M, low 0.43–0.79M. The low tier at the glass grove sits above the 500k target. Needs a check on the Windows laptop (P11).
 
-## Open
-- **Author:** approve the look from the clip (P02 exit), or list fixes.
-- **Fairy outfit:** not built. Options: (a) Meshy/Tripo from a CS-FAIRY sheet (credits), (b) repaint plus procedural skirt/cloak geometry over this body. Decide before P05.
-- **Known look gaps:** one side curl can fall near her left eye in close-ups; hair is rigid to the head (no sway); the base bob is visible as a dark under-layer at the temples.
-- Vercel linking, Supabase, Hive balance, AI_FOREST_VOICE approval (unchanged).
+## Critic remainder (from the independent pass; not yet addressed)
+- Rhododendron reads as "boxwood": needs elongated leaves in whorls. Possibly a custom leaf texture for EZ-Tree.
+- No SSAO or contact shadows; canopy shadows are soft blotches. Try GTAO on the high tier only.
+- No leaf translucency (hemlock looks black against bright fog).
+- No light shafts in the morning.
+- Falls backdrop is a bare cliff face (P04 builds the waterfall; add rim trees and rock material there).
+- Creek banks need more cobbles and a wet sheen (P04 with the water).
+- Nothing moves yet: wind in TSL for leaves and ferns (P04).
+
+## Blocked on the author (unchanged)
+Vercel linking; Supabase and Hive balance (P05); AI_FOREST_VOICE approval (P05); Sage look approval and the fairy outfit route; Flow clips; text deadlines Nov 19–20.

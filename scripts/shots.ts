@@ -9,12 +9,12 @@ import { launch, openGame, outDir } from './lib/browser';
 type Shot = { spot: string; tod: string };
 
 const SHOTS: Shot[] = [
-  { spot: 'spawn', tod: 'morning' },
-  { spot: 'boulders', tod: 'morning' },
-  { spot: 'trees', tod: 'overcast' },
-  { spot: 'hill', tod: 'golden' },
-  { spot: 'spawn', tod: 'dusk' },
-  { spot: 'spawn', tod: 'night' },
+  { spot: 'trailhead', tod: 'morning' },
+  { spot: 'river-bend', tod: 'morning' },
+  { spot: 'glass-grove', tod: 'overcast' },
+  { spot: 'meadow', tod: 'golden' },
+  { spot: 'falls', tod: 'dusk' },
+  { spot: 'trailhead', tod: 'night' },
 ];
 
 const args = process.argv.slice(2);

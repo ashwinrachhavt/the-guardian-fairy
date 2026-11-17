@@ -18,10 +18,10 @@ export type Ground = {
 export type ClipInfo = { duration: number; speed: number };
 
 export const MOVEMENT = {
-  walkSpeed: 1.4,
-  runSpeed: 4.0,
-  accelSeconds: 0.25,
-  turnRate: 10,
+  walkSpeed: 1.9,
+  runSpeed: 4.6,
+  accelSeconds: 0.14,
+  turnRate: 15,
   radius: 0.32,
 };
 

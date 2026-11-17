@@ -35,19 +35,315 @@
       "note": "build input only (clip source), not shipped"
     },
     {
-      "path": "public/assets/tex/forest_ground_04/diff_1k.jpg",
-      "source": "https://polyhaven.com/a/forest_ground_04",
-      "author": "Poly Haven",
-      "licence": "CC0",
-      "bytes": 561800,
+      "path": "public/assets/veg/trees/birch_a_lod0.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 455132,
       "approvedForRelease": true
     },
     {
-      "path": "public/assets/tex/forest_ground_04/rough_1k.jpg",
-      "source": "https://polyhaven.com/a/forest_ground_04",
+      "path": "public/assets/veg/trees/birch_a_lod1.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 215144,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/birch_a_lod2.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 188316,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/birch_b_lod0.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 452516,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/birch_b_lod1.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 214864,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/birch_b_lod2.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 188316,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/hemlock_a_lod0.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 469572,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/hemlock_a_lod1.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 331768,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/hemlock_a_lod2.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 299196,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/hemlock_b_lod0.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 468912,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/hemlock_b_lod1.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 332416,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/hemlock_b_lod2.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 299572,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/poplar_a_lod0.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 399232,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/poplar_a_lod1.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 276872,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/poplar_a_lod2.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 223224,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/poplar_b_lod0.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 399604,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/poplar_b_lod1.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 277432,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/poplar_b_lod2.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 223192,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/rhodo_a_lod0.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 363832,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/rhodo_a_lod1.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 241956,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/rhodo_b_lod0.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 274220,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/rhodo_b_lod1.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 252220,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/rhodo_c_lod0.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 363600,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/trees/rhodo_c_lod1.glb",
+      "source": "generated with EZ-Tree (tools/veg/bake-trees.mts)",
+      "author": "Daniel Greenheck (EZ-Tree)",
+      "licence": "MIT",
+      "bytes": 241928,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/dead_tree_trunk.glb",
+      "source": "https://polyhaven.com/a/dead_tree_trunk",
       "author": "Poly Haven",
       "licence": "CC0",
-      "bytes": 360700,
+      "bytes": 680808,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/fern_02.glb",
+      "source": "https://polyhaven.com/a/fern_02",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 136044,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/moss_01.glb",
+      "source": "https://polyhaven.com/a/moss_01",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 70652,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/rock_moss_set_02.glb",
+      "source": "https://polyhaven.com/a/rock_moss_set_02",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 799308,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/rock_moss_set_02_far.glb",
+      "source": "https://polyhaven.com/a/rock_moss_set_02",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 82872,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/shrub_sorrel_01.glb",
+      "source": "https://polyhaven.com/a/shrub_sorrel_01",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 118848,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/tree_stump_01.glb",
+      "source": "https://polyhaven.com/a/tree_stump_01",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 367080,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/tex/ground/brown_mud_leaves_01_diff.jpg",
+      "source": "https://polyhaven.com/a/brown_mud_leaves_01",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 404696,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/tex/ground/brown_mud_leaves_01_nor.jpg",
+      "source": "https://polyhaven.com/a/brown_mud_leaves_01",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 509243,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/tex/ground/forest_leaves_02_diff.jpg",
+      "source": "https://polyhaven.com/a/forest_leaves_02",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 432135,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/tex/ground/forest_leaves_02_nor.jpg",
+      "source": "https://polyhaven.com/a/forest_leaves_02",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 535281,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/tex/ground/mossy_rock_diff.jpg",
+      "source": "https://polyhaven.com/a/mossy_rock",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 373682,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/tex/ground/mossy_rock_nor.jpg",
+      "source": "https://polyhaven.com/a/mossy_rock",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 252366,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/tex/ground/rocky_trail_diff.jpg",
+      "source": "https://polyhaven.com/a/rocky_trail",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 349487,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/tex/ground/rocky_trail_nor.jpg",
+      "source": "https://polyhaven.com/a/rocky_trail",
+      "author": "Poly Haven",
+      "licence": "CC0",
+      "bytes": 467942,
       "approvedForRelease": true
     }
   ]

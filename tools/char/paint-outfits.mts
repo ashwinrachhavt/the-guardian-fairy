@@ -21,7 +21,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 const OUTFITS: Record<string, Outfit> = {
   // sage-green knit cardigan, white tee, dark jeans, brown boots
-  forest: { knit: () => [108, 122, 96], top: [222, 218, 208], jeans: 1, boots: [62, 42, 30] },
+  forest: { knit: () => [138, 148, 124], top: [232, 228, 216], jeans: 1, boots: [62, 42, 30] },
   // pink-and-cream marled knit, pale pink top, mid-blue jeans
   bookstore: { knit: (d) => mix([196, 128, 140], [228, 214, 200], clamp01((d - 0.85) * 2.6)), top: [226, 186, 192], jeans: 1.55, boots: null },
 };

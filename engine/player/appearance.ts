@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { mulberry32 } from '../world/testField';
+import { mulberry32 } from '../core/random';
 
 export const OUTFITS = ['forest', 'bookstore'] as const;
 export type Outfit = (typeof OUTFITS)[number];
@@ -81,8 +81,8 @@ export function addGlasses(frame: HeadFrame): THREE.Object3D {
   return glasses;
 }
 
-const HAIR_DARK = new THREE.Color(0x22160e);
-const HAIR_CARAMEL = new THREE.Color(0x7a5636);
+const HAIR_DARK = new THREE.Color(0x2a1a10);
+const HAIR_CARAMEL = new THREE.Color(0x9a6c40);
 /** each ringlet is a few thin strands twisted together, so it reads as hair rather than a tube */
 const STRANDS = 2;
 const STRAND_SIDES = 3;
@@ -116,17 +116,17 @@ export function addCurls(frame: HeadFrame, count: number, seed = 3): THREE.Objec
     const ring = Math.sqrt(1 - y * y);
     const n = new THREE.Vector3(Math.cos(i * golden) * ring, y, Math.sin(i * golden) * ring);
     // no roots on the face or under the jaw
-    if (n.z > 0.3 && n.y < 0.75) continue;
+    if (n.z > 0.12 && n.y < 0.82) continue;
     if (n.y < -0.35) continue;
     const root = toWorld(n.clone().multiplyScalar(1.02));
     const fringe = n.z > 0.2;
-    const length = fringe ? 0.05 + rand() * 0.03 : 0.17 + rand() * 0.09 + Math.max(0, n.y) * 0.05;
+    const length = fringe ? 0.05 + rand() * 0.03 : 0.21 + rand() * 0.09 + Math.max(0, n.y) * 0.06;
     const outward = new THREE.Vector3().addScaledVector(frame.right, n.x).addScaledVector(frame.forward, Math.min(n.z, 0.1)).normalize();
-    const radius = 0.006 + rand() * 0.005;
-    const pitch = 0.015 + rand() * 0.008;
+    const radius = 0.009 + rand() * 0.006;
+    const pitch = 0.02 + rand() * 0.01;
     const phase = rand() * Math.PI * 2;
     const samples = Math.max(8, Math.round(length / 0.0085));
-    const streak = rand() < 0.35 ? 0.55 : 0.2;
+    const streak = rand() < 0.45 ? 0.6 : 0.25;
     const shade = 0.75 + rand() * 0.25;
     const spines: { p: THREE.Vector3; a: THREE.Vector3; b: THREE.Vector3; t: number }[] = [];
     let spine = root.clone();
@@ -134,7 +134,7 @@ export function addCurls(frame: HeadFrame, count: number, seed = 3): THREE.Objec
       const t = s / samples;
       const fall = fringe
         ? frame.forward.clone().multiplyScalar(0.15).addScaledVector(outward, 0.7).addScaledVector(UP, -0.8)
-        : new THREE.Vector3(0, -1, 0).addScaledVector(outward, 0.12 + t * 0.38);
+        : new THREE.Vector3(0, -1, 0).addScaledVector(outward, 0.16 + t * 0.48).addScaledVector(frame.forward, -0.9 * Math.max(0, n.z + 0.25));
       fall.normalize();
       if (s > 0) spine = outsideScalp(spine.clone().addScaledVector(fall, length / samples), 1.07);
       const a = new THREE.Vector3().crossVectors(fall, frame.forward).normalize();
