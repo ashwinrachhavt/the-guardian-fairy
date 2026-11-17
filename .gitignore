@@ -1,20 +1,42 @@
-# deps / build
+# dependencies and build output
 node_modules/
 .next/
 out/
 dist/
+build/
 *.tsbuildinfo
+next-env.d.ts
+.turbo/
 .vercel/
 
-# env
+# secrets and local env (only the example is committed)
 .env*
 !.env.example
+*.pem
+*.key
 
-# private and raw material: never commit
+# private or raw material: never commit
+#   references/  real photos, character sheets, concept art, generation inputs and outputs
+#   assets-src/  raw downloads, FBX/TGA sources, generated films before editing
+#   videos/      any downloaded clips kept in the project
 references/
 assets-src/
-artifacts/
+videos/
 
-# os
+# local verification output
+artifacts/
+coverage/
+test-results/
+playwright-report/
+.audit/
+
+# logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# editor and OS
 .DS_Store
-next-env.d.ts
+.idea/
+*.swp
+.claude/settings.local.json

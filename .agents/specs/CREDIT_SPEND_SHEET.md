@@ -119,6 +119,38 @@ These feed the 3D tools.
 | CS-BIGFOOT | Character turnaround sheet, front and back, full body A-pose, of a gentle ancient forest giant (Sasquatch), 2.6 m tall, stooped, long matted dark-brown fur with moss and lichen tangled in it, kind sad eyes, realistic, not monstrous; plain light grey background, flat light. |
 | CS-RABBIT | Realistic eastern cottontail rabbit, side view and front view, neutral sitting pose, plain grey background. (Only if credits remain.) |
 
+## 5a. Sage herself: generated from her sheet (author rejected the Rocketbox look, 2026-11-17)
+
+The input is ready: `references/character/gen-inputs/sage-forest-front.png` (1536², the front view of the sage-green sheet, centred on grey).
+
+**Step 1: optional but better, free.** In the image generator you used for the sheets, attach `references/character/sage-green-cardigan.png` and ask for:
+
+> Using the attached woman exactly (same face, same curly shoulder-length brown hair with caramel highlights, same round wire glasses, same sage-green open cardigan, cream t-shirt, dark straight jeans, brown ankle boots), make a character turnaround sheet: front view and back view side by side, full body, **A-pose** (arms 30 degrees away from the body, palms in), feet visible and slightly apart, plain light-grey background, flat even studio light, no shadows, no text, 2048px wide.
+
+Save it as `references/character/gen-inputs/sage-forest-apose.png`. A-pose rigs far better than arms-down.
+
+**Step 2: Tripo, first attempt.**
+1. Use image-to-3D. Pick multiview (front plus back) if the free plan offers it; otherwise use the single front image, either from step 1 or `sage-forest-front.png`.
+2. Set texture on, high-detail texture if free, and a face limit of about 25k.
+3. Run Rig Check (free), then Auto-Rig (about 25 credits).
+4. Add the idle, walk and run animations from the free presets.
+5. Export GLB with the animations included.
+
+**Step 3: Meshy, second attempt or comparison.**
+1. Run image-to-3D with **Meshy 6 Lite**, the only model the free plan can download, from the same image.
+2. Generate the texture, then remesh to about 25k (free).
+3. Auto-rig (free), and add the idle, walk and run animations from the free set.
+4. Download the GLB.
+
+**Step 4: hand-off.** Drop every downloaded file into `references/character/generated/` (private, git-ignored). Then tell Claude. Claude does the rest:
+1. Imports each file through `tools/char/import-generated.mts`: height normalised to 1.65 m, clips mapped to idle, walk and run, textures compressed.
+2. Renders both through `pnpm character-shots` next to the sheet for you to pick from.
+3. Builds the outfits from the winner.
+
+Glasses and hair come from the generated model itself. The procedural glasses and curls were for the Rocketbox base only.
+
+**Budget:** this uses Tripo's credits first and keeps Meshy for the fairy outfit and Bigfoot. If Tripo's result wins, the fairy outfit follows the same steps with a fairy A-pose sheet (CS-FAIRY below).
+
 ## 6. Meshy (100 credits, Meshy 6 Lite)
 
 | Order | Job | Input | Cost | Download? |

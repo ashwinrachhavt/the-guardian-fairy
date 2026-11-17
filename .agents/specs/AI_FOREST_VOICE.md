@@ -1,6 +1,6 @@
-# The Forest's Voice: AI Persona (DRAFT, needs the author's approval)
+# The Forest's Voice: AI Persona
 
-Used by `POST /api/forest` [D1–D4]. The system prompt and fallback lines go live only after the author marks this file **approved**.
+**Status: approved by the author, 2026-11-17.** Used by `POST /api/forest` [D1–D4]. Changes to the system prompt or the fallback lines need the author's yes.
 
 ## Who is speaking
 

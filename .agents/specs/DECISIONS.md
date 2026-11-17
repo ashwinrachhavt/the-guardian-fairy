@@ -71,6 +71,7 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | D1 | Runtime AI is used for: the forest's spoken reply to the two written memories (river, den), ambient forest "whispers", and varied hint lines. **Not** for Granny's note, story beats, Granny's dawn words, the dedication or the hidden memory; the author writes those. | A |
 | D2 | Guardrails: in-character system prompt, 1–3 sentences, ~3 s timeout, an author-approved fallback line for every call site. The game never blocks on AI. | A |
 | D3 | Provider: **Hive (OpenAI-compatible API) with `deepseek-ai/deepseek-v4.1-flash-1017` for development**, behind a one-setting provider switch. Never call api.deepseek.com directly. The production model is chosen on **Nov 21** after a retention check. | A |
+| D4a | The forest voice persona and fallback lines in `AI_FOREST_VOICE.md` are approved. | A |
 | D4 | The forest speaks as "we": slow and fragmentary while broken, more fluent with each healing, with Granny's turns of phrase surfacing. It never claims to be Granny. | A |
 | D5 | Data: **one Supabase table** keeps her written memories and the forest's replies as a keepsake. No accounts. Game progress stays in localStorage. The journal tells her: *"Your memories will be kept."* | A |
 
@@ -82,6 +83,7 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | T2 | **Vanilla three.js (r186+) with `WebGPURenderer` and TSL, which falls back to WebGL 2 automatically.** No React Three Fiber, no ecctrl. Reason: both reference games are vanilla three.js under MIT, and porting their proven systems (terrain, grass, foliage, sky, water, character, audio, quality tiers, test harness) is far faster than rebuilding them in R3F. Island runs this exact setup with a WebGL 2 fallback. React renders only the UI layer (menus, journal, HUD) over the canvas. | C |
 | T3 | Quality tiers auto-picked per GPU (low / medium / high), as in Island. High targets the Mac; low/medium must hold ~30+ fps on the Windows laptop. | C |
 | T4 | Physics: a heightfield plus simple primitive colliders (Island / Michi-Neko collider-grid approach). Add Rapier only if that proves insufficient. | C |
+| T5b | **Superseded look:** the author rejected the Rocketbox-based Sage. Sage is now generated from her character sheet with image-to-3D (Tripo multiview first, Meshy as the second attempt), auto-rigged by the generator, and imported through `tools/char/import-generated.mts`. The Rocketbox build stays only as a stand-in until the generated model lands. | A |
 | T5a | Base avatar is Rocketbox **Female_Adult_14** (wrap cardigan, jeans, slouchy boots). Converted without Blender (three's FBXLoader → GLTFExporter in headless Chrome); clips copied by bone name from Island's retargeted set with a pelvis rest-frame fix; outfits repainted from the albedo; glasses and curly hair are procedural, parented to the head bone. | C |
 | T5 | Sage's base body: a **Microsoft Rocketbox female adult avatar (MIT)**, converted to GLB, outfits repainted per scene, procedural glasses mesh, hair evaluated against the reference. Animations: **Quaternius Universal Animation Library (CC0)** retargeted, plus Mixamo if needed. Meshy/Tripo free credits are reserved for the **fairy outfit**, Bigfoot and extras (see `CREDIT_SPEND_SHEET.md`). | C |
 | T6 | Trees: EZ-Tree (MIT) and/or Island-style procedural trees tuned to Smokies species. Ground and rocks: Poly Haven CC0, compressed to 1K–2K KTX2. Total download budget ~40 MB for the forest. | C |
@@ -113,4 +115,5 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 ## Change log
 
 - 2026-11-16: v2 created from the planning grill. v1 docs archived to `docs/archive/v1/`.
+- 2026-11-17: D4a forest voice approved; Sage's Rocketbox look **rejected** by the author ("does not look like her at all"); T5b below.
 - 2026-11-17: E11 world-first production (author); T5a base avatar and pipeline, T10 shot player, V3a bookstore boots (Claude).
