@@ -170,3 +170,7 @@
   background: var(--ember-300);
   box-shadow: 0 0 0 4px rgb(242 196 109 / 0.25), 0 0 12px rgb(242 196 109 / 0.9);
 }
+
+/* scene changes pass through black, never a hard cut */
+.black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 850ms var(--ease-out); }
+.blackOn { opacity: 1; }

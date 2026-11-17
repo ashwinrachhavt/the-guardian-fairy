@@ -1,6 +1,6 @@
 /** Pure story transitions. An event that does not fit the current beat is ignored, so nothing can fire twice. */
 import { allRestored, initialVoices, interact } from '../puzzle/voices';
-import { CLUE_COUNT, NOTE_PAGE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
+import { CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
 
 /** which beat each event may leave, and where it leads */
 type RiverEvent = Extract<StoryEvent, { type: 'ILLUSION_BROKEN' | 'JOURNAL_OPENED' | 'JOURNAL_CLOSED' | 'RIVER_MEMORY_OFFERED' | 'RIVER_HEALED' | 'TRANSFORMED' }>;
@@ -14,6 +14,14 @@ const RIVER_STEPS: Record<RiverEvent['type'], { from: RiverBeat; to: RiverBeat }
 };
 
 export function reduce(state: StoryState, event: StoryEvent): StoryState {
+  if (event.type === 'BOOK_SHELVED') {
+    const valid = Number.isInteger(event.book) && event.book >= 0 && event.book < RETURN_COUNT;
+    if (state.chapter !== 'bookstore' || !valid || state.booksShelved.includes(event.book)) return state;
+    return { ...state, booksShelved: [...state.booksShelved, event.book] };
+  }
+  if (event.type === 'GRANNY_BOOK_FOUND') {
+    return state.chapter === 'bookstore' && state.booksShelved.length === RETURN_COUNT ? { ...state, chapter: 'river' } : state;
+  }
   if (event.type === 'PAGE_FOUND') {
     const valid = Number.isInteger(event.page) && event.page >= 0 && event.page < NOTE_PAGE_COUNT;
     if (state.chapter !== 'grove' || !valid || state.pagesFound.includes(event.page)) return state;

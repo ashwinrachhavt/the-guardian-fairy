@@ -4,8 +4,25 @@ import { loadStory, saveStory } from '@/game/story/save';
 import { initialState, type Memory, type StoryEvent } from '@/game/story/state';
 
 const memory: Memory = { site: 'river', sense: 'sound', text: 'the creek behind the house', reply: 'We remember.', at: '2026-11-17T00:00:00Z' };
-const play = (events: StoryEvent[]) => events.reduce(reduce, initialState());
+const play = (events: StoryEvent[]) => events.reduce(reduce, initialState('forest'));
 const toOffering: StoryEvent[] = [{ type: 'ILLUSION_BROKEN' }, { type: 'JOURNAL_OPENED' }];
+
+describe('story reducer, the bookstore', () => {
+  const shelve = (books: number[]) => books.map((book): StoryEvent => ({ type: 'BOOK_SHELVED', book })).reduce(reduce, initialState());
+
+  it('starts a new story in the bookstore', () => {
+    expect(initialState().chapter).toBe('bookstore');
+  });
+
+  it('shelves each returned book once, in any order', () => {
+    expect(shelve([2, 0, 2, 5, -1]).booksShelved).toEqual([2, 0]);
+  });
+
+  it('lets her find Granny\'s book only after all three are shelved, and then the forest begins', () => {
+    expect(reduce(shelve([0, 1]), { type: 'GRANNY_BOOK_FOUND' }).chapter).toBe('bookstore');
+    expect(reduce(shelve([0, 1, 2]), { type: 'GRANNY_BOOK_FOUND' })).toMatchObject({ chapter: 'river', riverBeat: 'arriving' });
+  });
+});
 
 describe('story reducer, Chapter 1', () => {
   it('walks arriving → revealed → offering → healing → transformed, ending in the fairy outfit and the grove chapter', () => {
@@ -20,7 +37,7 @@ describe('story reducer, Chapter 1', () => {
   });
 
   it('ignores events out of order', () => {
-    expect(play([{ type: 'RIVER_HEALED' }, { type: 'TRANSFORMED' }, { type: 'JOURNAL_OPENED' }])).toEqual(initialState());
+    expect(play([{ type: 'RIVER_HEALED' }, { type: 'TRANSFORMED' }, { type: 'JOURNAL_OPENED' }])).toEqual(initialState('forest'));
   });
 
   it('lets her close the journal without offering and open it again', () => {
@@ -38,7 +55,7 @@ describe('story reducer, Chapter 2', () => {
   });
 
   it('ignores pages before the grove chapter and pages that do not exist', () => {
-    expect(reduce(initialState(), { type: 'PAGE_FOUND', page: 1 }).pagesFound).toEqual([]);
+    expect(reduce(initialState('forest'), { type: 'PAGE_FOUND', page: 1 }).pagesFound).toEqual([]);
     expect(find([7, -1, 1.5]).pagesFound).toEqual([]);
   });
 
@@ -57,7 +74,7 @@ describe('story reducer, Chapter 2', () => {
 
 describe('story reducer, Chapter 4 and Dawn', () => {
   const den: Memory = { ...memory, site: 'den', text: 'my aunt, who forgot my name and still saved me a seat' };
-  const atKeeper = (): ReturnType<typeof initialState> => ({ ...initialState(), chapter: 'keeper', outfit: 'fairy', memories: [memory] });
+  const atKeeper = (): ReturnType<typeof initialState> => ({ ...initialState('forest'), chapter: 'keeper', outfit: 'fairy', memories: [memory] });
   const from = (events: StoryEvent[]) => events.reduce(reduce, atKeeper());
   const trail: StoryEvent[] = Array.from({ length: 7 }, (_, clue) => ({ type: 'CLUE_FOUND', clue }));
 
@@ -99,7 +116,7 @@ describe('save', () => {
     const s = store();
     s.setItem('sage.story', '{not json');
     expect(loadStory(s)).toEqual(initialState());
-    s.setItem('sage.story', JSON.stringify({ saveVersion: 99, memories: [] }));
+    s.setItem('sage.story', JSON.stringify({ saveVersion: 1, memories: [], pagesFound: [] }));
     expect(loadStory(s)).toEqual(initialState());
   });
 

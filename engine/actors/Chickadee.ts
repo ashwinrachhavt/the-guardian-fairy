@@ -54,6 +54,7 @@ export class Chickadee {
   private target: { x: number; z: number } | null = null;
   private time = 0;
   private hopIn = 0;
+  private pinned = false;
 
   constructor(private readonly groundAt: (x: number, z: number) => number) {
     const bird = buildBird();
@@ -70,10 +71,25 @@ export class Chickadee {
 
   /** bring the bird into the world beside her (it arrives when the river heals) */
   appear(near: THREE.Vector3) {
-    if (this.root.visible) return;
+    if (this.root.visible && !this.pinned) return;
+    this.pinned = false;
     this.root.visible = true;
     this.root.position.set(near.x + 6, near.y + 5, near.z - 6);
     this.flyTo(this.perchFor(near));
+  }
+
+  /** land on a fixed perch and stay there (the bookstore window) */
+  perchAt(point: THREE.Vector3) {
+    this.root.visible = true;
+    this.pinned = true;
+    this.root.position.set(point.x + 0.2, point.y + 1.2, point.z + 2.5);
+    this.flyTo(point);
+  }
+
+  /** leave any fixed perch and vanish until the story brings it back */
+  hide() {
+    this.root.visible = false;
+    this.pinned = false;
   }
 
   get visible(): boolean {
@@ -132,6 +148,7 @@ export class Chickadee {
     // perched: look around in little jerks, hop now and then
     this.root.rotation.y += Math.sin(this.time * 2.3) > 0.96 ? 0.5 : 0;
     this.hopIn -= dt;
+    if (this.pinned) return;
     const perch = this.perchFor(player);
     const here = this.root.position;
     const playerNear = Math.hypot(player.x - here.x, player.z - here.z) < HOP_WHEN_WITHIN;

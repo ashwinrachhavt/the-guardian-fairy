@@ -1,7 +1,7 @@
 /** Story state: the single source of truth for where the player is in the tale (TECH_SPEC §4). No three.js here. */
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 
-export type Chapter = 'river' | 'grove' | 'meadow' | 'keeper' | 'dawn' | 'end';
+export type Chapter = 'bookstore' | 'river' | 'grove' | 'meadow' | 'keeper' | 'dawn' | 'end';
 /** Chapter 4: follow the trail, reach the den, offer the second memory */
 export type KeeperBeat = 'tracking' | 'atDen' | 'offering' | 'releasing';
 export const CLUE_COUNT = 7;
@@ -17,6 +17,8 @@ export type Memory = { site: 'river' | 'den'; sense: Sense | null; text: string;
 export type StoryState = {
   saveVersion: typeof SAVE_VERSION;
   chapter: Chapter;
+  /** the bookstore: which returned books (0..2) are back on their shelves */
+  booksShelved: number[];
   /** the beat inside the current chapter; only Chapter 1 is modelled so far */
   riverBeat: RiverBeat;
   outfit: 'forest' | 'fairy';
@@ -32,9 +34,11 @@ export type StoryState = {
   memories: Memory[];
 };
 
-export const initialState = (): StoryState => ({
+/** a new story starts in the bookstore; 'forest' skips straight to the trailhead (tests, captures) */
+export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): StoryState => ({
   saveVersion: SAVE_VERSION,
-  chapter: 'river',
+  chapter: start === 'bookstore' ? 'bookstore' : 'river',
+  booksShelved: [],
   riverBeat: 'arriving',
   outfit: 'forest',
   pagesFound: [],
@@ -45,7 +49,11 @@ export const initialState = (): StoryState => ({
   memories: [],
 });
 
+export const RETURN_COUNT = 3;
+
 export type StoryEvent =
+  | { type: 'BOOK_SHELVED'; book: number }
+  | { type: 'GRANNY_BOOK_FOUND' }
   | { type: 'ILLUSION_BROKEN' }
   | { type: 'JOURNAL_OPENED' }
   | { type: 'JOURNAL_CLOSED' }

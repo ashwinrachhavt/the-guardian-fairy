@@ -1,0 +1,45 @@
+.veil {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2.4rem;
+  padding: 6vh 6vw;
+  background: radial-gradient(ellipse at center, rgb(20 26 18 / 0.25), rgb(12 16 10 / 0.72));
+  animation: in 1200ms var(--ease-out);
+}
+.head { text-align: center; }
+.title { margin: 0; font-family: var(--font-display), Georgia, serif; font-weight: 500; font-size: clamp(3.5rem, 9vw, 7rem); letter-spacing: 0.08em; text-shadow: 0 4px 30px rgb(0 0 0 / 0.6); }
+.sub { margin: 0.2rem 0 0; font-size: clamp(1.1rem, 1.8vw, 1.5rem); letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.85; }
+
+.menu { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; }
+.menu button, .back, .confirm button {
+  font: inherit;
+  font-size: 1.45rem;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0.35rem 1rem;
+  cursor: pointer;
+  border-bottom: 1px solid transparent;
+  transition: border-color 300ms var(--ease-out), color 300ms var(--ease-out);
+}
+.menu button:hover, .menu button:focus-visible, .back:hover, .back:focus-visible { border-bottom-color: var(--ember-300); color: var(--ember-300); outline: none; }
+.confirm { max-width: 26rem; margin: 0.4rem 0; text-align: center; font-size: 1.05rem; font-style: italic; }
+.confirm button { display: inline-block; font-size: 1.1rem; }
+
+.panel { width: min(40rem, 88vw); max-height: 52vh; overflow: auto; display: flex; flex-direction: column; gap: 1.4rem; padding: 1.6rem 2rem; background: rgb(20 26 18 / 0.7); border-radius: 12px; }
+.memory h2 { margin: 0 0 0.3rem; font-size: 0.95rem; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.6; font-weight: 400; }
+.hand { margin: 0; font-family: var(--font-hand), cursive; font-size: 1.55rem; line-height: 1.5; white-space: pre-wrap; }
+.reply { margin: 0.5rem 0 0; font-style: italic; opacity: 0.8; }
+.dedication { margin: 0; text-align: center; font-family: var(--font-display), serif; font-style: italic; font-size: 1.6rem; line-height: 1.5; white-space: pre-wrap; }
+.credits { margin: 0; display: grid; gap: 0.6rem; }
+.credits div { display: grid; grid-template-columns: 1fr 1.6fr; gap: 1rem; }
+.credits dt { text-align: right; opacity: 0.6; }
+.credits dd { margin: 0; }
+.back { align-self: center; font-size: 1.15rem; }
+.foot { position: absolute; bottom: 3vh; margin: 0; font-style: italic; opacity: 0.55; }
+
+@keyframes in { from { opacity: 0; } }

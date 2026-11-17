@@ -1,10 +1,26 @@
 # Handoff
 
-**Last updated:** 2026-11-17 (P08 window).
-**State:** P08 done. The forest story plays from the first step to the credits. `main` passes `pnpm check` (48 tests, 1 release-gate test skipped) and `pnpm playthrough` (all four chapters, Dawn, the ending, and a reload at every stage; about 4 minutes).
-**Next packet:** P09: the bookstore (playable), the film player, the title screen and menu (Continue/New, Settings, Your memories, Dedication, Credits).
+**Last updated:** 2026-11-17 (P09 window).
+**State:** P09 done. The game opens on a title screen, starts in the bookstore, hands off through the R3 arrival shot and plays to the credits. `main` passes `pnpm check` (55 tests, 1 release-gate test skipped) and `pnpm playthrough` (25 checks, about 5 minutes).
+**Next packet:** P10: integration and content lock (author text in, production AI model, critic's top gaps, music cues).
 
-## Done in P08
+## Done in P09
+- `engine/interiors/`: the bookstore as a second place in the same world (far outside the valley). `layout.ts` holds the floor plan, furniture rectangles, return spots and room collision (tested). `Bookstore.ts` builds it from primitives: about 1,500 instanced books, canvas-drawn Austen spines at eye level with a gap for each returned book, *The Wildwood Whispers* face-out with a "Staff pick: Sage" card, counter, donation box, reading nook, lamps, windows with low sun (`shop` light preset).
+- Place switching: `EngineApi.enterPlace('bookstore' | 'forest')` swaps the ground rules, collision, camera distance and wall clamp.
+- Story: chapter `bookstore` (new stories start here; `initialState('forest')` and `?start=forest` skip it), `BOOK_SHELVED`, `GRANNY_BOOK_FOUND`. Save version 2.
+- Director: shelve three returned books ("Shelve Emma" and so on); the second brings the chickadee to the window; then "Look in the donation box"; Granny's book fades to black, plays the films (none yet), enters the forest and plays R3 into gameplay.
+- `ui/Title.tsx`: title over a slow orbit of the trailhead; Continue, Begin / Begin again (with confirm), Your memories, Dedication (after the ending), Credits. Skipped under `?test=1`.
+- `ui/FilmPlayer.tsx` + `content/films.ts`: plays approved films in order with Skip; the list is empty, so the story goes straight to R3.
+- Screen fade for scene changes.
+
+## Gaps
+- No Settings panel yet (volume, sensitivity, quality tier, subtitles, reduced motion).
+- No films: `content/films.ts` is empty; the author's Flow clips in `assets-src/films/` were not good enough to ship.
+- Sage's one-line thoughts while shelving are not written (author text).
+- The bookstore is built from primitives; no street outside the windows (bright glow only).
+- Asset generation: the author is signed in to Tripo, Leonardo and Marble in **their own Chrome** (not the built-in browser) and agreed to Claude driving Chrome for it.
+
+## Done in P08 (earlier)
 - Story: `clues` (found in order), `keeperBeat` (tracking → atDen → offering → releasing), `blessed`, chapters `dawn` and `end`; events `CLUE_FOUND`, `DEN_JOURNAL_OPENED/CLOSED`, `DEN_MEMORY_OFFERED` (once), `MEMORIES_RELEASED`, `GRANNY_BLESSED`, `STORY_ENDED`. Saves resume at stable beats.
 - Layout: `CLUES` (seven signs from the meadow to the den) and `DEN` (the foot of the cliff by the plunge pool).
 - Engine: lantern (brightens toward the next sign), fireflies, footprint decals, `engine/actors/Den.ts` (a primitive Bigfoot with hunched, turned and open-hands poses, and 110 glowing memory jars), `Motes.release()` (memories streaming out over the valley), `Motes.drift()`, and Granny as a petal-and-light figure.

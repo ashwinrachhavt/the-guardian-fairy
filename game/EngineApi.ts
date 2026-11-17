@@ -2,7 +2,7 @@
  * Everything the story may ask of the engine (TECH_SPEC §3). The Director talks only through this; the engine
  * never decides story. Durations are seconds of game time; the promises resolve when the change has finished.
  */
-export type TimeOfDay = 'morning' | 'overcast' | 'golden' | 'dusk' | 'night' | 'dawn';
+export type TimeOfDay = 'morning' | 'overcast' | 'golden' | 'dusk' | 'night' | 'dawn' | 'shop';
 export type HealSite = 'river' | 'grove' | 'meadow' | 'valley' | `page${0 | 1 | 2 | 3 | 4}`;
 export type OutfitName = 'forest' | 'bookstore' | 'fairy';
 export type AnimalName = 'deer' | 'frog' | 'raven' | 'hummingbird';
@@ -25,6 +25,14 @@ export type EngineApi = {
   /** petals spiralling up around Sage */
   petalSwirl(seconds: number): void;
   feeBee(): void;
+  /** the bookstore and the forest are two places in one world; this moves Sage and the rules she walks by */
+  enterPlace(place: 'bookstore' | 'forest'): void;
+  /** bookstore: slide returned book 0..2 onto its shelf; show Granny's book; bring the chickadee to the window */
+  shelveBook(index: number): void;
+  showGrannyBook(visible: boolean): void;
+  chickadeeAtWindow(): void;
+  /** plays an in-engine shot and resolves when it ends */
+  playShot(id: string): Promise<void>;
   /** Chapter 3 */
   playVoice(voice: AnimalName): void;
   animalReact(animal: AnimalName, reaction: 'happy' | 'confused' | 'call'): void;
@@ -50,4 +58,6 @@ export type EngineApi = {
   /** where the chickadee leads, or null to let it rest */
   setGuide(target: { x: number; z: number } | null): void;
   teleport(spot: string): void;
+  /** the title screen's slow orbit of the trailhead (true), or back to the follow camera (false) */
+  titleView(on: boolean): void;
 };

@@ -10,7 +10,7 @@ export function loadStory(store: Store): StoryState {
     if (!raw) return initialState();
     const parsed = JSON.parse(raw) as Partial<StoryState>;
     if (parsed.saveVersion !== SAVE_VERSION || !Array.isArray(parsed.memories)) return initialState();
-    if (parsed.pagesFound !== undefined && !Array.isArray(parsed.pagesFound)) return initialState();
+    if (!Array.isArray(parsed.pagesFound) || !Array.isArray(parsed.booksShelved)) return initialState();
     const state = { ...initialState(), ...parsed } as StoryState;
     // a beat that only exists mid-interaction resumes at the last stable beat
     if (state.riverBeat === 'offering' || state.riverBeat === 'healing') state.riverBeat = state.memories.some((m) => m.site === 'river') ? 'transformed' : 'hollowRevealed';
@@ -31,4 +31,5 @@ export function saveStory(store: Store, state: StoryState) {
   }
 }
 
+export const hasSave = (store: Store) => store.getItem(KEY) !== null;
 export const clearStory = (store: Store) => store.removeItem(KEY);

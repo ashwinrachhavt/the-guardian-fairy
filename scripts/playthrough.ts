@@ -4,6 +4,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { DONATION_BOX, ORIGIN, RETURNS } from '../engine/interiors/layout';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '../engine/world/valley/layout';
 import { launch, BASE_URL, ROOT } from './lib/browser';
 
@@ -25,8 +26,27 @@ const open = async (query: string) => {
 };
 
 try {
-  await open('new=1&spot=trailhead');
-  await expectStory('starts arriving in the living forest', { chapter: 'river', riverBeat: 'arriving', outfit: 'forest' });
+  await open('new=1');
+  await expectStory('a new story starts in the bookstore', { chapter: 'bookstore' });
+  await page.waitForTimeout(800);
+  await shot('0a-bookstore');
+  for (const [i, r] of RETURNS.entries()) {
+    await page.evaluate(([x, z]) => window.__sage!.place(x, z, 0), [ORIGIN.x + r.stand.x, ORIGIN.z + r.stand.z] as const);
+    await page.getByText(`Shelve ${r.title}`).waitFor({ timeout: 8000 });
+    await page.keyboard.press('e');
+    await page.waitForFunction((n) => window.__story?.().booksShelved.length === n, i + 1, { timeout: 5000 });
+  }
+  console.log('ok  three returned books shelved');
+  await page.waitForTimeout(1200);
+  await page.evaluate(([x, z]) => window.__sage!.place(x, z, Math.PI), [ORIGIN.x + DONATION_BOX.x, ORIGIN.z + DONATION_BOX.z + 1.0] as const);
+  await page.getByText('Look in the donation box').waitFor({ timeout: 8000 });
+  await shot('0b-donation-box');
+  await page.keyboard.press('e');
+  await expectStory('finding Granny\'s book begins the forest', { chapter: 'river', riverBeat: 'arriving', outfit: 'forest' });
+  await page.waitForFunction(() => window.__sage?.shotActive() === true, undefined, { timeout: 15_000 });
+  await page.waitForFunction(() => window.__sage?.shotActive() === false, undefined, { timeout: 30_000 });
+  console.log('ok  the arrival shot plays and hands over');
+  await page.waitForTimeout(1500);
   await shot('1-arriving');
 
   const bankX = creekX(SITES.riverBend.z) + 3.4;

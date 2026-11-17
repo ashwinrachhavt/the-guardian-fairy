@@ -25,6 +25,8 @@ import { Markers } from './fx/Markers';
 import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
 import { Den } from './actors/Den';
+import { buildBookstore } from './interiors/Bookstore';
+import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
 import type { EngineApi, Zone } from '@/game/EngineApi';
 
 export type GameStatus =
@@ -50,6 +52,7 @@ export type DebugApi = {
   params: Params;
   spots: string[];
   teleport(spot: string): boolean;
+  enterPlace(place: 'bookstore' | 'forest'): void;
   /** put Sage at any point, facing a camera yaw */
   place(x: number, z: number, yaw: number): void;
   setTimeOfDay(tod: TimeOfDay): void;
@@ -112,11 +115,18 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   ]);
   engine.scene.add(valley.group);
   const colliders = new Colliders(valley.colliders);
+  let place: 'forest' | 'bookstore' = 'forest';
   const ground: Ground = {
-    heightAt: (x, z) => valley.heightfield.heightAt(x, z),
-    resolve: (x, z, r) => colliders.resolve(x, z, r),
-    contains: (x, z) => inPlayArea(x, z),
+    heightAt: (x, z) => (place === 'bookstore' ? ORIGIN.y : valley.heightfield.heightAt(x, z)),
+    resolve: (x, z, r) => {
+      if (place === 'forest') return colliders.resolve(x, z, r);
+      const p = resolveInRoom(x - ORIGIN.x, z - ORIGIN.z, r);
+      return { x: p.x + ORIGIN.x, z: p.z + ORIGIN.z };
+    },
+    contains: (x, z) => (place === 'bookstore' ? Math.abs(x - ORIGIN.x) < ROOM.halfX && Math.abs(z - ORIGIN.z) < ROOM.halfZ : inPlayArea(x, z)),
   };
+  const bookstore = buildBookstore();
+  engine.scene.add(bookstore.group);
 
   const lighting = new Lighting(engine.scene, knobs.shadowMapSize, knobs.shadows);
   let tod: TimeOfDay = params.tod;
@@ -131,10 +141,11 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   player.wear(outfitTextures[outfit]);
   engine.scene.add(player.root);
   const cameraWorld: CameraWorld = {
-    groundAt: (x, z) => valley.heightfield.heightAt(x, z),
+    groundAt: (x, z) => ground.heightAt(x, z),
     raycast: (from, dir, maxDist) => {
       const horizontal = Math.hypot(dir.x, dir.z);
       if (horizontal < 1e-3) return Infinity;
+      if (place === 'bookstore') return Math.min(wallDistance(from.x - ORIGIN.x, from.z - ORIGIN.z, dir.x, dir.z), dir.y > 1e-3 ? (ROOM.height - 0.3 - from.y) / dir.y : Infinity);
       const xz = colliders.raycastXZ(from.x, from.z, dir.x, dir.z, maxDist * horizontal, 0.15);
       return xz / horizontal;
     },
@@ -175,7 +186,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     shots.play(shot);
     onStatus({ kind: 'cinematic', active: true });
   };
-  shots.onEnd = () => onStatus({ kind: 'cinematic', active: false });
+  let shotDone: (() => void) | null = null;
+  shots.onEnd = () => {
+    onStatus({ kind: 'cinematic', active: false });
+    shotDone?.();
+    shotDone = null;
+  };
 
   const tweens = new Tweens();
   const motes = new Motes();
@@ -254,6 +270,34 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     },
     petalSwirl: (seconds) => motes.swirl(() => player.position, 90, seconds, 'rhodo'),
     feeBee: () => ambience.feeBee(),
+    enterPlace: (next) => {
+      place = next;
+      if (next === 'bookstore') {
+        player.place(ORIGIN.x + SHOP_SPAWN.x, ORIGIN.z + SHOP_SPAWN.z, SHOP_SPAWN.yaw, ground);
+        rig.distance = 2.4;
+        rig.snapBehind(SHOP_SPAWN.yaw);
+        tod = 'shop';
+        applyLight(tod);
+        chickadee.hide();
+      } else {
+        rig.distance = 3.2;
+        teleport('trailhead');
+        chickadee.hide();
+      }
+    },
+    shelveBook: (index) => bookstore.shelve(index),
+    showGrannyBook: (visible) => bookstore.setGrannyBook(visible),
+    chickadeeAtWindow: () => {
+      chickadee.perchAt(new THREE.Vector3(ORIGIN.x + WINDOW_SILL.x, ORIGIN.y + WINDOW_SILL.y, ORIGIN.z + WINDOW_SILL.z));
+      ambience.feeBee();
+    },
+    playShot: (id) =>
+      new Promise((resolve) => {
+        const shot = SHOTS[id];
+        if (!shot) return resolve();
+        shotDone = resolve;
+        playShot(shot);
+      }),
     playVoice: (voice) => ambience.voice(voice),
     animalReact: (animal, reaction) => animals.react(animal, reaction),
     setCarrying: (carrying) => {
@@ -308,6 +352,16 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       chickadee.appear(player.position);
     },
     teleport: (spot) => void teleport(spot),
+    titleView: (on) => {
+      controlEnabled = !on;
+      if (on) {
+        rig.mode = { kind: 'orbit', center: player.position.clone().setY(player.position.y + 1.4), distance: 7.5, speed: 0.06 };
+        rig.pitch = 0.12;
+      } else {
+        rig.mode = { kind: 'follow' };
+        rig.snapBehind(player.headingAsYaw);
+      }
+    },
   };
 
   engine.onUpdate((dt) => {
@@ -320,6 +374,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     chickadee.update(dt, player.position);
     animals.update(dt);
     den.update(dt);
+    bookstore.update(dt);
     // lantern: warm light at her side, brighter as she nears the next sign
     const near = lanternTarget ? Math.max(0, 1 - Math.hypot(player.position.x - lanternTarget.x, player.position.z - lanternTarget.z) / 14) : 0;
     const wantLantern = lanternOn ? 2.4 + near * near * 7 + Math.sin(engine.elapsed * 11) * 0.12 : 0;
@@ -357,8 +412,8 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     lighting.follow(player.position);
     const { x, z } = player.position;
     ambience.update({
-      creekDistance: creekDistance(x, z),
-      fallsDistance: Math.hypot(x - SITES.falls.x, z - SITES.falls.z),
+      creekDistance: place === 'bookstore' ? 999 : creekDistance(x, z),
+      fallsDistance: place === 'bookstore' ? 999 : Math.hypot(x - SITES.falls.x, z - SITES.falls.z),
       flow: world.flowAtZ(z),
       hollow: world.hollowAtPoint(x, z),
       night: tod === 'night',
@@ -373,6 +428,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       params,
       spots: Object.keys(SPOTS),
       teleport,
+      enterPlace: (next) => api.enterPlace(next),
       place: (x, z, yaw) => {
         player.place(x, z, yaw, ground);
         rig.snapBehind(yaw);

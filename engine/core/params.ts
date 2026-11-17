@@ -1,7 +1,8 @@
 export const TIERS = ['low', 'medium', 'high'] as const;
 export type Tier = (typeof TIERS)[number];
 
-export const TIMES_OF_DAY = ['morning', 'overcast', 'golden', 'dusk', 'night', 'dawn'] as const;
+/** 'shop' is the bookstore's interior light: low sun through the windows, warm lamps */
+export const TIMES_OF_DAY = ['morning', 'overcast', 'golden', 'dusk', 'night', 'dawn', 'shop'] as const;
 export type TimeOfDay = (typeof TIMES_OF_DAY)[number];
 
 export type Params = {

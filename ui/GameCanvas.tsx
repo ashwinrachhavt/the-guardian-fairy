@@ -8,6 +8,10 @@ import styles from './GameCanvas.module.css';
 import { Journal } from './Journal';
 import { NotePage } from './NotePage';
 import { Ending } from './Ending';
+import { Title } from './Title';
+import { FilmPlayer } from './FilmPlayer';
+import { FILMS } from '@/content/films';
+import type { StoryState } from '@/game/story/state';
 
 type JournalRequest = { site: ForestSite; resolve: (entry: JournalEntry | null) => void };
 type Line = { text: string; id: number };
@@ -29,6 +33,10 @@ export function GameCanvas() {
   const [bearing, setBearing] = useState<number | null>(null);
   const [carried, setCarried] = useState<string | null>(null);
   const [ending, setEnding] = useState<EndingRequest | null>(null);
+  const [black, setBlack] = useState(false);
+  const [films, setFilms] = useState<(() => void) | null>(null);
+  /** the title screen: null while playing; `save` is the story to continue, if any */
+  const [title, setTitle] = useState<{ save: StoryState | null; start: (fresh: boolean) => void } | null>(null);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -39,8 +47,8 @@ export function GameCanvas() {
     const query = new URLSearchParams(window.location.search);
     // captures and perf runs (?test=1) look at the bare world unless they ask for the story
     const storyOn = query.get('test') !== '1' || query.get('story') === '1';
-    Promise.all([import('@/engine/game'), import('@/game/Director'), import('@/game/services'), import('@/game/story/save')])
-      .then(async ([{ startGame }, { Director }, { browserServices }, { loadStory, clearStory }]) => {
+    Promise.all([import('@/engine/game'), import('@/game/Director'), import('@/game/services'), import('@/game/story/save'), import('@/game/story/state')])
+      .then(async ([{ startGame }, { Director }, { browserServices }, { loadStory, clearStory, hasSave }, { initialState }]) => {
         const handle = await startGame(stage, (s) => {
           if (disposed) return;
           if (s.kind === 'cinematic') setCinematic(s.active);
@@ -54,24 +62,42 @@ export function GameCanvas() {
           setDebugPublished(true);
         }
         if (storyOn) {
-          if (query.get('new') === '1') clearStory(window.localStorage);
-          const director = new Director(
-            loadStory(window.localStorage),
-            handle.api,
-            {
-              openJournal: (site) => new Promise((resolve) => setJournal({ site, resolve })),
-              setCarried: (voice) => setCarried(voice),
-              playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, onBlessed, resolve })),
-              showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
-              say: (text, seconds) => {
-                setLine({ text, id: Date.now() });
-                window.clearTimeout(lineTimer);
-                lineTimer = window.setTimeout(() => setLine(null), seconds * 1000);
+          const store = window.localStorage;
+          const begin = (fresh: boolean) => {
+            if (fresh) clearStory(store);
+            setTitle(null);
+            handle.api.titleView(false);
+            const initial = fresh || !hasSave(store) ? initialState(query.get('start') === 'forest' ? 'forest' : 'bookstore') : loadStory(store);
+            const director = new Director(
+              initial,
+              handle.api,
+              {
+                openJournal: (site) => new Promise((resolve) => setJournal({ site, resolve })),
+                setCarried: (voice) => setCarried(voice),
+                playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, onBlessed, resolve })),
+                showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
+                fade: (on) =>
+                  new Promise((resolve) => {
+                    setBlack(on);
+                    window.setTimeout(resolve, 900);
+                  }),
+                playFilms: () => (FILMS.length ? new Promise<void>((resolve) => setFilms(() => resolve)) : Promise.resolve()),
+                say: (text, seconds) => {
+                  setLine({ text, id: Date.now() });
+                  window.clearTimeout(lineTimer);
+                  lineTimer = window.setTimeout(() => setLine(null), seconds * 1000);
+                },
               },
-            },
-            browserServices(window.localStorage, query.get('ai') !== 'off'),
-          );
-          window.__story = () => director.current;
+              browserServices(store, query.get('ai') !== 'off'),
+            );
+            window.__story = () => director.current;
+          };
+          // captures and the playthrough skip the title; a person always sees it
+          if (query.get('test') === '1') begin(query.get('new') === '1');
+          else {
+            handle.api.titleView(true);
+            setTitle({ save: hasSave(store) ? loadStory(store) : null, start: begin });
+          }
         }
         dispose = () => {
           window.clearTimeout(lineTimer);
@@ -100,7 +126,7 @@ export function GameCanvas() {
 
   const ready = status.kind === 'ready';
   const hideHud = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hud') === '0';
-  const quiet = cinematic || journal !== null || notePage !== null || ending !== null;
+  const quiet = cinematic || journal !== null || notePage !== null || ending !== null || title !== null || black;
   return (
     <div className={styles.stage} ref={stageRef}>
       <div className={`${styles.overlay} ${ready ? styles.hidden : ''}`} aria-hidden={ready}>
@@ -166,6 +192,16 @@ export function GameCanvas() {
           Carrying {CARRIED_WORDS[carried] ?? 'a voice'}
         </p>
       )}
+      <div className={`${styles.black} ${black ? styles.blackOn : ''}`} aria-hidden />
+      {films && (
+        <FilmPlayer
+          onDone={() => {
+            films();
+            setFilms(null);
+          }}
+        />
+      )}
+      {ready && title && <Title save={title.save} onStart={title.start} />}
       {debugLine && <div className={styles.debug}>{debugLine}</div>}
     </div>
   );
