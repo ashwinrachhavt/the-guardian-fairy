@@ -24,6 +24,7 @@ import { Motes } from './fx/Motes';
 import { Markers } from './fx/Markers';
 import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
+import { Den } from './actors/Den';
 import type { EngineApi, Zone } from '@/game/EngineApi';
 
 export type GameStatus =
@@ -186,7 +187,17 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const wispGlow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), new THREE.MeshBasicNodeMaterial({ color: 0xffe2a6 }));
   wisp.add(wispGlow);
   wisp.visible = false;
-  engine.scene.add(motes.group, markers.group, chickadee.root, animals.group, wisp);
+  const den = new Den((x, z) => valley.heightfield.heightAt(x, z));
+  const lantern = new THREE.PointLight(0xf2c46d, 0, 15);
+  let lanternOn = false;
+  let lanternTarget: { x: number; z: number } | null = null;
+  let firefliesOn = false;
+  let fireflyClock = 0;
+  const tracks = new THREE.Group();
+  const granny = new THREE.PointLight(0xd98bb0, 0, 14);
+  let grannyUntil = 0;
+  let grannyPetals = 0;
+  engine.scene.add(motes.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny);
   let guideSent = '';
   let zones: Zone[] = [];
   let inside = new Set<string>();
@@ -249,6 +260,47 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       wisp.visible = carrying;
       wisp.intensity = carrying ? 2.2 : 0;
     },
+    setLantern: (on) => {
+      lanternOn = on;
+    },
+    setLanternTarget: (target) => {
+      lanternTarget = target;
+    },
+    setFireflies: (on) => {
+      firefliesOn = on;
+    },
+    setTracks: (points) => {
+      tracks.clear();
+      const print = new THREE.CircleGeometry(0.2, 12).rotateX(-Math.PI / 2).scale(0.75, 1, 1.6);
+      const dark = new THREE.MeshBasicNodeMaterial({ color: 0x0c0a08, transparent: true, opacity: 0.7, depthWrite: false });
+      for (const p of points) {
+        // three long strides of a very large walker
+        for (let i = 0; i < 3; i++) {
+          const side = i % 2 === 0 ? 0.3 : -0.3;
+          const along = (i - 1) * 1.25;
+          const x = p.x + Math.sin(p.yaw) * along + Math.cos(p.yaw) * side;
+          const z = p.z + Math.cos(p.yaw) * along - Math.sin(p.yaw) * side;
+          const m = new THREE.Mesh(print, dark);
+          m.position.set(x, valley.heightfield.heightAt(x, z) + 0.04, z);
+          m.rotation.y = p.yaw;
+          tracks.add(m);
+        }
+      }
+    },
+    keeperPose: (pose) => den.setPose(pose),
+    releaseMemories: (seconds) => {
+      motes.release(den.jarPositions, seconds);
+      return tweens.run(seconds * 0.6, (k) => {
+        den.glow.value = 1 - k;
+      });
+    },
+    setHoardLit: (lit) => {
+      den.glow.value = lit ? 1 : 0;
+    },
+    grannyAppear: (at, seconds) => {
+      granny.position.set(at.x, valley.heightfield.heightAt(at.x, at.z) + 1.3, at.z);
+      grannyUntil = engine.elapsed + seconds;
+    },
     setMarkers: (list) => markers.set(list),
     removeMarker: (id) => markers.remove(id),
     setGuide: (target) => {
@@ -267,6 +319,28 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     markers.update(dt);
     chickadee.update(dt, player.position);
     animals.update(dt);
+    den.update(dt);
+    // lantern: warm light at her side, brighter as she nears the next sign
+    const near = lanternTarget ? Math.max(0, 1 - Math.hypot(player.position.x - lanternTarget.x, player.position.z - lanternTarget.z) / 14) : 0;
+    const wantLantern = lanternOn ? 2.4 + near * near * 7 + Math.sin(engine.elapsed * 11) * 0.12 : 0;
+    lantern.intensity += (wantLantern - lantern.intensity) * (1 - Math.exp(-dt * 4));
+    // held low and a step ahead, so it lights the ground and not her hair
+    lantern.position.set(player.position.x + Math.sin(player.heading) * 0.7, player.position.y + 0.65, player.position.z + Math.cos(player.heading) * 0.7);
+    fireflyClock -= dt;
+    if (firefliesOn && fireflyClock <= 0) {
+      fireflyClock = 1.2;
+      motes.drift(() => player.position, 7, 7);
+    }
+    // Granny: petals keep rising where she stands, with a soft light
+    const here = engine.elapsed < grannyUntil;
+    granny.intensity += ((here ? 4 : 0) - granny.intensity) * (1 - Math.exp(-dt * 1.5));
+    grannyPetals -= dt;
+    if (here && grannyPetals <= 0) {
+      grannyPetals = 0.5;
+      const feet = granny.position.clone().setY(granny.position.y - 1.3);
+      motes.swirl(() => feet, 26, 3.2, 'rhodo');
+      motes.swirl(() => feet, 8, 3.2, 'ember');
+    }
     if (wisp.visible) wisp.position.set(player.position.x + Math.sin(engine.elapsed * 1.7) * 0.35, player.position.y + 1.55 + Math.sin(engine.elapsed * 2.6) * 0.08, player.position.z + Math.cos(engine.elapsed * 1.7) * 0.35);
     // compass: the bird's bearing relative to where the camera looks, in 5-degree steps so the UI rarely re-renders
     const bx = chickadee.position.x - engine.camera.position.x;

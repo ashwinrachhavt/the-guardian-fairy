@@ -7,11 +7,13 @@ import type { JournalEntry } from '@/game/Director';
 import styles from './GameCanvas.module.css';
 import { Journal } from './Journal';
 import { NotePage } from './NotePage';
+import { Ending } from './Ending';
 
 type JournalRequest = { site: ForestSite; resolve: (entry: JournalEntry | null) => void };
 type Line = { text: string; id: number };
 /** how each carried voice is named on screen: by its sound, never by its owner (that is the puzzle) */
 const CARRIED_WORDS: Record<string, string> = { frog: 'a croaking voice', raven: 'a cawing voice', hummingbird: 'a humming voice', deer: 'a bellowing voice' };
+type EndingRequest = { from: 'blessing' | 'memory'; onBlessed: () => void; resolve: () => void };
 type PageRequest = { page: number; found: number; resolve: () => void };
 
 export function GameCanvas() {
@@ -26,6 +28,7 @@ export function GameCanvas() {
   const [notePage, setNotePage] = useState<PageRequest | null>(null);
   const [bearing, setBearing] = useState<number | null>(null);
   const [carried, setCarried] = useState<string | null>(null);
+  const [ending, setEnding] = useState<EndingRequest | null>(null);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -58,6 +61,7 @@ export function GameCanvas() {
             {
               openJournal: (site) => new Promise((resolve) => setJournal({ site, resolve })),
               setCarried: (voice) => setCarried(voice),
+              playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, onBlessed, resolve })),
               showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
               say: (text, seconds) => {
                 setLine({ text, id: Date.now() });
@@ -96,7 +100,7 @@ export function GameCanvas() {
 
   const ready = status.kind === 'ready';
   const hideHud = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hud') === '0';
-  const quiet = cinematic || journal !== null || notePage !== null;
+  const quiet = cinematic || journal !== null || notePage !== null || ending !== null;
   return (
     <div className={styles.stage} ref={stageRef}>
       <div className={`${styles.overlay} ${ready ? styles.hidden : ''}`} aria-hidden={ready}>
@@ -145,6 +149,16 @@ export function GameCanvas() {
         <div className={styles.compass} aria-hidden>
           <span className={styles.bird} style={{ left: `${50 + Math.max(-48, Math.min(48, (bearing / 90) * 48))}%`, opacity: Math.abs(bearing) > 100 ? 0.45 : 1 }} />
         </div>
+      )}
+      {ending && (
+        <Ending
+          from={ending.from}
+          onBlessed={ending.onBlessed}
+          onDone={() => {
+            ending.resolve();
+            setEnding(null);
+          }}
+        />
       )}
       {ready && !quiet && carried && (
         <p className={styles.carried} role="status">

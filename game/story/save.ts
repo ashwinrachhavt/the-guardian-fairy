@@ -14,6 +14,9 @@ export function loadStory(store: Store): StoryState {
     const state = { ...initialState(), ...parsed } as StoryState;
     // a beat that only exists mid-interaction resumes at the last stable beat
     if (state.riverBeat === 'offering' || state.riverBeat === 'healing') state.riverBeat = state.memories.some((m) => m.site === 'river') ? 'transformed' : 'hollowRevealed';
+    // the den works the same way: mid-offering returns to the den, mid-release finishes it
+    if (state.keeperBeat === 'offering') state.keeperBeat = 'atDen';
+    if (state.chapter === 'keeper' && state.keeperBeat === 'releasing') state.chapter = 'dawn';
     return state;
   } catch {
     return initialState();

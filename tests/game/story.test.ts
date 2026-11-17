@@ -55,6 +55,33 @@ describe('story reducer, Chapter 2', () => {
   });
 });
 
+describe('story reducer, Chapter 4 and Dawn', () => {
+  const den: Memory = { ...memory, site: 'den', text: 'my aunt, who forgot my name and still saved me a seat' };
+  const atKeeper = (): ReturnType<typeof initialState> => ({ ...initialState(), chapter: 'keeper', outfit: 'fairy', memories: [memory] });
+  const from = (events: StoryEvent[]) => events.reduce(reduce, atKeeper());
+  const trail: StoryEvent[] = Array.from({ length: 7 }, (_, clue) => ({ type: 'CLUE_FOUND', clue }));
+
+  it('takes the clues only in order', () => {
+    expect(from([{ type: 'CLUE_FOUND', clue: 3 }, { type: 'CLUE_FOUND', clue: 1 }]).clues).toBe(0);
+    expect(from([{ type: 'CLUE_FOUND', clue: 0 }, { type: 'CLUE_FOUND', clue: 0 }, { type: 'CLUE_FOUND', clue: 1 }]).clues).toBe(2);
+  });
+
+  it('reaches the den after the last clue, and not before', () => {
+    expect(from(trail.slice(0, 6)).keeperBeat).toBe('tracking');
+    expect(from([...trail.slice(0, 6), { type: 'DEN_JOURNAL_OPENED' }]).keeperBeat).toBe('tracking');
+    expect(from(trail).keeperBeat).toBe('atDen');
+  });
+
+  it('keeps the den memory once, releases the memories, and ends only after Granny has spoken', () => {
+    const offer: StoryEvent = { type: 'DEN_MEMORY_OFFERED', memory: den };
+    const released = from([...trail, { type: 'DEN_JOURNAL_OPENED' }, offer, offer, { type: 'MEMORIES_RELEASED' }]);
+    expect(released).toMatchObject({ chapter: 'dawn', blessed: false });
+    expect(released.memories.map((m) => m.site)).toEqual(['river', 'den']);
+    expect(reduce(released, { type: 'STORY_ENDED' }).chapter).toBe('dawn');
+    expect([{ type: 'GRANNY_BLESSED' }, { type: 'STORY_ENDED' }].reduce((s, e) => reduce(s, e as StoryEvent), released).chapter).toBe('end');
+  });
+});
+
 describe('save', () => {
   const store = () => {
     const data = new Map<string, string>();

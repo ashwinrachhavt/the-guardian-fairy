@@ -1,9 +1,9 @@
 /** Pure story transitions. An event that does not fit the current beat is ignored, so nothing can fire twice. */
 import { allRestored, initialVoices, interact } from '../puzzle/voices';
-import { NOTE_PAGE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
+import { CLUE_COUNT, NOTE_PAGE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
 
 /** which beat each event may leave, and where it leads */
-type RiverEvent = Exclude<StoryEvent, { type: 'PAGE_FOUND' | 'GROVE_HEALED' | 'ANIMAL_MET' | 'MEADOW_HEALED' }>;
+type RiverEvent = Extract<StoryEvent, { type: 'ILLUSION_BROKEN' | 'JOURNAL_OPENED' | 'JOURNAL_CLOSED' | 'RIVER_MEMORY_OFFERED' | 'RIVER_HEALED' | 'TRANSFORMED' }>;
 const RIVER_STEPS: Record<RiverEvent['type'], { from: RiverBeat; to: RiverBeat }> = {
   ILLUSION_BROKEN: { from: 'arriving', to: 'hollowRevealed' },
   JOURNAL_OPENED: { from: 'hollowRevealed', to: 'offering' },
@@ -30,8 +30,11 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
   if (event.type === 'MEADOW_HEALED') {
     return state.chapter === 'meadow' && state.voices && allRestored(state.voices) ? { ...state, chapter: 'keeper' } : state;
   }
-  if (state.chapter !== 'river') return state;
-  const step = RIVER_STEPS[event.type];
+  if (state.chapter === 'keeper') return keeper(state, event);
+  if (event.type === 'GRANNY_BLESSED') return state.chapter === 'dawn' && !state.blessed ? { ...state, blessed: true } : state;
+  if (event.type === 'STORY_ENDED') return state.chapter === 'dawn' && state.blessed ? { ...state, chapter: 'end' } : state;
+  if (state.chapter !== 'river' || !(event.type in RIVER_STEPS)) return state;
+  const step = RIVER_STEPS[event.type as RiverEvent['type']];
   if (state.riverBeat !== step.from) return state;
   switch (event.type) {
     case 'RIVER_MEMORY_OFFERED':
@@ -40,5 +43,27 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
       return state.outfit === 'fairy' ? state : { ...state, outfit: 'fairy', chapter: 'grove' };
     default:
       return { ...state, riverBeat: step.to };
+  }
+}
+
+/** Chapter 4: clues in order, then the den, then the second memory exactly once */
+function keeper(state: StoryState, event: StoryEvent): StoryState {
+  const beat = state.keeperBeat;
+  switch (event.type) {
+    case 'CLUE_FOUND': {
+      if (beat !== 'tracking' || event.clue !== state.clues) return state;
+      const clues = state.clues + 1;
+      return { ...state, clues, keeperBeat: clues === CLUE_COUNT ? 'atDen' : 'tracking' };
+    }
+    case 'DEN_JOURNAL_OPENED':
+      return beat === 'atDen' ? { ...state, keeperBeat: 'offering' } : state;
+    case 'DEN_JOURNAL_CLOSED':
+      return beat === 'offering' ? { ...state, keeperBeat: 'atDen' } : state;
+    case 'DEN_MEMORY_OFFERED':
+      return beat === 'offering' ? { ...state, keeperBeat: 'releasing', memories: [...state.memories, event.memory] } : state;
+    case 'MEMORIES_RELEASED':
+      return beat === 'releasing' ? { ...state, chapter: 'dawn' } : state;
+    default:
+      return state;
   }
 }

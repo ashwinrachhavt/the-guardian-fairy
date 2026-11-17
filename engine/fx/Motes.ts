@@ -70,6 +70,33 @@ export class Motes {
     }
   }
 
+  /** slow wandering lights around a moving centre (fireflies); call again to keep them coming */
+  drift(center: () => THREE.Vector3, count: number, seconds: number, color: MoteColor = 'ember') {
+    for (let i = 0; i < count; i++) {
+      const r = this.rand;
+      const c = center().clone();
+      const start = new THREE.Vector3(c.x + (r() - 0.5) * 22, c.y + 0.4 + r() * 2.2, c.z + (r() - 0.5) * 22);
+      const sway = new THREE.Vector3((r() - 0.5) * 3, (r() - 0.5) * 0.8, (r() - 0.5) * 3);
+      const blink = 2 + r() * 3;
+      this.spawn(color, seconds * (0.6 + r() * 0.4), r() * seconds * 0.5, 0.05, (k, out) => {
+        out.copy(start).addScaledVector(sway, k);
+        out.y += Math.sin(k * blink * Math.PI) * 0.25;
+      });
+    }
+  }
+
+  /** every held memory leaves its jar: up, out over the valley */
+  release(sources: THREE.Vector3[], seconds: number) {
+    for (const [i, from] of sources.entries()) {
+      const r = this.rand;
+      const out3 = new THREE.Vector3((r() - 0.5) * 30, 9 + r() * 14, 20 + r() * 70);
+      const curl = new THREE.Vector3((r() - 0.5) * 6, 0, (r() - 0.5) * 6);
+      this.spawn(i % 3 === 0 ? 'rhodo' : 'ember', seconds * (0.6 + r() * 0.4), r() * seconds * 0.45, 0.12, (k, out) => {
+        out.copy(from).addScaledVector(out3, k * k).addScaledVector(curl, Math.sin(k * Math.PI));
+      });
+    }
+  }
+
   update(dt: number) {
     for (let i = this.live.length - 1; i >= 0; i--) {
       const m = this.live[i]!;

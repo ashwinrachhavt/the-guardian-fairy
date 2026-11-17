@@ -1,10 +1,25 @@
 # Handoff
 
-**Last updated:** 2026-11-17 (P07 window).
-**State:** P07 done. `main` builds and passes `pnpm check` (45 tests, 1 release-gate test skipped) and `pnpm playthrough` (Chapters 1–3 end to end, with reloads). The author's Vercel site is live at the-guardian-fairy.vercel.app (the author linked it; how it deploys is not confirmed from this machine).
-**Next packet:** P08: Chapter 4 (dusk into night, the lantern, tracking Bigfoot to the den, the second journal offering) and Dawn.
+**Last updated:** 2026-11-17 (P08 window).
+**State:** P08 done. The forest story plays from the first step to the credits. `main` passes `pnpm check` (48 tests, 1 release-gate test skipped) and `pnpm playthrough` (all four chapters, Dawn, the ending, and a reload at every stage; about 4 minutes).
+**Next packet:** P09: the bookstore (playable), the film player, the title screen and menu (Continue/New, Settings, Your memories, Dedication, Credits).
 
-## Done in P07
+## Done in P08
+- Story: `clues` (found in order), `keeperBeat` (tracking → atDen → offering → releasing), `blessed`, chapters `dawn` and `end`; events `CLUE_FOUND`, `DEN_JOURNAL_OPENED/CLOSED`, `DEN_MEMORY_OFFERED` (once), `MEMORIES_RELEASED`, `GRANNY_BLESSED`, `STORY_ENDED`. Saves resume at stable beats.
+- Layout: `CLUES` (seven signs from the meadow to the den) and `DEN` (the foot of the cliff by the plunge pool).
+- Engine: lantern (brightens toward the next sign), fireflies, footprint decals, `engine/actors/Den.ts` (a primitive Bigfoot with hunched, turned and open-hands poses, and 110 glowing memory jars), `Motes.release()` (memories streaming out over the valley), `Motes.drift()`, and Granny as a petal-and-light figure.
+- Director, Chapter 4: after the meadow, dusk then night; each sign found moves the lantern's target on; the den zone offers "Sit with the keeper"; the den journal requires words (no "let Sage remember"); the forest speaks to him on her behalf; he opens his hands; memories release, the whole valley heals and dawn comes.
+- Director, Dawn: at the creek Granny appears; `ui/Ending.tsx` shows her blessing over the live world, then the hidden memory writing itself on a page, the dedication and the credits.
+- `content/ending.ts`: Granny's blessing, the hidden memory and the dedication are **author-owned placeholders**, covered by the release gate.
+
+## Gaps
+- Bigfoot and the jars are primitive stand-ins; there is no cave, the den is the open foot of the cliff.
+- Sage can end up standing on a boulder near the den (no vertical collision).
+- No authored camera moves for the den reveal or the release; the follow camera stays.
+- The "knock" on finding a sign reuses the deer's bellow.
+- Ending text is placeholder until the author writes it (due Nov 20).
+
+## Done in P07 (earlier)
 - `game/puzzle/voices.ts` (pure, tested): each animal holds another's voice; Sage takes one, carries it to its owner, and receives the wrong voice that animal held. A wrong offer keeps the voice and counts a miss; two misses give a hint. The chain solves from any starting animal.
 - Story: `voices` state, `ANIMAL_MET`, `MEADOW_HEALED`, then chapter `keeper`.
 - `engine/actors/Animals.ts`: deer, frog, raven and hummingbird built from primitives, each with an idle and `happy`, `confused` and `call` reactions. `MEADOW_ANIMALS` in the layout.

@@ -64,6 +64,27 @@ export const TRAIL: readonly (readonly [number, number])[] = [
   [creekX(-138) - 6, -138],
 ];
 
+/** Bigfoot's den: the foot of the cliff beside the plunge pool */
+export const DEN = { x: creekX(VALLEY.fallsZ + 4) - 9, z: VALLEY.fallsZ + 5 };
+
+/** the seven signs of his passing, meadow to den, a little off the trail (yaw: the way he was walking) */
+export const CLUES: readonly { x: number; z: number; yaw: number }[] = (() => {
+  const path: [number, number][] = [[SITES.meadow.x + 2, SITES.meadow.z - 12], ...TRAIL.slice(11).map(([x, z]) => [x, z] as [number, number]), [DEN.x + 4, DEN.z + 7]];
+  const lengths = path.slice(1).map(([x, z], i) => Math.hypot(x - path[i]![0], z - path[i]![1]));
+  const total = lengths.reduce((a, b) => a + b, 0);
+  return Array.from({ length: 7 }, (_, k) => {
+    let d = (total * (k + 0.5)) / 7;
+    let i = 0;
+    while (i < lengths.length - 1 && d > lengths[i]!) d -= lengths[i++]!;
+    const [ax, az] = path[i]!;
+    const [bx, bz] = path[i + 1]!;
+    const t = d / lengths[i]!;
+    const side = k % 2 === 0 ? 1.6 : -1.6;
+    const len = lengths[i]!;
+    return { x: ax + (bx - ax) * t + (-(bz - az) / len) * side, z: az + (bz - az) * t + ((bx - ax) / len) * side, yaw: Math.atan2(bx - ax, bz - az) };
+  });
+})();
+
 /** distance from (x, z) to the trail polyline */
 export function trailDistance(x: number, z: number): number {
   let best = Infinity;

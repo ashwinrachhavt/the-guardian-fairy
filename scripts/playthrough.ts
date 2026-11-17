@@ -4,7 +4,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { creekX, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES } from '../engine/world/valley/layout';
+import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '../engine/world/valley/layout';
 import { launch, BASE_URL, ROOT } from './lib/browser';
 
 const dir = join(ROOT, 'artifacts', 'playthrough');
@@ -102,8 +102,48 @@ try {
   await page.waitForTimeout(1500);
   await shot('6b-meadow-healed');
 
+  // Chapter 4: night, the trail of signs, the den
+  await page.waitForTimeout(15_000);
+  await shot('7a-night-lantern');
+  for (const [i, clue] of CLUES.entries()) {
+    await page.evaluate(([x, z, yaw]) => window.__sage!.place(x + 1, z + 1, yaw), [clue.x, clue.z, Math.PI - clue.yaw] as const);
+    await page.waitForFunction((n) => window.__story?.().clues === n, i + 1, { timeout: 8000 });
+    if (i === 3) await shot('7b-tracks');
+  }
+  await expectStory('seven signs lead to the den', { keeperBeat: 'atDen' });
+  await page.evaluate(([x, z]) => window.__sage!.place(x + 3, z + 5, 0.5), [DEN.x, DEN.z] as const);
+  await page.getByText('Sit with the keeper').waitFor({ timeout: 8000 });
+  await page.waitForTimeout(1500);
+  await shot('7c-den');
+  await page.keyboard.press('e');
+  await page.getByRole('dialog', { name: "Sage's journal" }).waitFor({ timeout: 5000 });
+  if (await page.getByRole('button', { name: 'Offer this memory' }).isEnabled()) throw new Error('the den accepts an empty memory');
+  console.log('ok  the den journal will not take an empty page');
+  await page.getByLabel('Your memory').fill('My aunt, who forgot my name and still saved me a seat.');
+  await page.getByRole('button', { name: 'Offer this memory' }).click();
+  await expectStory('offering at the den starts the release', { keeperBeat: 'releasing' });
+  await page.waitForTimeout(11_000);
+  await shot('7d-release');
+  await expectStory('the memories are free and dawn comes', { chapter: 'dawn' }, 40_000);
+
   await open('spot=meadow');
-  await expectStory('a reload resumes after the meadow', { chapter: 'keeper', outfit: 'fairy' });
+  await expectStory('a reload resumes at dawn', { chapter: 'dawn', outfit: 'fairy' });
+  await page.evaluate(([x, z, yaw]) => window.__sage!.place(x, z, yaw), [SPOTS.falls!.x, SPOTS.falls!.z, SPOTS.falls!.yaw] as const);
+  await page.getByRole('dialog', { name: 'The ending' }).waitFor({ timeout: 12_000 });
+  await page.waitForTimeout(2500);
+  await shot('8a-granny');
+  for (const name of ['8b-hidden-memory', '8c-dedication', '8d-credits']) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(1800);
+    await shot(name);
+  }
+  await page.keyboard.press('Space');
+  await expectStory('Granny has spoken and the story ends', { chapter: 'end', blessed: true });
+  if ((await story())?.memories.length !== 2) throw new Error('expected exactly two kept memories');
+  console.log('ok  two memories kept: river and den');
+
+  await open('spot=meadow');
+  await expectStory('a reload after the ending stays ended', { chapter: 'end', outfit: 'fairy' });
   const outfit = await page.evaluate(() => window.__sage!.state().outfit);
   if (outfit !== 'fairy') throw new Error(`after reload Sage wears ${outfit}`);
   console.log('ok  after reload she still wears the fairy outfit');

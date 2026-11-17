@@ -20,8 +20,8 @@ export function Journal({ site, onDone }: { site: ForestSite; onDone: (entry: Jo
       <div className={`${styles.book} ${offered ? styles.closing : ''}`}>
         <section className={styles.page}>
           <p className={styles.ask}>{FOREST_ASKS[site]}</p>
-          <p className={styles.label}>What would you remember?</p>
-          <div className={styles.senses}>
+          {site === 'river' && <p className={styles.label}>What would you remember?</p>}
+          <div className={styles.senses} hidden={site !== 'river'}>
             {SENSES.map((s) => (
               <button key={s.id} type="button" className={`${styles.sense} ${sense === s.id ? styles.senseOn : ''}`} aria-pressed={sense === s.id} onClick={() => setSense(s.id)}>
                 {s.label}
@@ -31,15 +31,17 @@ export function Journal({ site, onDone }: { site: ForestSite; onDone: (entry: Jo
         </section>
         <section className={styles.page}>
           <label className={styles.label} htmlFor="memory">Your memory</label>
-          <textarea id="memory" className={styles.writing} value={text} maxLength={1200} autoFocus placeholder="Write it here, in your own words…" onChange={(e) => setText(e.target.value)} />
+          <textarea id="memory" className={styles.writing} value={text} maxLength={1200} autoFocus placeholder={site === 'den' ? 'Someone who loved me was…' : 'Write it here, in your own words…'} onChange={(e) => setText(e.target.value)} />
           <div className={styles.actions}>
-            <button type="button" className={styles.seal} disabled={offered} onClick={() => offer({ sense, text })}>
+            <button type="button" className={styles.seal} disabled={offered || (site === 'den' && !text.trim())} onClick={() => offer({ sense, text })}>
               Offer this memory
             </button>
             <p className={styles.kept}>Your memories will be kept.</p>
-            <button type="button" className={styles.quiet} disabled={offered} onClick={() => offer({ sense, text: '' })}>
-              Let Sage remember for me
-            </button>
+            {site === 'river' && (
+              <button type="button" className={styles.quiet} disabled={offered} onClick={() => offer({ sense, text: '' })}>
+                Let Sage remember for me
+              </button>
+            )}
             <button type="button" className={styles.quiet} disabled={offered} onClick={() => onDone(null)}>
               Not yet
             </button>

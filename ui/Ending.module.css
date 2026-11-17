@@ -1,0 +1,50 @@
+.veil {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 8vh 8vw;
+  background: rgb(20 26 18 / 0.82);
+  transition: background 1400ms var(--ease-out);
+  cursor: pointer;
+}
+/* Granny speaks over the living world, not over a dark screen */
+.clear { background: linear-gradient(180deg, transparent 40%, rgb(20 26 18 / 0.55)); place-items: end center; }
+
+.blessing, .dedication, .page, .credits { animation: arrive 1400ms var(--ease-out); }
+
+.blessing {
+  max-width: 44rem;
+  margin: 0 0 9vh;
+  text-align: center;
+  font-family: var(--font-granny), cursive;
+  font-size: clamp(1.3rem, 2.2vw, 1.9rem);
+  line-height: 2;
+  color: #fbeef3;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.7);
+}
+
+.page {
+  width: min(36rem, 84vw);
+  min-height: min(56vh, 30rem);
+  padding: clamp(2rem, 4vw, 3rem);
+  background: linear-gradient(175deg, #f7f0df, #eadfc4);
+  color: #2b2118;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 0.55), inset 0 0 50px rgb(120 90 50 / 0.18);
+}
+.written { margin: 0; font-family: var(--font-hand), cursive; font-size: clamp(1.5rem, 2.2vw, 1.9rem); line-height: 1.6; white-space: pre-wrap; }
+
+.dedication { max-width: 40rem; margin: 0; text-align: center; font-family: var(--font-display), serif; font-style: italic; font-size: clamp(1.5rem, 2.6vw, 2.2rem); line-height: 1.5; white-space: pre-wrap; }
+
+.credits { width: min(44rem, 90vw); text-align: center; }
+.title { margin: 0; font-family: var(--font-display), serif; font-weight: 500; font-size: clamp(2.6rem, 6vw, 4.2rem); letter-spacing: 0.08em; }
+.last { margin: 0.4rem 0 2.4rem; font-style: italic; font-size: 1.3rem; color: var(--ember-300); }
+.list { margin: 0; display: grid; gap: 0.7rem; font-size: 1.02rem; }
+.row { display: grid; grid-template-columns: 1fr 1.6fr; gap: 1.2rem; text-align: left; }
+.row dt { text-align: right; opacity: 0.6; }
+.row dd { margin: 0; }
+
+.hint { position: absolute; bottom: 2.2vh; margin: 0; font-size: 0.95rem; font-style: italic; opacity: 0.5; }
+
+@keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .blessing, .dedication, .page, .credits { animation: none; } }

@@ -30,6 +30,20 @@ export type EngineApi = {
   animalReact(animal: AnimalName, reaction: 'happy' | 'confused' | 'call'): void;
   /** a wisp of light at Sage's shoulder while she carries a voice */
   setCarrying(carrying: boolean): void;
+  /** Chapter 4 */
+  setLantern(on: boolean): void;
+  /** the lantern burns brighter as she nears this point; null = steady */
+  setLanternTarget(target: { x: number; z: number } | null): void;
+  setFireflies(on: boolean): void;
+  /** footprints on the ground at each point */
+  setTracks(points: { x: number; z: number; yaw: number }[]): void;
+  keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
+  /** the held memories leave their jars over `seconds` */
+  releaseMemories(seconds: number): Promise<void>;
+  /** light the hoard (true) or leave the jars dark (false, after the release) */
+  setHoardLit(lit: boolean): void;
+  /** Dawn: a figure of petals and light at a point, for `seconds` */
+  grannyAppear(at: { x: number; z: number }, seconds: number): void;
   /** glowing things to find (note pages); remove one when it is picked up */
   setMarkers(markers: { id: string; x: number; z: number }[]): void;
   removeMarker(id: string): void;

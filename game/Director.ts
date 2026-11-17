@@ -3,7 +3,7 @@
  * to the engine only through EngineApi, to the player through StoryUi, and to the server through StoryServices.
  */
 import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/forest';
-import { creekX, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES } from '@/engine/world/valley/layout';
+import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '@/engine/world/valley/layout';
 import { allRestored, ANIMALS, interact, promptFor, type Animal } from './puzzle/voices';
 import type { EngineApi, Zone } from './EngineApi';
 import { reduce } from './story/reducer';
@@ -18,6 +18,8 @@ export type StoryUi = {
   showPage(page: number, found: number): Promise<void>;
   /** the voice Sage carries, shown as words and a picture so it never depends on hearing; null clears it */
   setCarried(voice: Animal | null): void;
+  /** Dawn's screens: Granny's blessing (calls onBlessed when she has spoken), the hidden memory, dedication, credits */
+  playEnding(from: 'blessing' | 'memory', onBlessed: () => void): Promise<void>;
 };
 export type StoryServices = {
   askForest(site: ForestSite, memory: string, sense: Sense | null): Promise<string>;
@@ -37,6 +39,11 @@ const PAGE_HEAL_RADIUS = 15;
 const GROVE_HEAL_RADIUS = SITES.glassGrove.radius + 30;
 const MEADOW_HEAL_RADIUS = SITES.meadow.radius + 40;
 /** the forest's approved hint for the meadow (specs/AI_FOREST_VOICE.md) */
+const CLUE_ZONE = (clue: number): Zone => ({ id: `clue-${clue}`, ...CLUES[clue]!, radius: 3 });
+const DEN_ZONE: Zone = { id: 'den', x: DEN.x + 2.5, z: DEN.z + 4, radius: 4.5, prompt: 'Sit with the keeper' };
+/** where Granny appears at dawn: by the water, a little ahead of where Sage stands */
+const GRANNY_SPOT = { x: SPOTS.falls!.x + 1.5, z: SPOTS.falls!.z - 6 };
+const DAWN_ZONE: Zone = { id: 'dawn', x: SPOTS.falls!.x, z: SPOTS.falls!.z, radius: 7 };
 const MEADOW_HINT = 'Each voice wants to go home. Listen to who is missing theirs.';
 
 export class Director {
@@ -101,8 +108,96 @@ export class Director {
       return;
     }
     await api.changeWorld({ heal: { meadow: MEADOW_HEAL_RADIUS } }, 0);
+    if (this.state.chapter === 'keeper') {
+      await api.blendLight('night', 0);
+      this.enterKeeper();
+      return;
+    }
+    // the memories are free: the whole valley is alive, and it is dawn
+    await api.changeWorld({ hollow: 0, heal: { valley: HEALED } }, 0);
+    await api.blendLight('dawn', 0);
+    api.setHoardLit(false);
+    api.keeperPose('open');
+    api.setGuide(GRANNY_SPOT);
+    if (this.state.chapter === 'dawn') api.setZones([DAWN_ZONE]);
+    else api.setZones([]);
+  }
+
+  /** Chapter 4: night, lantern, the next sign of his passing, then the den */
+  private enterKeeper() {
+    const { api } = this;
+    api.setLantern(true);
+    api.setFireflies(true);
+    api.setTracks([...CLUES]);
+    api.setGuide(null);
+    api.setHoardLit(true);
+    if (this.state.keeperBeat === 'tracking') {
+      api.setZones([CLUE_ZONE(this.state.clues)]);
+      api.setLanternTarget(CLUES[this.state.clues]!);
+      return;
+    }
+    api.keeperPose('turned');
+    api.setLanternTarget(DEN);
+    api.setZones([DEN_ZONE]);
+  }
+
+  private async sitWithKeeper() {
+    if (this.busy || !this.dispatch({ type: 'DEN_JOURNAL_OPENED' })) return;
+    const { api, ui, services } = this;
+    this.busy = true;
+    api.setControl(false);
+    try {
+      const entry = await ui.openJournal('den');
+      if (!entry || !entry.text.trim()) {
+        this.dispatch({ type: 'DEN_JOURNAL_CLOSED' });
+        return;
+      }
+      const text = entry.text.trim();
+      const reply = await services.askForest('den', text, null).catch(() => FOREST_FALLBACK.den);
+      const memory: Memory = { site: 'den', sense: null, text, reply, at: new Date().toISOString() };
+      if (!this.dispatch({ type: 'DEN_MEMORY_OFFERED', memory })) return;
+      services.keepMemory(memory);
+      api.setZones([]);
+      // her words go to him; the forest speaks for her; he opens his hands
+      api.lightTo(DEN, 4);
+      await api.wait(3);
+      ui.say(reply, 9);
+      await api.wait(2.5);
+      api.keeperPose('open');
+      await api.wait(1.5);
+      await Promise.all([api.releaseMemories(9), api.changeWorld({ hollow: 0, heal: { valley: HEALED } }, 10), api.blendLight('dawn', 12)]);
+      api.setLantern(false);
+      api.setFireflies(false);
+      api.feeBee();
+      this.dispatch({ type: 'MEMORIES_RELEASED' });
+      api.setGuide(GRANNY_SPOT);
+      api.setZones([DAWN_ZONE]);
+    } finally {
+      this.busy = false;
+      api.setControl(true);
+    }
+  }
+
+  /** Dawn: Granny as petals and light, her blessing, then what the river gives back */
+  private async dawn() {
+    if (this.busy || this.state.chapter !== 'dawn') return;
+    const { api, ui } = this;
+    this.busy = true;
+    api.setControl(false);
     api.setZones([]);
-    api.setGuide(SITES.falls);
+    try {
+      if (!this.state.blessed) api.grannyAppear(GRANNY_SPOT, 600);
+      await api.wait(this.state.blessed ? 0 : 3);
+      await ui.playEnding(this.state.blessed ? 'memory' : 'blessing', () => {
+        this.dispatch({ type: 'GRANNY_BLESSED' });
+        api.grannyAppear(GRANNY_SPOT, 4);
+        api.feeBee();
+      });
+      this.dispatch({ type: 'STORY_ENDED' });
+    } finally {
+      this.busy = false;
+      api.setControl(true);
+    }
   }
 
   /** Chapter 3: one zone per animal, worded by what she can do there */
@@ -159,7 +254,10 @@ export class Director {
     api.feeBee();
     await Promise.all([api.changeWorld({ heal: { meadow: MEADOW_HEAL_RADIUS } }, 7), api.blendLight('golden', 5)]);
     this.dispatch({ type: 'MEADOW_HEALED' });
-    api.setGuide(SITES.falls);
+    // the day goes; whatever took the memories is still up the valley
+    await api.blendLight('dusk', 6);
+    await api.blendLight('night', 8);
+    this.enterKeeper();
   }
 
   /** Chapter 2: the pages still to find, with the chickadee leading to the nearest one */
@@ -198,6 +296,14 @@ export class Director {
   }
 
   private async entered(id: string) {
+    if (id === DAWN_ZONE.id) return this.dawn();
+    if (id.startsWith('clue-')) {
+      if (!this.dispatch({ type: 'CLUE_FOUND', clue: Number(id.slice(5)) })) return;
+      // a low knock somewhere ahead answers each sign she finds
+      this.api.playVoice('deer');
+      this.enterKeeper();
+      return;
+    }
     if (id !== APPROACH.id || !this.dispatch({ type: 'ILLUSION_BROKEN' })) return;
     const { api } = this;
     api.setZones([BANK]);
@@ -208,6 +314,7 @@ export class Director {
   private async interacted(id: string) {
     if (id.startsWith('page-')) return this.pickUp(Number(id.slice(5)));
     if (id.startsWith('animal-')) return this.meet(id.slice(7) as Animal);
+    if (id === DEN_ZONE.id) return this.sitWithKeeper();
     if (id !== BANK.id || this.busy || !this.dispatch({ type: 'JOURNAL_OPENED' })) return;
     const { api, ui, services } = this;
     this.busy = true;
