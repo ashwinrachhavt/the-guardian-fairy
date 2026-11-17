@@ -21,7 +21,7 @@ const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
 
 const OUTFITS: Record<string, Outfit> = {
   // sage-green knit cardigan, white tee, dark jeans, brown boots
-  forest: { knit: () => [138, 148, 124], top: [232, 228, 216], jeans: 1, boots: [62, 42, 30] },
+  forest: { knit: () => [150, 160, 134], top: [238, 232, 218], jeans: 1, boots: [62, 42, 30] },
   // pink-and-cream marled knit, pale pink top, mid-blue jeans
   // stand-in for the fairy outfit until the real model exists: umber wrap, moss-green legs
   fairy: { knit: () => [98, 70, 50], top: [150, 160, 120], jeans: 1, boots: [58, 40, 28], legs: [70, 92, 58] },

@@ -1,5 +1,5 @@
 /**
- * Character review sheet: each outfit from fixed views around Sage standing at the spawn (she faces -Z there).
+ * Character review sheet: each outfit from fixed views around Sage where she stands at the spawn.
  * Usage: pnpm character-shots [--webgl]
  */
 import { join } from 'node:path';
@@ -22,12 +22,19 @@ const tiles: Buffer[] = [];
 try {
   const page = await newPage();
   await openGame(page, { spot: 'spawn', tod: 'golden', ...(process.argv.includes('--webgl') ? { webgl: '1' } : {}) });
+  // views are authored around a Sage at the origin facing -Z; carry them to wherever she stands
+  const stood = await page.evaluate(() => window.__sage?.state() ?? null);
+  if (!stood) throw new Error('debug API missing');
+  const [px = 0, py = 0, pz = 0] = stood.position;
+  const fx = Math.sin(stood.heading);
+  const fz = Math.cos(stood.heading);
+  const place = ([x, y, z]: Vec3): Vec3 => [px - fx * z - fz * x, py + y, pz - fz * z + fx * x];
   for (const outfit of OUTFITS) {
     for (const [name, v] of Object.entries(VIEWS)) {
-      await page.evaluate(({ outfit, v }) => {
+      await page.evaluate(({ outfit, pos, target }) => {
         window.__sage?.setOutfit(outfit);
-        window.__sage?.cameraPose(v.pos, v.target);
-      }, { outfit, v });
+        window.__sage?.cameraPose(pos, target);
+      }, { outfit, pos: place(v.pos), target: place(v.target) });
       await page.waitForTimeout(400);
       const file = join(dir, `sage-${outfit}-${name}.png`);
       await page.screenshot({ path: file, clip: { x: 480, y: 0, width: 960, height: 1080 } });

@@ -59,8 +59,9 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 |---|---|---|
 | V1 | **Painterly realism**: Michi-Neko's warmth and richness, Smokies flora and light, Island's rendering craft. This replaces the v1 "grounded cinematic realism" rule. No low-poly, no cartoon, no neon bloom. | A |
 | V2 | Flora: cove hardwoods (tulip poplar, yellow birch), eastern hemlock, dense rhododendron thickets, ferns, moss, wet grey boulders, leaf litter, a rocky creek with small cascades and a waterfall. | A |
-| V3 | Sage outfits: **bookstore and night** = pink-and-cream knit cardigan, pale pink top, blue straight jeans, cream sneakers (from her real photo). **Dream** = grey tee and blue plaid pajama pants, barefoot. **Drive and forest before transformation** = sage-green cardigan, white tee, dark jeans, brown boots. **Fairy** = long moss-green layered skirt, deep-umber wrap or short cloak embroidered with rhododendron and fern, leather satchel holding the journal, boots, hair half-up with small leaves woven in. Curly shoulder-length brown hair with caramel highlights and round wire glasses throughout. No tattoo. | A |
+| V3 | Sage outfits: **bookstore and night** = pink-and-cream knit cardigan, pale pink top, blue straight jeans, cream sneakers (from her real photo). **Dream** = grey tee and blue plaid pajama pants, barefoot. **Drive and forest before transformation** = sage-green cardigan, white tee, dark jeans, brown boots. **Fairy** = long moss-green layered skirt, deep-umber wrap or short cloak embroidered with rhododendron and fern, leather satchel holding the journal, boots, hair half-up with small leaves woven in. Curly brown hair with caramel highlights, falling to the middle of her back (author, 2026-11-17), and thin dark round glasses throughout. No tattoo. | A |
 | V4 | Music: Appalachian and intimate (mountain dulcimer, fiddle, soft piano, low strings). One recurring "Granny" motif that opens with the chickadee's two-note *fee-bee*: broken in the Hollowing, warmer with each healing, whole at dawn. **Free-to-use sources only.** No AI-generated music. | A |
+| V3b | Sage's look is refined on the Rocketbox base (longer, fuller hair; dark thin glasses; lighter cardigan). Tripo's free plan cannot export, and the author judged its results not good enough. | A |
 | V3a | Bookstore and night outfit keeps the base model's brown slouchy boots instead of cream sneakers (geometry, not texture). | C |
 | V5 | Ambient sound from Freesound (CC0 filter) and the Sonniss GDC bundle. | C |
 
@@ -116,4 +117,5 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 
 - 2026-11-16: v2 created from the planning grill. v1 docs archived to `docs/archive/v1/`.
 - 2026-11-17: D4a forest voice approved; Sage's Rocketbox look **rejected** by the author ("does not look like her at all"); T5b below.
+- 2026-11-17: V3 hair to mid-back, V3b look refined on the Rocketbox base (author).
 - 2026-11-17: E11 world-first production (author); T5a base avatar and pipeline, T10 shot player, V3a bookstore boots (Claude).

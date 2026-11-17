@@ -73,7 +73,7 @@ export function addGlasses(frame: HeadFrame): THREE.Object3D {
   }
   const glasses = new THREE.Mesh(
     mergeGeometries(parts),
-    new THREE.MeshStandardNodeMaterial({ color: 0x9c7c4c, metalness: 1, roughness: 0.32 }),
+    new THREE.MeshStandardNodeMaterial({ color: 0x2c2620, metalness: 0.7, roughness: 0.35 }),
   );
   glasses.name = 'glasses';
   glasses.castShadow = true;
@@ -88,8 +88,8 @@ const STRANDS = 2;
 const STRAND_SIDES = 3;
 
 /**
- * Shoulder-length ringlets: helical tubes rooted on an ellipsoid scalp, draped over the head and falling to the
- * shoulders, darker at the root and caramel toward the ends. `count` scales with the quality tier.
+ * Long ringlets: helical tubes rooted on an ellipsoid scalp, draped over the head and falling to the middle of
+ * her back, darker at the root and caramel toward the ends. `count` scales with the quality tier.
  */
 export function addCurls(frame: HeadFrame, count: number, seed = 3): THREE.Object3D {
   const rand = mulberry32(seed);
@@ -108,6 +108,21 @@ export function addCurls(frame: HeadFrame, count: number, seed = 3): THREE.Objec
     return len >= margin ? p : toWorld(l.multiplyScalar(margin / Math.max(len, 1e-4)));
   };
 
+  // below the jaw the hair lies on her neck, shoulders and back, never inside them: an ellipse around the spine
+  const BODY = { top: 0.13, halfWidth: 0.17, halfDepth: 0.115, grow: 0.1 };
+  const outsideBody = (p: THREE.Vector3) => {
+    const drop = center.y - p.y;
+    if (drop < BODY.top) return p;
+    const d = p.clone().sub(center);
+    const widen = 1 + Math.min(1, (drop - BODY.top) / 0.25) * BODY.grow;
+    const x = d.dot(frame.right) / (BODY.halfWidth * widen);
+    const z = (d.dot(frame.forward) + 0.02) / (BODY.halfDepth * widen);
+    const r = Math.hypot(x, z);
+    if (r >= 1) return p;
+    const k = 1 / Math.max(r, 1e-3) - 1;
+    return p.clone().addScaledVector(frame.right, x * BODY.halfWidth * widen * k).addScaledVector(frame.forward, z * BODY.halfDepth * widen * k);
+  };
+
   const curls: THREE.BufferGeometry[] = [];
   const golden = Math.PI * (3 - Math.sqrt(5));
   const total = Math.round(count * 2.4);
@@ -120,12 +135,14 @@ export function addCurls(frame: HeadFrame, count: number, seed = 3): THREE.Objec
     if (n.y < -0.35) continue;
     const root = toWorld(n.clone().multiplyScalar(1.02));
     const fringe = n.z > 0.2;
-    const length = fringe ? 0.05 + rand() * 0.03 : 0.21 + rand() * 0.09 + Math.max(0, n.y) * 0.06;
+    // the back falls to the middle of her back; the sides rest on her shoulders and chest
+    const back = n.z < -0.15;
+    const length = fringe ? 0.05 + rand() * 0.03 : (back ? 0.36 + rand() * 0.09 : 0.26 + rand() * 0.08) + Math.max(0, n.y) * 0.06;
     const outward = new THREE.Vector3().addScaledVector(frame.right, n.x).addScaledVector(frame.forward, Math.min(n.z, 0.1)).normalize();
     const radius = 0.009 + rand() * 0.006;
     const pitch = 0.02 + rand() * 0.01;
     const phase = rand() * Math.PI * 2;
-    const samples = Math.max(8, Math.round(length / 0.0085));
+    const samples = Math.max(8, Math.round(length / 0.013));
     const streak = rand() < 0.45 ? 0.6 : 0.25;
     const shade = 0.75 + rand() * 0.25;
     const spines: { p: THREE.Vector3; a: THREE.Vector3; b: THREE.Vector3; t: number }[] = [];
@@ -134,9 +151,9 @@ export function addCurls(frame: HeadFrame, count: number, seed = 3): THREE.Objec
       const t = s / samples;
       const fall = fringe
         ? frame.forward.clone().multiplyScalar(0.15).addScaledVector(outward, 0.7).addScaledVector(UP, -0.8)
-        : new THREE.Vector3(0, -1, 0).addScaledVector(outward, 0.16 + t * 0.48).addScaledVector(frame.forward, -0.9 * Math.max(0, n.z + 0.25));
+        : new THREE.Vector3(0, -1, 0).addScaledVector(outward, 0.3 * (1 - t) * (1 - t) + 0.05).addScaledVector(frame.forward, -0.9 * Math.max(0, n.z + 0.25));
       fall.normalize();
-      if (s > 0) spine = outsideScalp(spine.clone().addScaledVector(fall, length / samples), 1.07);
+      if (s > 0) spine = outsideBody(outsideScalp(spine.clone().addScaledVector(fall, length / samples), 1.07));
       const a = new THREE.Vector3().crossVectors(fall, frame.forward).normalize();
       if (a.lengthSq() < 1e-6) a.copy(frame.right);
       spines.push({ p: spine.clone(), a, b: new THREE.Vector3().crossVectors(fall, a).normalize(), t });

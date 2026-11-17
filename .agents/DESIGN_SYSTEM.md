@@ -85,7 +85,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 ## 6. Characters
 
 **Sage** [V3]:
-- **Features:** curly shoulder-length brown hair with caramel highlights, round thin wire glasses, adult proportions (~1.65 m). Her face is seen only at medium distance or in soft shots.
+- **Features:** curly brown hair with caramel highlights, falling to the middle of her back, thin dark round glasses, adult proportions (~1.65 m). Her face is seen only at medium distance or in soft shots.
 - **Outfits:**
 
 | Scene | Outfit |
@@ -216,3 +216,4 @@ Each spot is shot at its chapter time of day.
 - 2026-11-16: v1 of the design system from the planning grill.
 - 2026-11-16 (P01): walk 1.6 → 1.4 m/s and run 3.6 → 4.0 m/s, to match the authored stride of the walk and jog clips so feet don't slide.
 - 2026-11-17 (P03): author asked for a snappier walk: walk 1.9 m/s, run 4.6 m/s, acceleration 0.14 s, turn rate 15. Stride sync speeds the clips up to match.
+- 2026-11-17 (P10): author asked for longer hair: mid-back curls, and dark thin glasses, after the Tripo references.

@@ -123,4 +123,4 @@
 2. Set env vars (Vercel and `.env.local`): `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `AI_BASE_URL=https://api-cdn.thehive.ai/api/v3`, `AI_API_KEY`, `AI_MODEL=deepseek-ai/deepseek-v4.1-flash-1017`.
 
 ## Blocked on the author (unchanged)
-Vercel login as `ashwinrachha786`; Sage's look via Tripo/Meshy; service keys above; text deadlines Nov 19–20; listening to the audio once.
+Vercel login as `ashwinrachha786`; Sage's look: refined on the Rocketbox base on Nov 17 (mid-back curls, dark glasses, lighter cardigan), waiting for the author's verdict; service keys above; text deadlines Nov 19–20; listening to the audio once.
