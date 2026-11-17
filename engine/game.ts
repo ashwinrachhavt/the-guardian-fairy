@@ -10,6 +10,8 @@ import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/pa
 import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
 import { Lighting } from './sky/Lighting';
 import { Ambience } from './audio/Ambience';
+import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
+import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
 import { creekDistance, inPlayArea, SITES, SPOTS } from './world/valley/layout';
@@ -21,6 +23,8 @@ import { OUTFITS, type Outfit } from './player/appearance';
 export type GameStatus =
   | { kind: 'loading'; step: string }
   | { kind: 'ready'; backend: FrameStats['backend']; tier: string; gpu: string }
+  /** an authored shot is playing: the UI letterboxes and hides prompts */
+  | { kind: 'cinematic'; active: boolean }
   | { kind: 'error'; message: string };
 
 export type GameHandle = {
@@ -39,6 +43,10 @@ export type DebugApi = {
   /** the chickadee's two-note song */
   feeBee(): void;
   setOutfit(name: Outfit): void;
+  shots: string[];
+  playShot(id: string): boolean;
+  shotActive(): boolean;
+  cameraState(): { position: number[]; direction: number[] };
   setLook(look: WorldLook): void;
   /** raw world uniforms for tuning: hollow 0..1, glass 0..1, creek flow front (z), healing radii (m) */
   setWorld(values: { hollow?: number; glass?: number; flowFront?: number; heal?: Partial<Record<HealSite, number>> }): void;
@@ -130,9 +138,33 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const ambience = new Ambience();
   player.onStep = (running) => ambience.footstep(running, creekDistance(player.position.x, player.position.z) < 2.6);
   const viewForward = new THREE.Vector3();
+  const wear = (name: Outfit) => {
+    outfit = name;
+    player.wear(outfitTextures[name]);
+  };
+  const shots = new ShotPlayer({
+    rig,
+    groundAt: (x, z) => valley.heightfield.heightAt(x, z),
+    placeActor: (x, z, yaw) => player.place(x, z, yaw, ground),
+    actorPosition: () => player.position,
+    apply: (shot) => {
+      tod = shot.tod;
+      applyLight(tod);
+      world.setLook(shot.look);
+      wear(shot.outfit);
+    },
+  });
+  const playShot = (shot: CinematicShot) => {
+    shots.play(shot);
+    onStatus({ kind: 'cinematic', active: true });
+  };
+  shots.onEnd = () => onStatus({ kind: 'cinematic', active: false });
+
   engine.onUpdate((dt) => {
-    const intent = dt > 0 ? input.read(dt) : IDLE_INTENT;
-    player.update(dt, intent, rig.yaw, ground);
+    const live = dt > 0 ? input.read(dt) : IDLE_INTENT;
+    const directed = shots.active ? shots.update(dt) : null;
+    const intent = directed?.intent ?? live;
+    player.update(dt, intent, directed?.yaw ?? rig.yaw, ground);
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     lighting.follow(player.position);
     const { x, z } = player.position;
@@ -169,10 +201,16 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         for (const site of HEAL_SITES) if (values.heal?.[site] !== undefined) world.healRadius[site].value = values.heal[site]!;
       },
       feeBee: () => ambience.feeBee(),
-      setOutfit: (name) => {
-        outfit = name;
-        player.wear(outfitTextures[name]);
+      setOutfit: wear,
+      shots: Object.keys(SHOTS),
+      playShot: (id) => {
+        const shot = SHOTS[id];
+        if (!shot) return false;
+        playShot(shot);
+        return true;
       },
+      shotActive: () => shots.active,
+      cameraState: () => ({ position: engine.camera.position.toArray(), direction: engine.camera.getWorldDirection(new THREE.Vector3()).toArray() }),
       cameraPose: (position, target) => {
         rig.mode = { kind: 'pose', position: new THREE.Vector3(...position), target: new THREE.Vector3(...target) };
       },
@@ -200,6 +238,8 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   await engine.renderer.compileAsync(engine.scene, engine.camera);
   engine.start();
   onStatus({ kind: 'ready', backend: engine.backend, tier, gpu });
+  const opening = params.shot ? SHOTS[params.shot] : undefined;
+  if (opening) playShot(opening);
 
   return {
     debug: debugApi,

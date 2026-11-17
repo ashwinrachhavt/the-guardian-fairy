@@ -30,6 +30,7 @@ export const CAMERA_TUNING = {
   recenterMaxAngle: 1.1,
 };
 
+const REST_PITCH = 0.18;
 const back = new THREE.Vector3();
 const right = new THREE.Vector3();
 const up = new THREE.Vector3();
@@ -41,7 +42,7 @@ const WHISKERS: readonly (readonly [number, number])[] = [[0.3, 0], [-0.3, 0], [
 export class CameraRig {
   mode: CameraMode = { kind: 'follow' };
   yaw = 0;
-  pitch = 0.18;
+  pitch = REST_PITCH;
   distance = CAMERA_TUNING.distance;
   private currentDistance = CAMERA_TUNING.distance;
   private readonly smoothPivot = new THREE.Vector3();
@@ -59,8 +60,18 @@ export class CameraRig {
   /** place the follow camera behind a heading with no smoothing on the next frame */
   snapBehind(yaw: number) {
     this.yaw = yaw;
-    this.pitch = 0.18;
+    this.pitch = REST_PITCH;
     this.snapNext = true;
+  }
+
+  /** where the follow camera settles behind a standing player: the frame a shot must end on to hand off cleanly */
+  restingPose(playerPos: THREE.Vector3, yaw: number): { position: THREE.Vector3; target: THREE.Vector3 } {
+    const pitch = REST_PITCH;
+    const cp = Math.cos(pitch);
+    const b = new THREE.Vector3(-Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp).normalize();
+    const r = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw));
+    const p = playerPos.clone().setY(playerPos.y + CAMERA_TUNING.pivotHeight).addScaledVector(r, CAMERA_TUNING.shoulder);
+    return { position: p.clone().addScaledVector(b, this.distance), target: p.clone().setY(p.y - 0.05) };
   }
 
   update(dt: number, intent: Intent, playerPos: THREE.Vector3, playerSpeed: number, playerHeading: number) {

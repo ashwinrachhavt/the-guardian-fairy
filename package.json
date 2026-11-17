@@ -18,7 +18,8 @@
     "shots": "tsx scripts/shots.ts",
     "perf": "tsx scripts/perf.ts",
     "character-shots": "tsx scripts/character-shots.ts",
-    "character-clip": "tsx scripts/character-clip.ts"
+    "character-clip": "tsx scripts/character-clip.ts",
+    "capture-shot": "tsx scripts/capture-shot.ts"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "1.1.0",

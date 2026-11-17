@@ -9,6 +9,7 @@ export function GameCanvas() {
   const [status, setStatus] = useState<GameStatus>({ kind: 'loading', step: 'Opening the book' });
   const [debugLine, setDebugLine] = useState<string | null>(null);
   const [debugPublished, setDebugPublished] = useState(false);
+  const [cinematic, setCinematic] = useState(false);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -16,7 +17,13 @@ export function GameCanvas() {
     let disposed = false;
     let dispose: (() => void) | null = null;
     import('@/engine/game')
-      .then(({ startGame }) => startGame(stage, (s) => !disposed && setStatus(s)))
+      .then(({ startGame }) =>
+        startGame(stage, (s) => {
+          if (disposed) return;
+          if (s.kind === 'cinematic') setCinematic(s.active);
+          else setStatus(s);
+        }),
+      )
       .then((handle) => {
         if (disposed) return handle.dispose();
         if (handle.debug) {
@@ -55,7 +62,9 @@ export function GameCanvas() {
         {status.kind === 'loading' && <p className={styles.step}>{status.step}…</p>}
         {status.kind === 'error' && <p className={styles.error}>The forest could not open: {status.message}</p>}
       </div>
-      {ready && !hideHud && <p className={styles.hint}>Click to look around · WASD to walk · Shift to run</p>}
+      <div className={`${styles.bar} ${styles.barTop} ${cinematic ? styles.barOn : ''}`} />
+      <div className={`${styles.bar} ${styles.barBottom} ${cinematic ? styles.barOn : ''}`} />
+      {ready && !hideHud && !cinematic && <p className={styles.hint}>Click to look around · WASD to walk · Shift to run</p>}
       {debugLine && <div className={styles.debug}>{debugLine}</div>}
     </div>
   );

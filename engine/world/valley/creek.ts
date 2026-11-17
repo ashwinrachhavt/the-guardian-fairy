@@ -34,7 +34,8 @@ function waterMaterial(world: WorldState, skyTint: Creek['skyTint']): THREE.Mesh
   const foam = smoothstep(0.3, 0.55, ripples).mul(flow).mul(smoothstep(0.45, 1, edge).mul(0.7).add(0.18));
   // running: green-brown creek water, darker in the troughs; still: a near-black mirror
   const running = mix(vec3(0.03, 0.055, 0.05), vec3(0.07, 0.11, 0.09), ripples.mul(0.5).add(0.5));
-  const body = mix(vec3(0.015, 0.025, 0.03), running, flow);
+  // still water mirrors the flat sky: a pale sheet with nothing moving in it
+  const body = mix(mix(vec3(0.02, 0.03, 0.035), skyTint, 0.5), running, flow);
   const surface = mix(mix(body, skyTint, fresnel), vec3(0.85, 0.9, 0.9), foam);
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
   m.colorNode = hollowed(surface as unknown as Vec3Node, world);
@@ -98,7 +99,7 @@ function fallsSheet(hf: Heightfield, world: WorldState): THREE.Mesh {
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.3 });
   m.colorNode = hollowed(vec3(0.82, 0.88, 0.9) as unknown as Vec3Node, world);
   m.emissiveNode = vec3(0.1, 0.12, 0.13).mul(flow);
-  m.opacityNode = smoothstep(-0.15, 0.45, streaks).mul(0.9).mul(smoothstep(2.4, 1.4, x.abs())).mul(flow);
+  m.opacityNode = smoothstep(-0.45, 0.25, streaks).mul(0.95).mul(smoothstep(2.4, 1.6, x.abs())).mul(flow);
   const mesh = new THREE.Mesh(strip(rows, [-2.4, -1.2, 0, 1.2, 2.4]), m);
   mesh.name = 'falls';
   return mesh;

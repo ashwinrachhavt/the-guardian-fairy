@@ -58,3 +58,17 @@
   pointer-events: none;
   white-space: pre;
 }
+
+/* letterbox for authored shots: bars slide in and out, never a hard cut */
+.bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 11vh;
+  background: #000;
+  pointer-events: none;
+  transition: transform 700ms var(--ease-out);
+}
+.barTop { top: 0; transform: translateY(-100%); }
+.barBottom { bottom: 0; transform: translateY(100%); }
+.barOn { transform: translateY(0); }
