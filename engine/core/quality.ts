@@ -10,6 +10,8 @@ export type Knobs = {
   shadowMapSize: number;
   shadows: boolean;
   bloom: boolean;
+  /** screen-space ambient occlusion: soft contact shadow under leaves, rocks and roots */
+  ao: boolean;
   /** vegetation density multiplier (used from P03) */
   density: number;
   /** multiplies every LOD and cull distance */
@@ -19,9 +21,9 @@ export type Knobs = {
 };
 
 export const KNOBS: Record<Tier, Knobs> = {
-  low: { renderScale: 0.75, maxPixelRatio: 1, shadowMapSize: 1024, shadows: true, bloom: false, density: 0.45, lodScale: 0.6, hairCurls: 210 },
-  medium: { renderScale: 0.9, maxPixelRatio: 1.5, shadowMapSize: 2048, shadows: true, bloom: true, density: 0.7, lodScale: 0.8, hairCurls: 380 },
-  high: { renderScale: 1, maxPixelRatio: 2, shadowMapSize: 2048, shadows: true, bloom: true, density: 1, lodScale: 1, hairCurls: 560 },
+  low: { renderScale: 0.75, maxPixelRatio: 1, shadowMapSize: 1024, shadows: true, bloom: false, ao: false, density: 0.45, lodScale: 0.6, hairCurls: 210 },
+  medium: { renderScale: 0.9, maxPixelRatio: 1.5, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 0.7, lodScale: 0.8, hairCurls: 380 },
+  high: { renderScale: 1, maxPixelRatio: 2, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 1, lodScale: 1, hairCurls: 560 },
 };
 
 /** the GPU name from an ANGLE renderer string ("ANGLE (Intel, Intel(R) UHD Graphics 620 (0x...) Direct3D11 ...)") */

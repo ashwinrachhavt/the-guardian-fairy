@@ -3,7 +3,8 @@
  * `forceWebGL` makes the fallback testable. Pattern follows Island's core/Engine.ts (MIT).
  */
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { mix, pass, screenUV, smoothstep } from 'three/tsl';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import type { Knobs } from './quality';
 
@@ -52,7 +53,20 @@ export class Engine {
     this.pipeline = new THREE.RenderPipeline(renderer);
     const scenePass = pass(this.scene, this.camera);
     const color = scenePass.getTextureNode('output');
-    this.pipeline.outputNode = knobs.bloom ? color.add(bloom(color, 0.18, 0.35, 0.9)) : color;
+    let image: THREE.Node = color;
+    if (knobs.ao) {
+      // occlusion from the scene's own depth (no second geometry pass): it settles plants and stones onto the ground
+      const occlusion = ao(scenePass.getTextureNode('depth'), null as unknown as THREE.Node, this.camera); // the types omit the documented null: normals come from depth
+      occlusion.resolutionScale = 0.5;
+      occlusion.radius.value = 0.55;
+      occlusion.distanceExponent.value = 1.4;
+      image = color.mul(mix(1, occlusion.getTextureNode().r, 0.8));
+    }
+    const hdr = image as typeof color;
+    const lit = knobs.bloom ? hdr.add(bloom(hdr, 0.18, 0.35, 0.9)) : hdr;
+    // a lens's soft falloff toward the corners
+    const vignette = smoothstep(0.92, 0.38, screenUV.sub(0.5).length());
+    this.pipeline.outputNode = lit.mul(mix(0.78, 1, vignette));
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);

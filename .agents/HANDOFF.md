@@ -12,6 +12,10 @@
 - `game/healing.ts` holds the healing radii the Director and the map share.
 - `prompts/films.md`: copy-paste generator prompts for the night film, the Dream and the Drive, from SHOT_BIBLE v2 (written by a helper agent; it lists 11 open questions for the author; its pajamas wording should be checked against the pajamas sheet).
 
+- **Realism pass (author: "hyperrealistic as much as possible"):** screen-space ambient occlusion from the scene's own depth (`Knobs.ao`, medium and high tiers) and a soft vignette, in `Engine`. `pnpm perf`: 60 fps p95 16.7 ms at high and low on the author's Mac.
+- **Bigfoot:** the author added a reference sheet (`references/character/ChatGPT Image Nov 17, 2026, 03_29_40 PM-1.png`: front, back and face). Three tries at a procedural fur coat on the primitive keeper all read as a haystack and were reverted. The way to that look is an image-to-3D model from the sheet (Tripo, the author's login), then posing it for hunched, turned and open hands. `__sage.keeperPose()` exists for inspecting him.
+- **Open, needs the author:** "once Sage passes the forest's test she should transform into the Guardian angel (see the image)". No such image is in `references/` (the only new file is the Bigfoot sheet), and it touches canon: S9 says no wings and puts the transformation at the river. Not started.
+
 ## Gaps from this window
 - No critic pass and no `pnpm shots` before/after run for these visual changes; proof is browser screenshots only.
 - Not measured with `pnpm perf`; the atmosphere adds one draw call (1,100 sprites at high tier).

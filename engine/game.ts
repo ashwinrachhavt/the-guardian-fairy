@@ -69,6 +69,7 @@ export type DebugApi = {
   solidsNear(count: number): { x: number; z: number; rise: number }[];
   /** points on the trail where something solid stands too high to walk over (should be empty) */
   trailObstacles(): { x: number; z: number; rise: number }[];
+  keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
   /** the chickadee's two-note song */
   feeBee(): void;
   setOutfit(name: Outfit): void;
@@ -561,6 +562,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         for (const site of HEAL_SITES) if (values.heal?.[site] !== undefined) world.healRadius[site].value = values.heal[site]!;
       },
       feeBee: () => ambience.feeBee(),
+      keeperPose: (pose) => den.setPose(pose),
       setOutfit: wear,
       shots: Object.keys(SHOTS),
       playShot: (id) => {
