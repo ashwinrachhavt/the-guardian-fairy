@@ -173,8 +173,13 @@ try {
   }
   await page.keyboard.press('Space');
   await expectStory('Granny has spoken and the story ends', { chapter: 'end', blessed: true });
-  if ((await story())?.memories.length !== 2) throw new Error('expected exactly two kept memories');
+  const memories = (await story())?.memories ?? [];
+  if (memories.length !== 2) throw new Error('expected exactly two kept memories');
   console.log('ok  two memories kept: river and den');
+  // with the AI off the den speaks the fallback, which must still carry her river words
+  const denReply = memories.find((m) => m.site === 'den')?.reply ?? '';
+  if (!denReply.includes('the creek behind the house')) throw new Error(`the den did not echo the river memory: "${denReply}"`);
+  console.log(`ok  the den echoes her river words: "${denReply}"`);
 
   await open('spot=meadow');
   await expectStory('a reload after the ending stays ended', { chapter: 'end', outfit: 'fairy' });

@@ -14,6 +14,15 @@ export const FOREST_FALLBACK: Record<ForestSite, string> = {
   den: 'Keeper. She has brought you something no one can own. Open your hands, and remember you were loved.',
 };
 
+/**
+ * The den's fallback when her river memory gives the forest an image to return (DECISIONS E13). DRAFT wording by
+ * Claude: the author must approve or rewrite it; `{echo}` is a few of her own words from the river.
+ */
+export const DEN_ECHO_FALLBACK = {
+  status: 'draft' as const,
+  template: 'Keeper. The river still carries what she gave it... {echo}... Open your hands, and remember you were loved.',
+};
+
 export const SENSES = [
   { id: 'sound', label: 'The sound of water' },
   { id: 'carried', label: 'The feeling of being carried somewhere' },

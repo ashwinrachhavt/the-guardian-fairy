@@ -7,6 +7,7 @@ import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } fro
 import { allRestored, ANIMALS, interact, promptFor, type Animal } from './puzzle/voices';
 import type { EngineApi, Zone } from './EngineApi';
 import { reduce } from './story/reducer';
+import { fallbackLine } from './forestVoice';
 import { DONATION_BOX_ZONE, interactInShop, restoreEvening, showNextStep, type Evening } from './bookstoreEvening';
 import { NOTE_PAGE_COUNT, type Memory, type Sense, type StoryEvent, type StoryState } from './story/state';
 
@@ -29,7 +30,8 @@ export type StoryUi = {
   playEnding(from: 'blessing' | 'memory', onBlessed: () => void): Promise<void>;
 };
 export type StoryServices = {
-  askForest(site: ForestSite, memory: string, sense: Sense | null): Promise<string>;
+  /** `river` is her river memory, which the den's reply echoes */
+  askForest(site: ForestSite, memory: string, sense: Sense | null, river?: string | null): Promise<string>;
   keepMemory(memory: Memory): void;
   save(state: StoryState): void;
 };
@@ -176,7 +178,9 @@ export class Director {
         return;
       }
       const text = entry.text.trim();
-      const reply = await services.askForest('den', text, null).catch(() => FOREST_FALLBACK.den);
+      // the forest gives back an image from what she offered the river this morning
+      const river = this.state.memories.find((m) => m.site === 'river')?.text ?? null;
+      const reply = await services.askForest('den', text, null, river).catch(() => fallbackLine('den', river));
       const memory: Memory = { site: 'den', sense: null, text, reply, at: new Date().toISOString() };
       if (!this.dispatch({ type: 'DEN_MEMORY_OFFERED', memory })) return;
       services.keepMemory(memory);

@@ -25,7 +25,7 @@ Rules:
 
 User message per site:
 - **river:** `She remembers ({sense}): {memory}`
-- **den:** `She tells the keeper about someone who loved her: {memory}. Speak to the keeper on her behalf, so he remembers being loved.`
+- **den:** `She tells the keeper about someone who loved her: {memory}. Speak to the keeper on her behalf, so he remembers being loved. This morning she gave the river these words: {river memory}. Let one image from them come back, changed into forest terms, as you speak to him.` (the last two sentences only when she wrote at the river; DECISIONS E13, 2026-11-17)
 - **whisper:** `She is wandering near {place}. Say one fragment the forest might murmur here.` (stage-dependent)
 - **hint:** `She seems lost while looking for {goal}. Nudge her toward {hintTarget} in forest terms, one sentence.`
 
@@ -35,6 +35,7 @@ User message per site:
 |---|---|
 | river | We... remember now. The water carries what you gave it, and it is singing again. |
 | den | Keeper. She has brought you something no one can own. Open your hands, and remember you were loved. |
+| den, with her river words (**draft, needs the author's yes**) | Keeper. The river still carries what she gave it... {echo}... Open your hands, and remember you were loved. `{echo}` is a few of her own river words, picked by `game/echo.ts` (a phrase like *the cold creek behind her house*, never a banned word). |
 | whisper | Listen... with your whole heart. |
 | hint (grove) | Something of hers rests where the roots hold on tightest. |
 | hint (meadow) | Each voice wants to go home. Listen to who is missing theirs. |

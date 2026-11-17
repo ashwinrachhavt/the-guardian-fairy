@@ -18,6 +18,12 @@ describe('/api/forest', () => {
     expect(await res.json()).toEqual({ text: FOREST_FALLBACK.river, source: 'fallback' });
   });
 
+  it('echoes her river words in the den fallback, and accepts requests without them', async () => {
+    const den = { site: 'den', memory: 'my aunt', sense: null };
+    expect((await (await forest(post({ ...den, river: 'The creek behind the house, loud after rain.' }))).json()).text).toContain('the creek behind the house');
+    expect((await (await forest(post(den))).json()).text).toBe(FOREST_FALLBACK.den);
+  });
+
   it('answers with the fallback when the AI errors, times out or says something banned', async () => {
     vi.stubEnv('AI_BASE_URL', 'http://ai');
     vi.stubEnv('AI_API_KEY', 'k');

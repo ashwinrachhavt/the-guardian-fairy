@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAGE_RIVER_MEMORY } from '@/content/forest';
+import { DEN_ECHO_FALLBACK, SAGE_RIVER_MEMORY } from '@/content/forest';
 import { NOTE_PAGES } from '@/content/note';
 import { DEDICATION, GRANNY_BLESSING, HIDDEN_MEMORY } from '@/content/ending';
 import { LIGHTS_OUT_THOUGHT, SHELVING_THOUGHTS } from '@/content/bookstore';
@@ -16,7 +16,7 @@ describe('content', () => {
 
   // the release gate (PRODUCT_SPEC §8.7): run `RELEASE=1 pnpm test` before shipping
   it.runIf(process.env.RELEASE === '1')('ships no draft text', () => {
-    const drafts = [...NOTE_PAGES.map((p, i) => [`note page ${i + 1}`, p.status] as const), ['Sage river memory', SAGE_RIVER_MEMORY.status] as const, ['Granny blessing', GRANNY_BLESSING.status] as const, ['hidden memory', HIDDEN_MEMORY.status] as const, ['dedication', DEDICATION.status] as const, ...SHELVING_THOUGHTS.map((t, i) => [`shelving thought ${i + 1}`, t.status] as const), ['lights-out thought', LIGHTS_OUT_THOUGHT.status] as const].filter(([, status]) => status !== 'approved');
+    const drafts = [...NOTE_PAGES.map((p, i) => [`note page ${i + 1}`, p.status] as const), ['Sage river memory', SAGE_RIVER_MEMORY.status] as const, ['Granny blessing', GRANNY_BLESSING.status] as const, ['hidden memory', HIDDEN_MEMORY.status] as const, ['dedication', DEDICATION.status] as const, ...SHELVING_THOUGHTS.map((t, i) => [`shelving thought ${i + 1}`, t.status] as const), ['lights-out thought', LIGHTS_OUT_THOUGHT.status] as const, ['den echo fallback', DEN_ECHO_FALLBACK.status] as const].filter(([, status]) => status !== 'approved');
     expect(drafts.map(([name]) => name)).toEqual([]);
   });
 });

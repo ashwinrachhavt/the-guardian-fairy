@@ -1,5 +1,6 @@
 /** Browser-side calls to the story's server routes, each safe to fail. */
-import { FOREST_FALLBACK, type ForestSite } from '@/content/forest';
+import type { ForestSite } from '@/content/forest';
+import { fallbackLine } from './forestVoice';
 import type { StoryServices } from './Director';
 import { saveStory } from './story/save';
 import type { Memory, Sense } from './story/state';
@@ -17,14 +18,15 @@ function sessionId(store: Storage): string {
 
 export function browserServices(store: Storage, aiEnabled: boolean): StoryServices {
   return {
-    async askForest(site: ForestSite, memory: string, sense: Sense | null) {
-      if (!aiEnabled) return FOREST_FALLBACK[site];
+    async askForest(site: ForestSite, memory: string, sense: Sense | null, river: string | null = null) {
+      const fallback = fallbackLine(site, river);
+      if (!aiEnabled) return fallback;
       try {
-        const res = await fetch('/api/forest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ site, memory, sense }), signal: AbortSignal.timeout(5000) });
+        const res = await fetch('/api/forest', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ site, memory, sense, river }), signal: AbortSignal.timeout(5000) });
         const data = (await res.json()) as { text?: string };
-        return data.text || FOREST_FALLBACK[site];
+        return data.text || fallback;
       } catch {
-        return FOREST_FALLBACK[site];
+        return fallback;
       }
     },
     keepMemory(memory: Memory) {

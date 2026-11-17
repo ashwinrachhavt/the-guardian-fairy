@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { filterReply, forestMessages } from '@/game/forestVoice';
+import { fallbackLine, filterReply, forestMessages } from '@/game/forestVoice';
+import { FOREST_FALLBACK } from '@/content/forest';
 
 describe('forest voice', () => {
   it('keeps a clean short reply and strips quotes and markdown', () => {
@@ -20,5 +21,17 @@ describe('forest voice', () => {
     const [system, user] = forestMessages('den', 'my aunt', null);
     expect(system!.content).toContain('Healing stage: 0.85');
     expect(user!.content).toContain('Speak to the keeper');
+  });
+
+  it('gives the den her river words to echo, and only the den', () => {
+    const river = 'The creek behind the house, loud after rain.';
+    expect(forestMessages('den', 'my aunt', null, river)[1]!.content).toContain(`gave the river these words: ${river}`);
+    expect(forestMessages('river', 'the creek', 'sound', river)[1]!.content).not.toContain('gave the river');
+  });
+
+  it('echoes her river words in the den fallback, and keeps the plain line when there is nothing to echo', () => {
+    expect(fallbackLine('den', 'The creek behind the house, loud after rain.')).toContain('... the creek behind the house...');
+    expect(fallbackLine('den', null)).toBe(FOREST_FALLBACK.den);
+    expect(fallbackLine('river', 'The creek behind the house.')).toBe(FOREST_FALLBACK.river);
   });
 });

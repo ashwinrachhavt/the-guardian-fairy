@@ -4,7 +4,7 @@
 **State:** P10 in progress: polish that needs no outside assets is done; author text, real models and the production AI model are still open. `main` passes `pnpm check` (58 tests, 1 release-gate test skipped) and `pnpm playthrough` (25 checks).
 **Next (author-approved order, 2026-11-17):**
 1. ~~Her words into the river~~ done: `engine/fx/Words.ts` (her text in Caveat as glowing sprites, set as a page above and ahead of her, peeling off word by word onto the creek and sinking), `EngineApi.wordsTo`, 8 s before the flow returns. `scripts/river-words.ts` captures it.
-2. The forest echoes her river memory at the den.
+2. ~~The den echo~~ done: `game/echo.ts` picks an image from her river memory; the den's AI request carries the river memory, and the den fallback carries the echo (`DEN_ECHO_FALLBACK`, **draft wording, needs the author's yes**, release-gated). The playthrough asserts it.
 3. The keepsake page (PDF).
 4. A better in-engine Bigfoot.
 5. Bookstore camera, carried-book visibility and sound.
