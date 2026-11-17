@@ -3,7 +3,7 @@
  * never decides story. Durations are seconds of game time; the promises resolve when the change has finished.
  */
 export type TimeOfDay = 'morning' | 'overcast' | 'golden' | 'dusk' | 'night' | 'dawn';
-export type HealSite = 'river' | 'grove' | 'meadow' | 'valley';
+export type HealSite = 'river' | 'grove' | 'meadow' | 'valley' | `page${0 | 1 | 2 | 3 | 4}`;
 export type OutfitName = 'forest' | 'bookstore' | 'fairy';
 export type Zone = { id: string; x: number; z: number; radius: number; prompt?: string };
 export type WorldChange = { hollow?: number; glass?: number; flowFront?: number; heal?: Partial<Record<HealSite, number>> };
@@ -24,5 +24,10 @@ export type EngineApi = {
   /** petals spiralling up around Sage */
   petalSwirl(seconds: number): void;
   feeBee(): void;
+  /** glowing things to find (note pages); remove one when it is picked up */
+  setMarkers(markers: { id: string; x: number; z: number }[]): void;
+  removeMarker(id: string): void;
+  /** where the chickadee leads, or null to let it rest */
+  setGuide(target: { x: number; z: number } | null): void;
   teleport(spot: string): void;
 };

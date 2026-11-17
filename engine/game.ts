@@ -21,6 +21,8 @@ import { CameraRig, type CameraWorld } from './player/CameraRig';
 import { OUTFITS, type Outfit } from './player/appearance';
 import { Tweens } from './core/Tweens';
 import { Motes } from './fx/Motes';
+import { Markers } from './fx/Markers';
+import { Chickadee } from './actors/Chickadee';
 import type { EngineApi, Zone } from '@/game/EngineApi';
 
 export type GameStatus =
@@ -30,6 +32,8 @@ export type GameStatus =
   | { kind: 'cinematic'; active: boolean }
   /** what E would do here, or null when there is nothing to do */
   | { kind: 'prompt'; text: string | null }
+  /** where the chickadee is, in degrees right of the view direction (negative = left), or null when it is absent */
+  | { kind: 'guide'; bearingDegrees: number | null }
   | { kind: 'error'; message: string };
 
 export type GameHandle = {
@@ -62,7 +66,7 @@ export type DebugApi = {
   /** hold the camera at a world position looking at a target (close-ups, authored shots) */
   cameraPose(position: [number, number, number], target: [number, number, number]): void;
   cameraFollow(): void;
-  state(): { position: number[]; heading: number; speed: number; tod: TimeOfDay; cameraYaw: number; outfit: Outfit };
+  state(): { position: number[]; heading: number; speed: number; tod: TimeOfDay; cameraYaw: number; outfit: Outfit; chickadee: number[] | null };
   stats(): FrameStats & { cpuMs: number; tier: string; gpu: string; world: ReturnType<Valley['stats']> };
 };
 
@@ -173,7 +177,10 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
 
   const tweens = new Tweens();
   const motes = new Motes();
-  engine.scene.add(motes.group);
+  const markers = new Markers((x, z) => valley.heightfield.heightAt(x, z));
+  const chickadee = new Chickadee((x, z) => valley.heightfield.heightAt(x, z));
+  engine.scene.add(motes.group, markers.group, chickadee.root);
+  let guideSent = '';
   let zones: Zone[] = [];
   let inside = new Set<string>();
   let promptZone: Zone | null = null;
@@ -229,6 +236,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     },
     petalSwirl: (seconds) => motes.swirl(() => player.position, 90, seconds, 'rhodo'),
     feeBee: () => ambience.feeBee(),
+    setMarkers: (list) => markers.set(list),
+    removeMarker: (id) => markers.remove(id),
+    setGuide: (target) => {
+      chickadee.setGuide(target);
+      chickadee.appear(player.position);
+    },
     teleport: (spot) => void teleport(spot),
   };
 
@@ -238,6 +251,16 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     const intent = directed?.intent ?? live;
     tweens.update(dt);
     motes.update(dt);
+    markers.update(dt);
+    chickadee.update(dt, player.position);
+    // compass: the bird's bearing relative to where the camera looks, in 5-degree steps so the UI rarely re-renders
+    const bx = chickadee.position.x - engine.camera.position.x;
+    const bz = chickadee.position.z - engine.camera.position.z;
+    const bearing = chickadee.visible ? Math.round((Math.atan2(bx * viewForward.z - bz * viewForward.x, bx * viewForward.x + bz * viewForward.z) * -180) / Math.PI / 5) * 5 : null;
+    if (String(bearing) !== guideSent) {
+      guideSent = String(bearing);
+      onStatus({ kind: 'guide', bearingDegrees: bearing });
+    }
     updateZones();
     if (controlEnabled && promptZone && input.hit('KeyE')) interacted(promptZone.id);
     player.update(dt, intent, directed?.yaw ?? rig.yaw, ground);
@@ -308,6 +331,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         tod,
         cameraYaw: rig.yaw,
         outfit,
+        chickadee: chickadee.visible ? chickadee.position.toArray() : null,
       }),
       stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu, world: valley.stats() }),
     };

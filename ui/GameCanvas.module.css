@@ -121,3 +121,27 @@
 }
 
 @keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+/* compass: a thin line with the chickadee on it; at the ends it is beside or behind her */
+.compass {
+  position: absolute;
+  top: 1.6rem;
+  left: 50%;
+  width: min(22rem, 40vw);
+  height: 1px;
+  transform: translateX(-50%);
+  background: linear-gradient(90deg, transparent, rgb(236 238 234 / 0.55) 20%, rgb(236 238 234 / 0.55) 80%, transparent);
+  pointer-events: none;
+}
+.bird {
+  position: absolute;
+  top: -5px;
+  width: 11px;
+  height: 11px;
+  margin-left: -5px;
+  border-radius: 50% 50% 50% 0;
+  transform: rotate(-45deg);
+  background: var(--ember-300);
+  box-shadow: 0 0 10px rgb(242 196 109 / 0.8);
+  transition: left 250ms linear, opacity 400ms var(--ease-out);
+}

@@ -6,9 +6,11 @@ import type { GameStatus } from '@/engine/game';
 import type { JournalEntry } from '@/game/Director';
 import styles from './GameCanvas.module.css';
 import { Journal } from './Journal';
+import { NotePage } from './NotePage';
 
 type JournalRequest = { site: ForestSite; resolve: (entry: JournalEntry | null) => void };
 type Line = { text: string; id: number };
+type PageRequest = { page: number; found: number; resolve: () => void };
 
 export function GameCanvas() {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -19,6 +21,8 @@ export function GameCanvas() {
   const [prompt, setPrompt] = useState<string | null>(null);
   const [journal, setJournal] = useState<JournalRequest | null>(null);
   const [line, setLine] = useState<Line | null>(null);
+  const [notePage, setNotePage] = useState<PageRequest | null>(null);
+  const [bearing, setBearing] = useState<number | null>(null);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -35,6 +39,7 @@ export function GameCanvas() {
           if (disposed) return;
           if (s.kind === 'cinematic') setCinematic(s.active);
           else if (s.kind === 'prompt') setPrompt(s.text);
+          else if (s.kind === 'guide') setBearing(s.bearingDegrees);
           else setStatus(s);
         });
         if (disposed) return handle.dispose();
@@ -49,6 +54,7 @@ export function GameCanvas() {
             handle.api,
             {
               openJournal: (site) => new Promise((resolve) => setJournal({ site, resolve })),
+              showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
               say: (text, seconds) => {
                 setLine({ text, id: Date.now() });
                 window.clearTimeout(lineTimer);
@@ -86,7 +92,7 @@ export function GameCanvas() {
 
   const ready = status.kind === 'ready';
   const hideHud = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hud') === '0';
-  const quiet = cinematic || journal !== null;
+  const quiet = cinematic || journal !== null || notePage !== null;
   return (
     <div className={styles.stage} ref={stageRef}>
       <div className={`${styles.overlay} ${ready ? styles.hidden : ''}`} aria-hidden={ready}>
@@ -120,6 +126,21 @@ export function GameCanvas() {
             else close();
           }}
         />
+      )}
+      {notePage && (
+        <NotePage
+          page={notePage.page}
+          found={notePage.found}
+          onDone={() => {
+            notePage.resolve();
+            setNotePage((current) => (current === notePage ? null : current));
+          }}
+        />
+      )}
+      {ready && !hideHud && !quiet && bearing !== null && (
+        <div className={styles.compass} aria-hidden>
+          <span className={styles.bird} style={{ left: `${50 + Math.max(-48, Math.min(48, (bearing / 90) * 48))}%`, opacity: Math.abs(bearing) > 100 ? 0.45 : 1 }} />
+        </div>
       )}
       {debugLine && <div className={styles.debug}>{debugLine}</div>}
     </div>

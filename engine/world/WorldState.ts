@@ -4,10 +4,11 @@
  */
 import * as THREE from 'three/webgpu';
 import { float, max, positionWorld, smoothstep, uniform, vec2 } from 'three/tsl';
-import { SITES } from './valley/layout';
+import { NOTE_PAGE_SPOTS, SITES } from './valley/layout';
 import type { FloatNode as Node, FloatUniform, Vec3Node } from '../core/tsl';
 
-export const HEAL_SITES = ['river', 'grove', 'meadow', 'valley'] as const;
+/** places a healing ring can start: the four chapter sites, plus one small ring per note page in the grove */
+export const HEAL_SITES = ['river', 'grove', 'meadow', 'valley', 'page0', 'page1', 'page2', 'page3', 'page4'] as const;
 export type HealSite = (typeof HEAL_SITES)[number];
 export type WorldLook = 'illusion' | 'hollow' | 'restored';
 
@@ -18,6 +19,7 @@ const HEAL_CENTERS: Record<HealSite, THREE.Vector2> = {
   grove: new THREE.Vector2(SITES.glassGrove.x, SITES.glassGrove.z),
   meadow: new THREE.Vector2(SITES.meadow.x, SITES.meadow.z),
   valley: new THREE.Vector2(SITES.falls.x, SITES.falls.z),
+  ...(Object.fromEntries(NOTE_PAGE_SPOTS.map((p, i) => [`page${i}`, new THREE.Vector2(p.x, p.z)])) as Record<`page${0 | 1 | 2 | 3 | 4}`, THREE.Vector2>),
 };
 /** a healing ring's soft edge (m) */
 const RING = 9;
@@ -31,12 +33,7 @@ export class WorldState {
   readonly glass = uniform(0);
   /** the creek runs where z < flowFront (healing travels downstream, toward +z) */
   readonly flowFront = uniform(HEALED_RADIUS);
-  readonly healRadius: Record<HealSite, FloatUniform> = {
-    river: uniform(0),
-    grove: uniform(0),
-    meadow: uniform(0),
-    valley: uniform(0),
-  };
+  readonly healRadius = Object.fromEntries(HEAL_SITES.map((site) => [site, uniform(0)])) as Record<HealSite, FloatUniform>;
 
   /** 0..1 healed at a world position: the max over every site's growing ring */
   healAt(p: Vec3Node): Node {

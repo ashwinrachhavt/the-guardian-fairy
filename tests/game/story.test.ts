@@ -29,6 +29,25 @@ describe('story reducer, Chapter 1', () => {
   });
 });
 
+describe('story reducer, Chapter 2', () => {
+  const inGrove = play([...toOffering, { type: 'RIVER_MEMORY_OFFERED', memory }, { type: 'RIVER_HEALED' }, { type: 'TRANSFORMED' }]);
+  const find = (pages: number[]) => pages.map((page): StoryEvent => ({ type: 'PAGE_FOUND', page })).reduce(reduce, inGrove);
+
+  it('collects each page once, in any order', () => {
+    expect(find([3, 0, 3, 3, 4]).pagesFound).toEqual([3, 0, 4]);
+  });
+
+  it('ignores pages before the grove chapter and pages that do not exist', () => {
+    expect(reduce(initialState(), { type: 'PAGE_FOUND', page: 1 }).pagesFound).toEqual([]);
+    expect(find([7, -1, 1.5]).pagesFound).toEqual([]);
+  });
+
+  it('heals the grove only when all five pages are found', () => {
+    expect(reduce(find([0, 1, 2, 3]), { type: 'GROVE_HEALED' }).chapter).toBe('grove');
+    expect(reduce(find([0, 1, 2, 3, 4]), { type: 'GROVE_HEALED' }).chapter).toBe('meadow');
+  });
+});
+
 describe('save', () => {
   const store = () => {
     const data = new Map<string, string>();

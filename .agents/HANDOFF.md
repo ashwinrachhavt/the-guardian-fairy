@@ -1,10 +1,29 @@
 # Handoff
 
-**Last updated:** 2026-11-17 (P05 window).
-**State:** P05 done. `main` builds and passes `pnpm check` (33 tests) and `pnpm playthrough` (Chapter 1 end to end).
-**Next packet:** P06: Chapter 2 (the glass grove, five note pages) and the chickadee guide.
+**Last updated:** 2026-11-17 (P06 window).
+**State:** P06 done. `main` builds and passes `pnpm check` (37 tests, 1 release-gate test skipped) and `pnpm playthrough` (Chapters 1 and 2 end to end, with reloads).
+**Next packet:** P07: Chapter 3, the meadow and the animals' swapped voices.
 
-## Done in P05
+## Done in P06
+- Story: `pagesFound`, `PAGE_FOUND` (each page once, any order) and `GROVE_HEALED` (only with all five), then chapter `meadow`.
+- `WorldState`: one small heal ring per note page (`page0`..`page4`) beside the four site rings, so each page thaws the trees around it.
+- `engine/fx/Markers.ts`: a sheet of paper with a pulsing ember glow at each unfound page. `NOTE_PAGE_SPOTS` in the layout.
+- `engine/actors/Chickadee.ts`: a primitive-built Carolina chickadee. It appears when the river heals, perches about 7 m ahead of Sage toward the story's target, and flits on in bursts when she catches up. `EngineApi.setGuide()`.
+- Compass: a thin line at the top with an ember marker for the bird's bearing.
+- `ui/NotePage.tsx`: a page in Granny's hand (Homemade Apple); any key or a click puts it away.
+- `content/note.ts`: five **placeholder** pages, author-owned. `RELEASE=1 pnpm test` fails while any text is still a draft.
+- Director, Chapter 2: markers, zones and guide for unfound pages; picking one up thaws a 15 m ring while she reads; the fifth heals the grove (glass to 0, golden light, the chickadee sings) and points the guide at the meadow. Chapter 1 now ends in soft morning light; the gold arrives with the grove.
+- `.env.local` template created for the author (ignored by git).
+
+## Bugs the playthrough caught in P06
+- The note page re-armed its key listener on every parent re-render, so "press any key" was sometimes ignored. Fixed with a ref.
+
+## Gaps
+- The chickadee is built from primitives (readable, simple); no perching on branches, it lands on the ground.
+- No "whistle for the chickadee" verb yet.
+- Note pages are placeholders until the author writes them (due Nov 19).
+
+## Done in P05 (previous packet)
 - `game/story/`: typed state, pure reducer (events out of order are ignored, so nothing fires twice), versioned local save that resumes at a stable beat.
 - `game/EngineApi.ts`: the only surface the story uses. `engine/game.ts` implements it: zones with enter and interact (E), control lock, `blendLight`, `changeWorld` (tweened uniforms), `wait`, `wear`, `lightTo`, `petalSwirl`, `feeBee`.
 - `engine/core/Tweens.ts` (game-time tweens), `Lighting.blend()` (time-of-day transitions), `engine/fx/Motes.ts` (ember and rhododendron motes).

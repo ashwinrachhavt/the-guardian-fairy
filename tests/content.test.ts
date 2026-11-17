@@ -1,0 +1,16 @@
+import { describe, expect, it } from 'vitest';
+import { SAGE_RIVER_MEMORY } from '@/content/forest';
+import { NOTE_PAGES } from '@/content/note';
+import { NOTE_PAGE_COUNT } from '@/game/story/state';
+
+describe('content', () => {
+  it('has one note page per page the story can find', () => {
+    expect(NOTE_PAGES).toHaveLength(NOTE_PAGE_COUNT);
+  });
+
+  // the release gate (PRODUCT_SPEC §8.7): run `RELEASE=1 pnpm test` before shipping
+  it.runIf(process.env.RELEASE === '1')('ships no draft text', () => {
+    const drafts = [...NOTE_PAGES.map((p, i) => [`note page ${i + 1}`, p.status] as const), ['Sage river memory', SAGE_RIVER_MEMORY.status] as const].filter(([, status]) => status !== 'approved');
+    expect(drafts.map(([name]) => name)).toEqual([]);
+  });
+});

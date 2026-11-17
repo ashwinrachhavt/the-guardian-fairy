@@ -33,6 +33,11 @@ export const SITES: Record<SiteId, Site> = {
   falls: { x: creekX(-146), z: -146, radius: 12, clearing: true },
 };
 
+/** where Granny's five note pages lie in the glass grove (offsets from its centre, metres) */
+export const NOTE_PAGE_SPOTS: readonly { x: number; z: number }[] = [
+  [-9, 9], [8, 12], [13, -3], [2, -13], [-12, -6],
+].map(([dx, dz]) => ({ x: SITES.glassGrove.x + dx!, z: SITES.glassGrove.z + dz! }));
+
 /** the walking trail, trailhead to falls (crosses the creek once, before the meadow) */
 export const TRAIL: readonly (readonly [number, number])[] = [
   [creekX(182) + 14, 182],

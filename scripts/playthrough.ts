@@ -4,7 +4,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { creekX, SITES } from '../engine/world/valley/layout';
+import { creekX, NOTE_PAGE_SPOTS, SITES } from '../engine/world/valley/layout';
 import { launch, BASE_URL, ROOT } from './lib/browser';
 
 const dir = join(ROOT, 'artifacts', 'playthrough');
@@ -61,8 +61,29 @@ try {
   if (kept?.memories.length !== 1 || kept.memories[0]!.text !== 'The creek behind the house, loud after rain.') throw new Error(`memory not kept once: ${JSON.stringify(kept?.memories)}`);
   console.log(`ok  one memory kept, forest replied: "${kept.memories[0]!.reply}"`);
 
+  // Chapter 2: five pages in the glass grove
+  for (const [i, spot] of NOTE_PAGE_SPOTS.entries()) {
+    await page.evaluate(([x, z]) => window.__sage!.place(x + 1.2, z + 1.2, 0.8), [spot.x, spot.z] as const);
+    await page.getByText('Pick up the page').waitFor({ timeout: 8000 });
+    if (i === 0) await shot('5b-grove-glass-with-page');
+    await page.keyboard.press('e');
+    await page.getByRole('dialog', { name: "A page of Granny's note" }).waitFor({ timeout: 5000 });
+    if (i === 0) await shot('5c-note-page');
+    await page.waitForTimeout(700);
+    await page.keyboard.press('Space');
+    await page.waitForFunction((n) => window.__story?.().pagesFound.length === n, i + 1, { timeout: 8000 });
+    if (i === 2) {
+      await page.waitForTimeout(4500);
+      await shot('5d-grove-half-thawed');
+    }
+  }
+  console.log('ok  five pages found, each once');
+  await expectStory('the grove heals and the meadow chapter begins', { chapter: 'meadow' }, 30_000);
+  await page.waitForTimeout(1000);
+  await shot('5e-grove-healed');
+
   await open('spot=river-bend');
-  await expectStory('a reload resumes after the river', { chapter: 'grove', outfit: 'fairy' });
+  await expectStory('a reload resumes after the grove', { chapter: 'meadow', outfit: 'fairy' });
   const outfit = await page.evaluate(() => window.__sage!.state().outfit);
   if (outfit !== 'fairy') throw new Error(`after reload Sage wears ${outfit}`);
   console.log('ok  after reload she still wears the fairy outfit');
@@ -71,6 +92,11 @@ try {
   const errors = log.filter((l) => l.startsWith('[pageerror]') || (l.startsWith('[error]') && !l.includes('404')));
   if (errors.length) throw new Error(`page errors:\n${errors.join('\n')}`);
   console.log(`playthrough passed; screenshots in ${dir}`);
+} catch (err) {
+  // leave evidence of where the story stopped
+  await shot('failure').catch(() => {});
+  console.log('at failure:', JSON.stringify(await page.evaluate(() => ({ story: window.__story?.(), sage: window.__sage?.state(), text: document.body.innerText.slice(0, 160) })).catch(() => null)));
+  throw err;
 } finally {
   await browser.close();
 }

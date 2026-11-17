@@ -15,6 +15,8 @@ export type StoryState = {
   /** the beat inside the current chapter; only Chapter 1 is modelled so far */
   riverBeat: RiverBeat;
   outfit: 'forest' | 'fairy';
+  /** Chapter 2: which of Granny's note pages have been found (0..4) */
+  pagesFound: number[];
   memories: Memory[];
 };
 
@@ -23,6 +25,7 @@ export const initialState = (): StoryState => ({
   chapter: 'river',
   riverBeat: 'arriving',
   outfit: 'forest',
+  pagesFound: [],
   memories: [],
 });
 
@@ -32,4 +35,8 @@ export type StoryEvent =
   | { type: 'JOURNAL_CLOSED' }
   | { type: 'RIVER_MEMORY_OFFERED'; memory: Memory }
   | { type: 'RIVER_HEALED' }
-  | { type: 'TRANSFORMED' };
+  | { type: 'TRANSFORMED' }
+  | { type: 'PAGE_FOUND'; page: number }
+  | { type: 'GROVE_HEALED' };
+
+export const NOTE_PAGE_COUNT = 5;
