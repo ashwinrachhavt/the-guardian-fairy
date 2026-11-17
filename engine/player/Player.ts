@@ -5,6 +5,7 @@
  */
 import * as THREE from 'three/webgpu';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
+import { addGuardianClothes } from './guardian';
 import type { Intent } from '../core/Input';
 import { addCurls, addGlasses, darkenBaseHair, findBodyMaterial, headFrame } from './appearance';
 
@@ -73,12 +74,15 @@ export class Player {
   private airWeight = 0;
 
   private readonly body: THREE.MeshStandardMaterial;
+  /** the guardian's layered clothes: built once, shown when she has become the forest's guardian */
+  private readonly guardian: THREE.Object3D[];
 
   constructor(gltf: GLTF, clips: Record<string, ClipInfo>, look: { curls: number }) {
     const model = gltf.scene;
     const frame = headFrame(model);
     addGlasses(frame);
     addCurls(frame, look.curls);
+    this.guardian = addGuardianClothes(model, frame);
     darkenBaseHair(model);
     this.body = findBodyMaterial(model);
     model.traverse((o) => {
@@ -119,7 +123,8 @@ export class Player {
   }
 
   /** swap the body albedo for an outfit painted on the same UV layout */
-  wear(texture: THREE.Texture) {
+  wear(texture: THREE.Texture, guardian = false) {
+    for (const piece of this.guardian) piece.visible = guardian;
     this.body.map = texture;
     this.body.needsUpdate = true;
   }

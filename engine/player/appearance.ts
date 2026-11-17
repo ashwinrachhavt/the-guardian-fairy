@@ -10,7 +10,7 @@ import { mulberry32 } from '../core/random';
 export const OUTFITS = ['forest', 'bookstore', 'fairy'] as const;
 export type Outfit = (typeof OUTFITS)[number];
 
-type HeadFrame = {
+export type HeadFrame = {
   head: THREE.Object3D;
   /** between the eyes, world space */
   eyes: THREE.Vector3;
@@ -22,7 +22,7 @@ type HeadFrame = {
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-function findBone(model: THREE.Object3D, name: string): THREE.Object3D {
+export function findBone(model: THREE.Object3D, name: string): THREE.Object3D {
   const bone = model.getObjectByName(name);
   if (!bone) throw new Error(`character has no ${name} bone`);
   return bone;
@@ -41,7 +41,7 @@ export function headFrame(model: THREE.Object3D): HeadFrame {
 }
 
 /** parent world-space geometry to a bone without moving it */
-function attachToBone(bone: THREE.Object3D, object: THREE.Object3D) {
+export function attachToBone(bone: THREE.Object3D, object: THREE.Object3D) {
   bone.updateMatrixWorld(true);
   object.applyMatrix4(bone.matrixWorld.clone().invert());
   bone.add(object);

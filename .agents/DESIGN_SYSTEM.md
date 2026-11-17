@@ -92,7 +92,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 |---|---|
 | Bookstore | Pink-and-cream knit cardigan, pale pink top, jeans, cream sneakers |
 | Forest before transformation | Sage-green cardigan, white tee, dark jeans, brown boots |
-| Fairy | Long moss-green layered skirt, umber cloak embroidered with rhododendron and fern, leather satchel, boots, leaves woven into half-up hair |
+| Fairy (the forest's guardian) | After the author's reference sheet (2026-11-17): long ragged layers of gauze, cream underneath, bark and olive over it, moss outermost, with lichen and moss caught in them; a short mantle over the shoulders; torn open sleeves; a bark-brown wrapped sash; a thin vine with rhododendron and leaves woven into her loose curls. No wings |
 
 - **Animation set:** idle (with occasional glasses-push and look-around variants), walk, run, start and stop, turn in place, kneel and reach (pick up, interact), sit, write in journal, hold lantern, a small surprised step-back.
 
@@ -220,3 +220,4 @@ Each spot is shot at its chapter time of day.
 - 2026-11-17: author asked for faster movement and a jump: walk 2.4 m/s, run 5.8 m/s, Space to jump (hop only).
 - 2026-11-17 (P10): author asked for longer hair: mid-back curls, and dark thin glasses, after the Tripo references.
 - 2026-11-17 (evening): author asked for a map, solid rocks and a more magical forest: the valley map (M), standable rocks/logs/stumps, motes in the air that follow the Hollowing (ember pollen and petals where alive, pale ash where hollow, fireflies at night), and an ember seam at the edge of every healing.
+- 2026-11-17 (night): the fairy outfit follows the author's guardian reference sheet: layered gauze dress, mantle, torn sleeves, rhododendron in her hair (`engine/player/guardian.ts`).

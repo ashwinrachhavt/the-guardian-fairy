@@ -187,7 +187,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const viewForward = new THREE.Vector3();
   const wear = (name: Outfit) => {
     outfit = name;
-    player.wear(outfitTextures[name]);
+    player.wear(outfitTextures[name], name === 'fairy');
   };
   const shots = new ShotPlayer({
     rig,
