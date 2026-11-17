@@ -3,7 +3,8 @@
  * to the engine only through EngineApi, to the player through StoryUi, and to the server through StoryServices.
  */
 import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/forest';
-import { creekX, NOTE_PAGE_SPOTS, SITES } from '@/engine/world/valley/layout';
+import { creekX, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES } from '@/engine/world/valley/layout';
+import { allRestored, ANIMALS, interact, promptFor, type Animal } from './puzzle/voices';
 import type { EngineApi, Zone } from './EngineApi';
 import { reduce } from './story/reducer';
 import { NOTE_PAGE_COUNT, type Memory, type Sense, type StoryEvent, type StoryState } from './story/state';
@@ -15,6 +16,8 @@ export type StoryUi = {
   say(text: string, seconds: number): void;
   /** shows one of Granny's pages (0..4); `found` is how many she has now; resolves when she puts it away */
   showPage(page: number, found: number): Promise<void>;
+  /** the voice Sage carries, shown as words and a picture so it never depends on hearing; null clears it */
+  setCarried(voice: Animal | null): void;
 };
 export type StoryServices = {
   askForest(site: ForestSite, memory: string, sense: Sense | null): Promise<string>;
@@ -32,6 +35,9 @@ const PAGE_ZONE = (page: number): Zone => ({ id: `page-${page}`, ...NOTE_PAGE_SP
 /** each page thaws the trees around it */
 const PAGE_HEAL_RADIUS = 15;
 const GROVE_HEAL_RADIUS = SITES.glassGrove.radius + 30;
+const MEADOW_HEAL_RADIUS = SITES.meadow.radius + 40;
+/** the forest's approved hint for the meadow (specs/AI_FOREST_VOICE.md) */
+const MEADOW_HINT = 'Each voice wants to go home. Listen to who is missing theirs.';
 
 export class Director {
   private state: StoryState;
@@ -90,8 +96,70 @@ export class Director {
     }
     // the grove is whole again
     await api.changeWorld({ glass: 0, heal: { ...pages, grove: GROVE_HEAL_RADIUS } }, 0);
+    if (this.state.chapter === 'meadow') {
+      this.enterMeadow();
+      return;
+    }
+    await api.changeWorld({ heal: { meadow: MEADOW_HEAL_RADIUS } }, 0);
     api.setZones([]);
-    api.setGuide(SITES.meadow);
+    api.setGuide(SITES.falls);
+  }
+
+  /** Chapter 3: one zone per animal, worded by what she can do there */
+  private enterMeadow() {
+    const puzzle = this.state.voices;
+    if (!puzzle) return;
+    this.api.setZones(ANIMALS.map((a) => ({ id: `animal-${a}`, ...MEADOW_ANIMALS[a], radius: 3.4, prompt: promptFor(puzzle, a) })));
+    this.api.setCarrying(puzzle.carried !== null);
+    this.ui.setCarried(puzzle.carried);
+    // the chickadee waits in the meadow until a hint sends it to an animal
+    this.api.setGuide(SITES.meadow);
+  }
+
+  private async meet(animal: Animal) {
+    const before = this.state.voices;
+    if (this.busy || this.state.chapter !== 'meadow' || !before) return;
+    const { api, ui } = this;
+    const { action } = interact(before, animal);
+    this.dispatch({ type: 'ANIMAL_MET', animal });
+    this.busy = true;
+    try {
+      if (action.kind !== 'restore') api.playVoice(action.voice);
+      if (action.kind === 'take' || action.kind === 'listen') api.animalReact(animal, 'call');
+      if (action.kind === 'refuse') {
+        api.animalReact(animal, 'confused');
+        if (action.hint) {
+          ui.say(MEADOW_HINT, 6);
+          api.setGuide(MEADOW_ANIMALS[action.hint]);
+        }
+      }
+      if (action.kind === 'restore') {
+        api.animalReact(animal, 'happy');
+        api.setGuide(SITES.meadow);
+        await api.wait(0.5);
+        // it answers in its own voice at last
+        api.playVoice(animal);
+      }
+      this.enterMeadow();
+      await api.wait(0.9);
+      if (this.state.voices && allRestored(this.state.voices)) await this.healMeadow();
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async healMeadow() {
+    const { api } = this;
+    api.setZones([]);
+    for (const a of ANIMALS) {
+      api.animalReact(a, 'happy');
+      api.playVoice(a);
+      await api.wait(0.7);
+    }
+    api.feeBee();
+    await Promise.all([api.changeWorld({ heal: { meadow: MEADOW_HEAL_RADIUS } }, 7), api.blendLight('golden', 5)]);
+    this.dispatch({ type: 'MEADOW_HEALED' });
+    api.setGuide(SITES.falls);
   }
 
   /** Chapter 2: the pages still to find, with the chickadee leading to the nearest one */
@@ -126,7 +194,7 @@ export class Director {
     api.feeBee();
     await Promise.all([api.changeWorld({ glass: 0, heal: { grove: GROVE_HEAL_RADIUS } }, 7), api.blendLight('golden', 7)]);
     this.dispatch({ type: 'GROVE_HEALED' });
-    api.setGuide(SITES.meadow);
+    this.enterMeadow();
   }
 
   private async entered(id: string) {
@@ -139,6 +207,7 @@ export class Director {
 
   private async interacted(id: string) {
     if (id.startsWith('page-')) return this.pickUp(Number(id.slice(5)));
+    if (id.startsWith('animal-')) return this.meet(id.slice(7) as Animal);
     if (id !== BANK.id || this.busy || !this.dispatch({ type: 'JOURNAL_OPENED' })) return;
     const { api, ui, services } = this;
     this.busy = true;

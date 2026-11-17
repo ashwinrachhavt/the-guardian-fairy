@@ -145,3 +145,28 @@
   box-shadow: 0 0 10px rgb(242 196 109 / 0.8);
   transition: left 250ms linear, opacity 400ms var(--ease-out);
 }
+
+.carried {
+  position: absolute;
+  top: 3.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0.35rem 1rem;
+  border-radius: 999px;
+  background: rgb(31 42 28 / 0.65);
+  font-size: 1.05rem;
+  font-style: italic;
+  pointer-events: none;
+  animation: rise 500ms var(--ease-out);
+}
+.wave {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: var(--ember-300);
+  box-shadow: 0 0 0 4px rgb(242 196 109 / 0.25), 0 0 12px rgb(242 196 109 / 0.9);
+}

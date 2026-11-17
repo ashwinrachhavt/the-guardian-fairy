@@ -4,7 +4,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { creekX, NOTE_PAGE_SPOTS, SITES } from '../engine/world/valley/layout';
+import { creekX, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES } from '../engine/world/valley/layout';
 import { launch, BASE_URL, ROOT } from './lib/browser';
 
 const dir = join(ROOT, 'artifacts', 'playthrough');
@@ -82,8 +82,28 @@ try {
   await page.waitForTimeout(1000);
   await shot('5e-grove-healed');
 
-  await open('spot=river-bend');
-  await expectStory('a reload resumes after the grove', { chapter: 'meadow', outfit: 'fairy' });
+  // Chapter 3: the animals' voices. One wrong offer first, then the chain.
+  const meet = async (animal: keyof typeof MEADOW_ANIMALS, prompt: string) => {
+    const s = MEADOW_ANIMALS[animal];
+    await page.evaluate(([x, z]) => window.__sage!.place(x + 1.6, z + 1.6, 0.8), [s.x, s.z] as const);
+    await page.getByText(prompt).waitFor({ timeout: 8000 });
+    await page.keyboard.press('e');
+    await page.waitForTimeout(2600);
+  };
+  await meet('deer', 'Listen to the deer');
+  await page.getByText('Carrying a croaking voice').waitFor({ timeout: 4000 });
+  console.log('ok  listening to the deer gives her the croaking voice');
+  await shot('6a-meadow-carrying');
+  await meet('raven', 'Offer the voice to the raven');
+  if ((await story())?.voices?.carried !== 'frog') throw new Error('a wrong offer lost the voice');
+  console.log('ok  the raven refuses the croak and she keeps it');
+  for (const a of ['frog', 'raven', 'hummingbird', 'deer'] as const) await meet(a, `Offer the voice to the ${a}`);
+  await expectStory('every animal has its voice and the keeper chapter begins', { chapter: 'keeper' }, 30_000);
+  await page.waitForTimeout(1500);
+  await shot('6b-meadow-healed');
+
+  await open('spot=meadow');
+  await expectStory('a reload resumes after the meadow', { chapter: 'keeper', outfit: 'fairy' });
   const outfit = await page.evaluate(() => window.__sage!.state().outfit);
   if (outfit !== 'fairy') throw new Error(`after reload Sage wears ${outfit}`);
   console.log('ok  after reload she still wears the fairy outfit');

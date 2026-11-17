@@ -10,6 +10,8 @@ import { NotePage } from './NotePage';
 
 type JournalRequest = { site: ForestSite; resolve: (entry: JournalEntry | null) => void };
 type Line = { text: string; id: number };
+/** how each carried voice is named on screen: by its sound, never by its owner (that is the puzzle) */
+const CARRIED_WORDS: Record<string, string> = { frog: 'a croaking voice', raven: 'a cawing voice', hummingbird: 'a humming voice', deer: 'a bellowing voice' };
 type PageRequest = { page: number; found: number; resolve: () => void };
 
 export function GameCanvas() {
@@ -23,6 +25,7 @@ export function GameCanvas() {
   const [line, setLine] = useState<Line | null>(null);
   const [notePage, setNotePage] = useState<PageRequest | null>(null);
   const [bearing, setBearing] = useState<number | null>(null);
+  const [carried, setCarried] = useState<string | null>(null);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -54,6 +57,7 @@ export function GameCanvas() {
             handle.api,
             {
               openJournal: (site) => new Promise((resolve) => setJournal({ site, resolve })),
+              setCarried: (voice) => setCarried(voice),
               showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
               say: (text, seconds) => {
                 setLine({ text, id: Date.now() });
@@ -141,6 +145,12 @@ export function GameCanvas() {
         <div className={styles.compass} aria-hidden>
           <span className={styles.bird} style={{ left: `${50 + Math.max(-48, Math.min(48, (bearing / 90) * 48))}%`, opacity: Math.abs(bearing) > 100 ? 0.45 : 1 }} />
         </div>
+      )}
+      {ready && !quiet && carried && (
+        <p className={styles.carried} role="status">
+          <span className={styles.wave} aria-hidden />
+          Carrying {CARRIED_WORDS[carried] ?? 'a voice'}
+        </p>
       )}
       {debugLine && <div className={styles.debug}>{debugLine}</div>}
     </div>

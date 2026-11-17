@@ -1,10 +1,25 @@
 # Handoff
 
-**Last updated:** 2026-11-17 (P06 window).
-**State:** P06 done. `main` builds and passes `pnpm check` (37 tests, 1 release-gate test skipped) and `pnpm playthrough` (Chapters 1 and 2 end to end, with reloads).
-**Next packet:** P07: Chapter 3, the meadow and the animals' swapped voices.
+**Last updated:** 2026-11-17 (P07 window).
+**State:** P07 done. `main` builds and passes `pnpm check` (45 tests, 1 release-gate test skipped) and `pnpm playthrough` (Chapters 1–3 end to end, with reloads). The author's Vercel site is live at the-guardian-fairy.vercel.app (the author linked it; how it deploys is not confirmed from this machine).
+**Next packet:** P08: Chapter 4 (dusk into night, the lantern, tracking Bigfoot to the den, the second journal offering) and Dawn.
 
-## Done in P06
+## Done in P07
+- `game/puzzle/voices.ts` (pure, tested): each animal holds another's voice; Sage takes one, carries it to its owner, and receives the wrong voice that animal held. A wrong offer keeps the voice and counts a miss; two misses give a hint. The chain solves from any starting animal.
+- Story: `voices` state, `ANIMAL_MET`, `MEADOW_HEALED`, then chapter `keeper`.
+- `engine/actors/Animals.ts`: deer, frog, raven and hummingbird built from primitives, each with an idle and `happy`, `confused` and `call` reactions. `MEADOW_ANIMALS` in the layout.
+- `Ambience.voice()`: synthesized croak, caw, hum and bellow.
+- Director, Chapter 3: zones worded by what E does ("Listen to the deer", "Offer the voice to the frog"); a wisp light at Sage's shoulder while carrying; the approved meadow hint and the chickadee flying to the right animal after two misses; a chorus, a heal ring and golden light when all four are restored; the guide then points to the falls.
+- UI: "Carrying a croaking voice" label, named by sound and never by owner.
+- **Colour pass (author request):** the Hollow is now a pale blue-silver that keeps 38% of the scene's own colour; overcast, morning and golden presets are brighter; leaves are lifted with a little glow-through; the forest floor is richer; ferns are smaller so they do not fill the camera.
+
+## Gaps
+- Animals are primitive stand-ins (toy-like, the deer most of all). Real CC-BY models need the author's Sketchfab login to download (list in `specs/CREDIT_SPEND_SHEET.md §8`).
+- Animals and Sage are not drained by the Hollow (living things keep their colour; decide if that is the rule).
+- Voices are synthesized; nobody has listened to them yet.
+- No sit or skip-stones verbs.
+
+## Done in P06 (earlier)
 - Story: `pagesFound`, `PAGE_FOUND` (each page once, any order) and `GROVE_HEALED` (only with all five), then chapter `meadow`.
 - `WorldState`: one small heal ring per note page (`page0`..`page4`) beside the four site rings, so each page thaws the trees around it.
 - `engine/fx/Markers.ts`: a sheet of paper with a pulsing ember glow at each unfound page. `NOTE_PAGE_SPOTS` in the layout.
