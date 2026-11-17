@@ -177,6 +177,7 @@ export class Director {
       ui.say(reply, 9);
       await api.wait(2.5);
       api.keeperPose('open');
+      api.motif('whole');
       await api.wait(1.5);
       await Promise.all([api.releaseMemories(9), api.changeWorld({ hollow: 0, heal: { valley: HEALED } }, 10), api.blendLight('dawn', 12)]);
       api.setLantern(false);
@@ -203,6 +204,7 @@ export class Director {
       await api.wait(this.state.blessed ? 0 : 3);
       await ui.playEnding(this.state.blessed ? 'memory' : 'blessing', () => {
         this.dispatch({ type: 'GRANNY_BLESSED' });
+        api.motif('whole');
         api.grannyAppear(GRANNY_SPOT, 4);
         api.feeBee();
       });
@@ -265,6 +267,7 @@ export class Director {
       await api.wait(0.7);
     }
     api.feeBee();
+    api.motif('partial');
     await Promise.all([api.changeWorld({ heal: { meadow: MEADOW_HEAL_RADIUS } }, 7), api.blendLight('golden', 5)]);
     this.dispatch({ type: 'MEADOW_HEALED' });
     // the day goes; whatever took the memories is still up the valley
@@ -346,6 +349,7 @@ export class Director {
   private async healGrove() {
     const { api } = this;
     api.feeBee();
+    api.motif('partial');
     await Promise.all([api.changeWorld({ glass: 0, heal: { grove: GROVE_HEAL_RADIUS } }, 7), api.blendLight('golden', 7)]);
     this.dispatch({ type: 'GROVE_HEALED' });
     this.enterMeadow();
@@ -364,6 +368,7 @@ export class Director {
     const { api } = this;
     api.setZones([BANK]);
     // the beauty was never real: colour, motion and sound leave together
+    api.motif('broken');
     await Promise.all([api.changeWorld({ hollow: 1, glass: 1, flowFront: -HEALED }, 3.5), api.blendLight('overcast', 4.5)]);
   }
 
@@ -406,6 +411,7 @@ export class Director {
     ui.say(reply, 9);
     await Promise.all([api.changeWorld({ flowFront: HEALED, heal: { river: RIVER_HEAL_RADIUS } }, 9), api.blendLight('morning', 9)]);
     api.feeBee();
+    api.motif('partial');
     this.dispatch({ type: 'RIVER_HEALED' });
     // the light she gave comes back for her
     api.petalSwirl(4);

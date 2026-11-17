@@ -28,6 +28,7 @@ import { Den } from './actors/Den';
 import { buildBookstore } from './interiors/Bookstore';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
 import type { EngineApi, Zone } from '@/game/EngineApi';
+import { loadSettings } from '@/game/settings';
 
 export type GameStatus =
   | { kind: 'loading'; step: string }
@@ -88,7 +89,8 @@ const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false
 export async function startGame(container: HTMLElement, onStatus: (s: GameStatus) => void): Promise<GameHandle> {
   const params = readParams(window.location.search, process.env.NODE_ENV === 'production');
   const gpu = cleanGpuName(webglRendererName());
-  const tier = params.tier ?? (params.test ? 'high' : guessTier(gpu));
+  const chosen = loadSettings(window.localStorage).tier;
+  const tier = params.tier ?? (params.test ? 'high' : chosen !== 'auto' ? chosen : guessTier(gpu));
   const knobs = KNOBS[tier];
 
   onStatus({ kind: 'loading', step: 'Waking the renderer' });
@@ -126,6 +128,8 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     contains: (x, z) => (place === 'bookstore' ? Math.abs(x - ORIGIN.x) < ROOM.halfX && Math.abs(z - ORIGIN.z) < ROOM.halfZ : inPlayArea(x, z)),
   };
   const bookstore = buildBookstore();
+  // only one place is drawn at a time
+  bookstore.group.visible = false;
   engine.scene.add(bookstore.group);
 
   const lighting = new Lighting(engine.scene, knobs.shadowMapSize, knobs.shadows);
@@ -219,6 +223,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   let inside = new Set<string>();
   let promptZone: Zone | null = null;
   let controlEnabled = true;
+  let controlBeforePause = true;
   let zoneEntered: (id: string) => void = () => {};
   let interacted: (id: string) => void = () => {};
   const updateZones = () => {
@@ -270,8 +275,11 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     },
     petalSwirl: (seconds) => motes.swirl(() => player.position, 90, seconds, 'rhodo'),
     feeBee: () => ambience.feeBee(),
+    motif: (stage) => ambience.motif(stage),
     enterPlace: (next) => {
       place = next;
+      bookstore.group.visible = next === 'bookstore';
+      valley.group.visible = next === 'forest';
       if (next === 'bookstore') {
         player.place(ORIGIN.x + SHOP_SPAWN.x, ORIGIN.z + SHOP_SPAWN.z, SHOP_SPAWN.yaw, ground);
         rig.distance = 2.4;
@@ -352,6 +360,18 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       chickadee.appear(player.position);
     },
     teleport: (spot) => void teleport(spot),
+    setPaused: (paused) => {
+      engine.frozen = paused;
+      controlBeforePause = paused ? controlEnabled : controlBeforePause;
+      controlEnabled = paused ? false : controlBeforePause;
+      if (paused && document.pointerLockElement) document.exitPointerLock();
+    },
+    setVolume: (volume) => {
+      ambience.volume = volume;
+    },
+    setSensitivity: (multiplier) => {
+      input.sensitivity = 0.0022 * multiplier;
+    },
     titleView: (on) => {
       controlEnabled = !on;
       if (on) {

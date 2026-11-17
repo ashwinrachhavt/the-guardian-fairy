@@ -127,6 +127,54 @@ export class Ambience {
     this.whistle(t + 0.52, 0.48, 3500, 3440, 0.1, 0.2);
   }
 
+  /**
+   * Granny's motif (DESIGN_SYSTEM §9): it opens with the chickadee's falling whole tone and resolves upward.
+   * broken: two detuned notes and silence. partial: the opening and half the answer. whole: the full phrase over a drone.
+   */
+  motif(stage: 'broken' | 'partial' | 'whole') {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.1;
+    // a plucked string: a triangle with a fast attack and a long ring
+    const pluck = (at: number, hz: number, level: number, ring: number) => {
+      for (const [mult, gain] of [[1, 1], [2, 0.28], [3, 0.1]] as const) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = hz * mult;
+        g.gain.setValueAtTime(0, at);
+        g.gain.linearRampToValueAtTime(level * gain, at + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0004, at + ring);
+        osc.connect(g).connect(this.master);
+        osc.start(at);
+        osc.stop(at + ring + 0.05);
+      }
+    };
+    const E5 = 659.25, D5 = 587.33, G4 = 392, B4 = 493.88, G5 = 783.99, A4 = 440;
+    if (stage === 'broken') {
+      pluck(t, E5 * 0.985, 0.09, 2.2);
+      pluck(t + 1.1, D5 * 1.02, 0.07, 2.6);
+      return;
+    }
+    const phrase: [number, number][] = [[0, E5], [0.55, D5], [1.3, G4], [1.75, B4]];
+    if (stage === 'whole') phrase.push([2.2, D5], [2.75, G5], [3.9, E5], [4.45, D5], [5.2, B4], [5.75, G4]);
+    for (const [at, hz] of phrase) pluck(t + at, hz, stage === 'whole' ? 0.13 : 0.1, 2.8);
+    if (stage === 'whole') {
+      for (const hz of [G4 / 2, D5 / 2, A4 / 4]) {
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = hz;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(0.05, t + 1.5);
+        g.gain.linearRampToValueAtTime(0, t + 9);
+        osc.connect(g).connect(this.master);
+        osc.start(t);
+        osc.stop(t + 9.2);
+      }
+    }
+  }
+
   /** an animal's voice, whoever is holding it: frog croak, raven caw, hummingbird hum, deer bellow */
   voice(kind: 'frog' | 'raven' | 'hummingbird' | 'deer') {
     const ctx = this.ctx;

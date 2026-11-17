@@ -1,0 +1,12 @@
+.veil { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(12 16 10 / 0.72); animation: in 300ms var(--ease-out); }
+.card { width: min(30rem, 88vw); display: flex; flex-direction: column; gap: 1.1rem; padding: 2.2rem 2.4rem; background: rgb(31 42 28 / 0.92); border-radius: 14px; box-shadow: 0 24px 70px rgb(0 0 0 / 0.5); }
+.title { margin: 0 0 0.4rem; font-family: var(--font-display), serif; font-weight: 500; font-size: 2.2rem; letter-spacing: 0.08em; text-align: center; }
+.row { display: grid; grid-template-columns: 10rem 1fr; align-items: center; gap: 1rem; font-size: 1.15rem; }
+.row input[type='range'] { accent-color: var(--ember-300); }
+.row select { font: inherit; padding: 0.3rem 0.5rem; color: var(--moss-900); background: var(--parchment-50); border: none; border-radius: 6px; }
+.note { margin: -0.4rem 0 0; font-size: 0.95rem; font-style: italic; opacity: 0.6; }
+.actions { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }
+.main { font: inherit; font-size: 1.3rem; color: var(--moss-900); background: var(--ember-300); border: none; border-radius: 999px; padding: 0.55rem 2.2rem; cursor: pointer; }
+.quiet { font: inherit; font-size: 1.02rem; color: inherit; background: none; border: none; cursor: pointer; text-decoration: underline; text-decoration-color: rgb(236 238 234 / 0.4); text-underline-offset: 3px; }
+.keys { margin: 0.4rem 0 0; text-align: center; font-size: 0.95rem; opacity: 0.55; }
+@keyframes in { from { opacity: 0; } }

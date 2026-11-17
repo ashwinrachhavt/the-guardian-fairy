@@ -25,6 +25,8 @@ export type EngineApi = {
   /** petals spiralling up around Sage */
   petalSwirl(seconds: number): void;
   feeBee(): void;
+  /** Granny's musical motif, as far as the forest can remember it */
+  motif(stage: 'broken' | 'partial' | 'whole'): void;
   /** the bookstore and the forest are two places in one world; this moves Sage and the rules she walks by */
   enterPlace(place: 'bookstore' | 'forest'): void;
   /** bookstore: slide returned book 0..2 onto its shelf; show Granny's book; bring the chickadee to the window */
@@ -58,6 +60,11 @@ export type EngineApi = {
   /** where the chickadee leads, or null to let it rest */
   setGuide(target: { x: number; z: number } | null): void;
   teleport(spot: string): void;
+  /** stop the world's clock and her controls (the pause screen) */
+  setPaused(paused: boolean): void;
+  setVolume(volume: number): void;
+  /** 1 = default mouse-look speed */
+  setSensitivity(multiplier: number): void;
   /** the title screen's slow orbit of the trailhead (true), or back to the follow camera (false) */
   titleView(on: boolean): void;
 };

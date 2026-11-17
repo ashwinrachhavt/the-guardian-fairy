@@ -1,10 +1,25 @@
 # Handoff
 
-**Last updated:** 2026-11-17 (P09 window).
-**State:** P09 done. The game opens on a title screen, starts in the bookstore, hands off through the R3 arrival shot and plays to the credits. `main` passes `pnpm check` (55 tests, 1 release-gate test skipped) and `pnpm playthrough` (25 checks, about 5 minutes).
-**Next packet:** P10: integration and content lock (author text in, production AI model, critic's top gaps, music cues).
+**Last updated:** 2026-11-17 (P10 window, part 1).
+**State:** P10 in progress: polish that needs no outside assets is done; author text, real models and the production AI model are still open. `main` passes `pnpm check` (58 tests, 1 release-gate test skipped) and `pnpm playthrough` (25 checks).
+**Next:** finish P10 when the author's text and the generated models arrive, then P11 (QA on her Mac and the Windows laptop) and P12 (freeze).
 
-## Done in P09
+## Done in P10 so far
+- Rhododendron blooms (`bloomPart` in ValleyScene): seven trusses per bush, open wherever the forest is alive and shut in the Hollow, so each healing ring leaves flowers behind it.
+- Granny's motif (`Ambience.motif`): plucked notes opening with the chickadee's falling whole tone. `broken` when the illusion breaks, `partial` at each healing, `whole` at the release and at Granny's blessing.
+- Pause (Esc) with settings: volume, look sensitivity, graphics tier (applies on reload), back to title. `game/settings.ts` (tested) persists them; a saved tier overrides auto-detection.
+- Only the active place is drawn (the bookstore was costing about 50 draw calls from the forest).
+- The six GitHub issues carry a current status comment each.
+
+## Still open for P10
+- Author text in: note pages, Granny's blessing, hidden memory, dedication, and (optional) Sage's shelving thoughts and her prepared river memory.
+- Real models: Sage, fairy outfit, Bigfoot, animals. Blocked on a browser where the author is signed in (the Claude in Chrome extension is not installed; the built-in browser is not signed in to Tripo or Leonardo).
+- Production AI model and live keys (`.env.local` has empty `SUPABASE_SERVICE_ROLE_KEY` and `AI_API_KEY`; `db/memories.sql` not confirmed run).
+- Films (`content/films.ts` empty).
+- Critic gaps: creek cascades and foam at rocks, cliff shape and rim trees, plunge pool, meadow grass, glass refraction, authored camera moves for the healings and the den.
+- World Labs "Atlas" (formerly Marble) now shows 10,000 Studio credits and a "Splat to mesh" tool for the author: check whether it exports before planning around it.
+
+## Done in P09 (earlier)
 - `engine/interiors/`: the bookstore as a second place in the same world (far outside the valley). `layout.ts` holds the floor plan, furniture rectangles, return spots and room collision (tested). `Bookstore.ts` builds it from primitives: about 1,500 instanced books, canvas-drawn Austen spines at eye level with a gap for each returned book, *The Wildwood Whispers* face-out with a "Staff pick: Sage" card, counter, donation box, reading nook, lamps, windows with low sun (`shop` light preset).
 - Place switching: `EngineApi.enterPlace('bookstore' | 'forest')` swaps the ground rules, collision, camera distance and wall clamp.
 - Story: chapter `bookstore` (new stories start here; `initialState('forest')` and `?start=forest` skip it), `BOOK_SHELVED`, `GRANNY_BOOK_FOUND`. Save version 2.

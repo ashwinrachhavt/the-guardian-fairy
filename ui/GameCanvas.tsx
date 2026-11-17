@@ -11,6 +11,9 @@ import { Ending } from './Ending';
 import { Title } from './Title';
 import { FilmPlayer } from './FilmPlayer';
 import { FILMS } from '@/content/films';
+import { Pause } from './Pause';
+import { loadSettings, saveSettings, type Settings } from '@/game/settings';
+import type { EngineApi } from '@/game/EngineApi';
 import type { StoryState } from '@/game/story/state';
 
 type JournalRequest = { site: ForestSite; resolve: (entry: JournalEntry | null) => void };
@@ -34,6 +37,9 @@ export function GameCanvas() {
   const [carried, setCarried] = useState<string | null>(null);
   const [ending, setEnding] = useState<EndingRequest | null>(null);
   const [black, setBlack] = useState(false);
+  const [paused, setPaused] = useState(false);
+  const [settings, setSettings] = useState<Settings | null>(null);
+  const apiRef = useRef<EngineApi | null>(null);
   const [films, setFilms] = useState<(() => void) | null>(null);
   /** the title screen: null while playing; `save` is the story to continue, if any */
   const [title, setTitle] = useState<{ save: StoryState | null; start: (fresh: boolean) => void } | null>(null);
@@ -57,6 +63,11 @@ export function GameCanvas() {
           else setStatus(s);
         });
         if (disposed) return handle.dispose();
+        apiRef.current = handle.api;
+        const saved = loadSettings(window.localStorage);
+        handle.api.setVolume(saved.volume);
+        handle.api.setSensitivity(saved.sensitivity);
+        setSettings(saved);
         if (handle.debug) {
           window.__sage = handle.debug;
           setDebugPublished(true);
@@ -124,9 +135,23 @@ export function GameCanvas() {
     return () => window.clearInterval(id);
   }, [debugPublished]);
 
+  const busy = journal !== null || notePage !== null || ending !== null || title !== null || films !== null || cinematic;
+  useEffect(() => {
+    // Esc pauses and resumes, but never interrupts a page she is reading or writing
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Escape' || busy || status.kind !== 'ready') return;
+      setPaused((p) => {
+        apiRef.current?.setPaused(!p);
+        return !p;
+      });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [busy, status.kind]);
+
   const ready = status.kind === 'ready';
   const hideHud = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hud') === '0';
-  const quiet = cinematic || journal !== null || notePage !== null || ending !== null || title !== null || black;
+  const quiet = paused || cinematic || journal !== null || notePage !== null || ending !== null || title !== null || black;
   return (
     <div className={styles.stage} ref={stageRef}>
       <div className={`${styles.overlay} ${ready ? styles.hidden : ''}`} aria-hidden={ready}>
@@ -199,6 +224,23 @@ export function GameCanvas() {
             films();
             setFilms(null);
           }}
+        />
+      )}
+      {paused && settings && (
+        <Pause
+          settings={settings}
+          activeTier={status.kind === 'ready' ? status.tier : ''}
+          onChange={(next) => {
+            setSettings(next);
+            saveSettings(window.localStorage, next);
+            apiRef.current?.setVolume(next.volume);
+            apiRef.current?.setSensitivity(next.sensitivity);
+          }}
+          onResume={() => {
+            apiRef.current?.setPaused(false);
+            setPaused(false);
+          }}
+          onTitle={() => window.location.reload()}
         />
       )}
       {ready && title && <Title save={title.save} onStart={title.start} />}

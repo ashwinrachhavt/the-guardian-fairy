@@ -6,6 +6,9 @@ import type { Vec3Node } from '../../core/tsl';
 import type { Knobs } from '../../core/quality';
 import { InstancedLod, splitVariants, wholeParts, type LodLevel, type LodPart } from '../../veg/InstancedLod';
 import { hollowed, SWAY, vegetationMaterial, type Sway } from '../../veg/materials';
+import { mulberry32 } from '../../core/random';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { positionLocal } from 'three/tsl';
 import type { WorldState } from '../WorldState';
 import type { Circle } from '../Colliders';
 import type { Heightfield } from '../Heightfield';
@@ -110,6 +113,25 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
     });
   }
 
+  // Catawba rhododendron blooms (DECISIONS S12): open wherever the forest is alive, shut in the Hollow, so every
+  // healing ring leaves flowers behind it
+  const rand = mulberry32(5);
+  const blooms = placements
+    .filter((p) => p.kind === 'rhodo')
+    .flatMap((p) =>
+      Array.from({ length: 7 }, () => {
+        const a = rand() * Math.PI * 2;
+        const r = (1.0 + rand() * 0.9) * p.scale;
+        const x = p.x + Math.cos(a) * r;
+        const z = p.z + Math.sin(a) * r;
+        const s = 1.1 + rand() * 0.9;
+        return new THREE.Matrix4().compose(new THREE.Vector3(x, heightfield.heightAt(p.x, p.z) + (1.1 + rand() * 1.7) * p.scale, z), new THREE.Quaternion().setFromAxisAngle(UP, a), new THREE.Vector3(s, s, s));
+      }),
+    );
+  const bloomLod = new InstancedLod('bloom', [{ maxDistance: 46 * knobs.lodScale, parts: [bloomPart(world)] }], blooms, false);
+  lods.push(bloomLod);
+  group.add(bloomLod.group);
+
   return {
     group,
     heightfield,
@@ -183,4 +205,17 @@ function mossyRock(source: THREE.Material, world: WorldState): THREE.Material {
   m.colorNode = hollowed(mix(granite, vec3(0.2, 0.3, 0.09).mul(lum.mul(1.6).add(0.4)), smoothstep(0.5, 0.85, normalWorld.y)) as unknown as Vec3Node, world);
   moss.set(source, m);
   return m;
+}
+
+/** a truss of rhododendron flowers: a few soft pink blossoms that swell from nothing as the place comes alive */
+function bloomPart(world: WorldState): LodPart {
+  const petals = [[0, 0, 0, 0.11], [0.1, 0.02, 0.03, 0.085], [-0.08, 0.03, 0.06, 0.08], [0.02, 0.05, -0.1, 0.085], [-0.04, -0.02, -0.07, 0.07]].map(([x, y, z, r]) =>
+    new THREE.IcosahedronGeometry(r!, 1).translate(x!, y!, z!),
+  );
+  const material = new THREE.MeshStandardNodeMaterial({ roughness: 0.6 });
+  const open = world.hollowAt().oneMinus();
+  material.colorNode = vec3(0.85, 0.5, 0.67);
+  material.emissiveNode = vec3(0.85, 0.5, 0.67).mul(0.12);
+  material.positionNode = positionLocal.mul(open);
+  return { geometry: mergeGeometries(petals), material };
 }
