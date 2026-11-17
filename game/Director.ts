@@ -6,6 +6,7 @@ import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/f
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '@/engine/world/valley/layout';
 import { allRestored, ANIMALS, interact, promptFor, type Animal } from './puzzle/voices';
 import type { EngineApi, Zone } from './EngineApi';
+import { GROVE_HEAL_RADIUS, HEALED, MEADOW_HEAL_RADIUS, PAGE_HEAL_RADIUS, RIVER_HEAL_RADIUS } from './healing';
 import { reduce } from './story/reducer';
 import { fallbackLine } from './forestVoice';
 import { DONATION_BOX_ZONE, interactInShop, restoreEvening, showNextStep, type Evening } from './bookstoreEvening';
@@ -36,19 +37,12 @@ export type StoryServices = {
   save(state: StoryState): void;
 };
 
-const HEALED = 600;
 const RIVER = { x: creekX(SITES.riverBend.z), z: SITES.riverBend.z };
 const APPROACH: Zone = { id: 'river-approach', x: RIVER.x, z: RIVER.z, radius: 17 };
 const BANK: Zone = { id: 'river-bank', x: RIVER.x + 3.4, z: RIVER.z, radius: 4.2, prompt: 'Kneel by the water' };
-/** how far the first healing reaches: the bend and its banks, not yet the grove */
-const RIVER_HEAL_RADIUS = 46;
 /** how long her words take from the page to the creek bed */
 const WORDS_SECONDS = 8;
 const PAGE_ZONE = (page: number): Zone => ({ id: `page-${page}`, ...NOTE_PAGE_SPOTS[page]!, radius: 2.3, prompt: 'Pick up the page' });
-/** each page thaws the trees around it */
-const PAGE_HEAL_RADIUS = 15;
-const GROVE_HEAL_RADIUS = SITES.glassGrove.radius + 30;
-const MEADOW_HEAL_RADIUS = SITES.meadow.radius + 40;
 /** the forest's approved hint for the meadow (specs/AI_FOREST_VOICE.md) */
 const CLUE_ZONE = (clue: number): Zone => ({ id: `clue-${clue}`, ...CLUES[clue]!, radius: 3 });
 const DEN_ZONE: Zone = { id: 'den', x: DEN.x + 2.5, z: DEN.z + 4, radius: 4.5, prompt: 'Sit with the keeper' };
@@ -108,6 +102,9 @@ export class Director {
       api.setZones([APPROACH]);
       return;
     }
+    // a save resumes at its chapter's place (PRODUCT_SPEC §8.6), not back at the trailhead
+    const checkpoint = { river: 'river-bend', grove: 'glass-grove', meadow: 'meadow', keeper: this.state.keeperBeat === 'tracking' ? 'meadow' : 'falls', dawn: 'falls', end: 'falls' } as const;
+    api.teleport(checkpoint[chapter]);
     if (chapter === 'river' && riverBeat === 'hollowRevealed') {
       await api.blendLight('overcast', 0);
       await api.changeWorld({ hollow: 1, glass: 1, flowFront: -HEALED }, 0);

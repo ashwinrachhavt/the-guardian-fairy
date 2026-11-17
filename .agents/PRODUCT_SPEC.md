@@ -76,7 +76,7 @@ Videos are skippable after the first viewing and replayable from the menu.
   4. Open the donation box.
   5. Recognize Granny's book.
   6. Pick it up, which fades into the night film.
-- **Controls taught:** move, look, interact (E), jump (Space). Jumping is a hop for joy: it never lifts Sage over a gate or onto anything (author, 2026-11-17).
+- **Controls taught:** move, look, interact (E), jump (Space). Jumping is a hop: trunks and thickets stay walls at any height, so it never lifts Sage over a gate, but rocks, logs and stumps are solid and she can jump up onto them (author, 2026-11-17, evening).
 - **Outfit:** pink-and-cream knit cardigan, pale pink top, jeans, cream sneakers [V3].
 
 ### 5.2 Films (video)
@@ -94,7 +94,7 @@ Generated with free credits and played full-screen with letterboxing, subtitles 
   Trails connect the sites, and side spots hold small secrets: a sitting rock, a skipping-stone pool, a rhododendron tunnel, a lookout.
 - **Soft gating:** the story opens areas in order through fallen logs, deep water, thickets that part, and the chickadee leading the way. There are no invisible walls in the middle of open ground. The valley edges are steep slopes and dense rhododendron.
 - **Free verbs** (Michi-Neko-style "small joys"): sit, skip stones at the pool, open the journal, whistle for the chickadee. None of these are required.
-- **HUD:** minimal. A place name fades in when entering a site, interaction prompts appear only near targets, and there's a subtle top compass with a chickadee marker. Esc pauses.
+- **HUD:** minimal. A place name fades in when entering a site, interaction prompts appear only near targets, and there's a subtle top compass with a chickadee marker. Esc pauses. **M opens the valley map** (author, 2026-11-17): the whole valley drawn from the world's own layout, places named as the story reaches them, the rest under mist, healed ground in colour. Choosing a place she has reached takes her there.
 
 ### 5.4 Chapter 1: The River Bend (morning mist → overcast)
 

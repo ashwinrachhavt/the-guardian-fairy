@@ -11,6 +11,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hash, instanceIndex, positionLocal, sin, time, uv } from 'three/tsl';
 import type { WorldState } from '../WorldState';
 import type { Circle } from '../Colliders';
+import { topMapFromTriangles, type Standable, type TopMap } from '../Standables';
 import type { Heightfield } from '../Heightfield';
 import { buildCreek } from './creek';
 import { buildTerrainMaterial } from './terrainMaterial';
@@ -29,20 +30,25 @@ const TREES: Record<TreeKind, TreeAsset> = {
 
 /** near: switch to the far geometry beyond this distance (m); farFile: a decimated copy with the same variants,
  *  or omitted to reuse the set's cheapest variant */
-type PropAsset = { file: string; split: boolean; cull: number; shadow: boolean; scale: number; sway: Sway; near?: number; farFile?: string };
+type PropAsset = { file: string; split: boolean; cull: number; shadow: boolean; scale: number; sway: Sway; near?: number; farFile?: string; solid?: boolean };
 const PROPS: Record<Exclude<PlacementKind, TreeKind | 'grass'>, PropAsset> = {
   fern: { file: 'fern_02', split: true, cull: 30, shadow: false, scale: 1.25, sway: SWAY.plant, near: 14 },
   moss: { file: 'moss_01', split: true, cull: 26, shadow: false, scale: 4, sway: SWAY.none },
   sorrel: { file: 'shrub_sorrel_01', split: true, cull: 30, shadow: false, scale: 3.2, sway: SWAY.plant },
-  rock: { file: 'rock_moss_set_02', split: true, cull: 150, shadow: true, scale: 1, sway: SWAY.none, near: 22, farFile: 'rock_moss_set_02_far' },
-  log: { file: 'dead_tree_trunk', split: false, cull: 120, shadow: true, scale: 1, sway: SWAY.none },
-  stump: { file: 'tree_stump_01', split: false, cull: 90, shadow: true, scale: 1, sway: SWAY.none },
+  rock: { file: 'rock_moss_set_02', split: true, cull: 150, shadow: true, scale: 1, sway: SWAY.none, near: 22, farFile: 'rock_moss_set_02_far', solid: true },
+  log: { file: 'dead_tree_trunk', split: false, cull: 120, shadow: true, scale: 1, sway: SWAY.none, solid: true },
+  stump: { file: 'tree_stump_01', split: false, cull: 90, shadow: true, scale: 1, sway: SWAY.none, solid: true },
 };
 
 export type Valley = {
   group: THREE.Group;
   heightfield: Heightfield;
+  /** trunks and thickets: walls at any height */
   colliders: Circle[];
+  /** what the camera's arm must not pass through: the walls, and boulders big enough to hide her */
+  cameraBlockers: Circle[];
+  /** rocks, logs and stumps: solid, and she can stand on them */
+  standables: Standable[];
   update(camera: THREE.Vector3, forward: THREE.Vector3): void;
   /** what the water reflects at grazing angles */
   setSkyTint(hex: number): void;
@@ -60,6 +66,8 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
 
   const placements = scatterValley(knobs.density);
   const colliders: Circle[] = [];
+  const boulders: Circle[] = [];
+  const standables: Standable[] = [];
   const lods: InstancedLod[] = [];
   const matrixFor = (p: Placement, stretch: number, sink: number) => {
     const s = p.scale;
@@ -106,8 +114,13 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
     variants.forEach((part, vi) => {
       const mine = placements.filter((p) => p.kind === kind && p.variant % variants.length === vi);
       if (!mine.length) return;
-      if (kind === 'rock') for (const p of mine) if (p.scale > 0.9) colliders.push({ x: p.x, z: p.z, r: 0.45 * p.scale });
-      const lod = new InstancedLod(`${kind}-${vi}`, levelsFor(part, vi), mine.map((p) => matrixFor({ ...p, scale: p.scale * asset.scale }, 1, kind === 'rock' ? 0.32 * p.scale : 0.02)), asset.shadow);
+      if (kind === 'rock') for (const p of mine) if (p.scale > 0.9) boulders.push({ x: p.x, z: p.z, r: 0.45 * p.scale });
+      const sink = (p: Placement) => (kind === 'rock' ? 0.32 * p.scale : 0.02);
+      if (asset.solid) {
+        const top = topMap(part.geometry);
+        for (const p of mine) standables.push({ x: p.x, z: p.z, baseY: heightfield.heightAt(p.x, p.z) - sink(p), rotY: p.rotY, scaleXZ: p.scale * asset.scale, scaleY: p.scale * asset.scale, map: top });
+      }
+      const lod = new InstancedLod(`${kind}-${vi}`, levelsFor(part, vi), mine.map((p) => matrixFor({ ...p, scale: p.scale * asset.scale }, 1, sink(p))), asset.shadow);
       lods.push(lod);
       group.add(lod.group);
     });
@@ -141,6 +154,8 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
     group,
     heightfield,
     colliders,
+    cameraBlockers: [...colliders, ...boulders],
+    standables,
     setSkyTint: (hex) => void creek.skyTint.value.setHex(hex),
     update(camera, forward) {
       for (const lod of lods) lod.update(camera, forward);
@@ -155,6 +170,8 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
     },
   };
 }
+
+const topMap = (g: THREE.BufferGeometry): TopMap => topMapFromTriangles(g.attributes.position!.array, g.index?.array ?? null);
 
 const triangles = (p: LodPart) => (p.geometry.index?.count ?? p.geometry.attributes.position!.count) / 3;
 

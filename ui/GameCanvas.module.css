@@ -192,3 +192,25 @@
 /* scene changes pass through black, never a hard cut */
 .black { position: absolute; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 850ms var(--ease-out); }
 .blackOn { opacity: 1; }
+
+/* the name of a place, as she walks into it: under the compass, a few seconds, then gone */
+.placeName {
+  position: absolute;
+  top: 4.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  font-family: var(--font-display), Georgia, serif;
+  font-size: clamp(1.8rem, 3.2vw, 2.8rem);
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.75);
+  pointer-events: none;
+  animation: placeName 4200ms var(--ease-out) both;
+}
+@keyframes placeName {
+  0% { opacity: 0; }
+  14% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { opacity: 0; }
+}

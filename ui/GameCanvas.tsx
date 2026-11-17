@@ -12,6 +12,9 @@ import { Title } from './Title';
 import { FilmPlayer } from './FilmPlayer';
 import { FILMS } from '@/content/films';
 import { Pause } from './Pause';
+import { ValleyMap } from './ValleyMap';
+import { PLACE_TEXT } from '@/content/places';
+import { knownPlaces, placeAt } from '@/game/valleyMap';
 import { loadSettings, saveSettings, type Settings } from '@/game/settings';
 import type { EngineApi } from '@/game/EngineApi';
 import type { StoryState } from '@/game/story/state';
@@ -41,6 +44,14 @@ export function GameCanvas() {
   const [paused, setPaused] = useState(false);
   const [settings, setSettings] = useState<Settings | null>(null);
   const apiRef = useRef<EngineApi | null>(null);
+  /** the live story, once it has begun */
+  const storyRef = useRef<(() => StoryState) | null>(null);
+  /** the valley map (M): the story and where Sage stood when it was opened */
+  const [map, setMap] = useState<{ story: StoryState; sage: { x: number; z: number; heading: number }; revealAll: boolean } | null>(null);
+  /** the name of the place she has just walked into, shown for a few seconds */
+  const [placeName, setPlaceName] = useState<string | null>(null);
+  /** she is out in the valley (the map and its hint are for there) */
+  const [inValley, setInValley] = useState(false);
   const [films, setFilms] = useState<(() => void) | null>(null);
   /** the title screen: null while playing; `save` is the story to continue, if any */
   const [title, setTitle] = useState<{ save: StoryState | null; start: (fresh: boolean) => void } | null>(null);
@@ -104,6 +115,7 @@ export function GameCanvas() {
               browserServices(store, query.get('ai') !== 'off'),
             );
             window.__story = () => director.current;
+            storyRef.current = () => director.current;
           };
           // captures and the playthrough skip the title; a person always sees it
           if (query.get('test') === '1') begin(query.get('new') === '1');
@@ -137,11 +149,35 @@ export function GameCanvas() {
     return () => window.clearInterval(id);
   }, [debugPublished]);
 
+  const closeMap = () => {
+    apiRef.current?.setPaused(false);
+    setMap(null);
+  };
+  const travel = (spot: string) => {
+    // a short fade hides the jump
+    setBlack(true);
+    window.setTimeout(() => {
+      apiRef.current?.teleport(spot);
+      closeMap();
+      setBlack(false);
+    }, 700);
+  };
+
   const busy = journal !== null || notePage !== null || ending !== null || title !== null || films !== null || cinematic;
   useEffect(() => {
     // Esc pauses and resumes, but never interrupts a page she is reading or writing
     const onKey = (e: KeyboardEvent) => {
-      if (e.code !== 'Escape' || busy || status.kind !== 'ready') return;
+      if (busy || status.kind !== 'ready' || map) return;
+      if (e.code === 'KeyM' && !paused) {
+        // the map is for the valley: there is nothing to chart indoors
+        const sage = apiRef.current?.whereIsSage();
+        const story = storyRef.current?.();
+        if (!sage || !story) return;
+        apiRef.current?.setPaused(true);
+        setMap({ story, sage, revealAll: new URLSearchParams(window.location.search).get('map') === 'all' });
+        return;
+      }
+      if (e.code !== 'Escape') return;
       setPaused((p) => {
         apiRef.current?.setPaused(!p);
         return !p;
@@ -149,11 +185,34 @@ export function GameCanvas() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [busy, status.kind]);
+  }, [busy, status.kind, map, paused]);
+
+  useEffect(() => {
+    // a place name fades in when she walks into a site (PRODUCT_SPEC §5.3); the den is named only once she knows of it
+    let last: string | null = null;
+    let timer = 0;
+    const id = window.setInterval(() => {
+      const sage = apiRef.current?.whereIsSage();
+      const story = storyRef.current?.();
+      setInValley(Boolean(sage && story));
+      const here = sage && story ? placeAt(sage.x, sage.z) : null;
+      const name = here && story && (here.id !== 'den' || knownPlaces(story).has('den')) ? PLACE_TEXT[here.id].name : null;
+      if (name === last) return;
+      last = name;
+      if (!name) return;
+      setPlaceName(name);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setPlaceName(null), 4200);
+    }, 500);
+    return () => {
+      window.clearInterval(id);
+      window.clearTimeout(timer);
+    };
+  }, []);
 
   const ready = status.kind === 'ready';
   const hideHud = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hud') === '0';
-  const quiet = paused || cinematic || journal !== null || notePage !== null || ending !== null || title !== null || black;
+  const quiet = paused || map !== null || cinematic || journal !== null || notePage !== null || ending !== null || title !== null || black;
   return (
     <div className={styles.stage} ref={stageRef}>
       <div className={`${styles.overlay} ${ready ? styles.hidden : ''}`} aria-hidden={ready}>
@@ -174,7 +233,13 @@ export function GameCanvas() {
           {prompt}
         </p>
       )}
-      {ready && !hideHud && !quiet && !prompt && !line && <p className={styles.hint}>Click to look around · WASD to walk · Shift to run · Space to jump</p>}
+      {ready && !hideHud && !quiet && !prompt && !line && <p className={styles.hint}>Click to look around · WASD to walk · Shift to run · Space to jump{inValley ? ' · M for the map' : ''}</p>}
+      {ready && !hideHud && !quiet && placeName && (
+        <p key={placeName} className={styles.placeName} role="status">
+          {placeName}
+        </p>
+      )}
+      {map && <ValleyMap story={map.story} sage={map.sage} revealAll={map.revealAll} onTravel={travel} onClose={closeMap} />}
       {line && (
         <p key={line.id} className={styles.line} role="status">
           {line.text}

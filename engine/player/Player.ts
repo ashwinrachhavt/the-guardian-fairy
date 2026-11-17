@@ -10,6 +10,8 @@ import { addCurls, addGlasses, darkenBaseHair, findBodyMaterial, headFrame } fro
 
 export type Ground = {
   heightAt(x: number, z: number): number;
+  /** the height she would stand at with her feet (a disc of `radius`) here: the terrain, or the top of a rock or log */
+  standAt(x: number, z: number, radius: number): number;
   resolve(x: number, z: number, radius: number): { x: number; z: number };
   contains(x: number, z: number, margin: number): boolean;
 };
@@ -26,10 +28,23 @@ export const MOVEMENT = {
   /** take-off speed and gravity: a hop of about 0.8 m that lasts about 0.7 s */
   jumpSpeed: 4.4,
   gravity: 12,
+  /** the tallest ledge she walks straight up; anything higher has to be jumped onto */
+  stepUp: 0.35,
+  /** in the air she can only move onto what is already under her feet */
+  airStepUp: 0.08,
+  /** a drop deeper than this is a fall, not a step down */
+  dropHeight: 0.45,
+  /** the disc of her feet that looks for support, as a share of her radius */
+  feetShare: 0.6,
 };
 
-/** a jump never lifts her over anything: walls, logs and thickets still block her sideways, so no gate can be skipped */
-type Air = { height: number; vy: number; landing: number };
+/**
+ * Trunks and thickets are walls at any height, so no gate can be jumped. Rocks, logs and stumps are solid: she walks
+ * up the low ones, has to jump onto the taller ones, and falls when she steps off an edge.
+ */
+type Air = { grounded: boolean; vy: number; landing: number };
+/** when the way ahead is too high, she slides along it: these turns (radians) are tried in order */
+const SLIDE_TURNS = [0, 0.9, -0.9, 1.45, -1.45] as const;
 const LAND_SECONDS = 0.35;
 
 type Locomotion = 'idle' | 'walk' | 'jog';
@@ -53,7 +68,7 @@ export class Player {
   private readonly actions: Record<Locomotion, THREE.AnimationAction>;
   private readonly strides: { walk: number; jog: number };
   private readonly air: Record<AirClip, THREE.AnimationAction>;
-  private readonly airborne: Air = { height: 0, vy: 0, landing: 0 };
+  private readonly airborne: Air = { grounded: true, vy: 0, landing: 0 };
   /** how much of the body the jump clips own, 0..1 */
   private airWeight = 0;
 
@@ -119,12 +134,12 @@ export class Player {
   }
 
   get inAir(): boolean {
-    return this.airborne.height > 0 || this.airborne.vy > 0;
+    return !this.airborne.grounded;
   }
 
   place(x: number, z: number, yaw: number, ground: Ground) {
-    this.root.position.set(x, ground.heightAt(x, z), z);
-    Object.assign(this.airborne, { height: 0, vy: 0, landing: 0 });
+    this.root.position.set(x, ground.standAt(x, z, MOVEMENT.radius * MOVEMENT.feetShare), z);
+    Object.assign(this.airborne, { grounded: true, vy: 0, landing: 0 });
     this.heading = Math.PI - yaw;
     this.speed = 0;
     this.root.rotation.y = this.heading;
@@ -148,27 +163,42 @@ export class Player {
     if (this.speed < 0.01 && target === 0) this.speed = 0;
 
     const pos = this.root.position;
-    let nx = pos.x + Math.sin(this.heading) * this.speed * dt;
-    let nz = pos.z + Math.cos(this.heading) * this.speed * dt;
-    if (!ground.contains(nx, nz, 2)) {
-      nx = pos.x;
-      nz = pos.z;
-    }
-    const fixed = ground.resolve(nx, nz, MOVEMENT.radius);
-    const groundY = ground.heightAt(fixed.x, fixed.z);
     const air = this.airborne;
-    if (intent.jump && !this.inAir) air.vy = MOVEMENT.jumpSpeed;
-    if (this.inAir) {
-      air.height += air.vy * dt;
+    const feet = MOVEMENT.radius * MOVEMENT.feetShare;
+    const reach = pos.y + (air.grounded ? MOVEMENT.stepUp : MOVEMENT.airStepUp);
+    const step = this.speed * dt;
+    let support = ground.standAt(pos.x, pos.z, feet);
+    if (step > 0) {
+      for (const turn of SLIDE_TURNS) {
+        const h = this.heading + turn;
+        const len = step * Math.cos(turn);
+        const nx = pos.x + Math.sin(h) * len;
+        const nz = pos.z + Math.cos(h) * len;
+        if (!ground.contains(nx, nz, 2)) continue;
+        const fixed = ground.resolve(nx, nz, MOVEMENT.radius);
+        const there = ground.standAt(fixed.x, fixed.z, feet);
+        if (there > reach) continue;
+        pos.x = fixed.x;
+        pos.z = fixed.z;
+        support = there;
+        break;
+      }
+    }
+    if (intent.jump && air.grounded) Object.assign(air, { grounded: false, vy: MOVEMENT.jumpSpeed });
+    if (!air.grounded) {
+      pos.y += air.vy * dt;
       air.vy -= MOVEMENT.gravity * dt;
-      if (air.height <= 0) {
-        Object.assign(air, { height: 0, vy: 0, landing: LAND_SECONDS });
+      if (pos.y <= support && air.vy <= 0) {
+        pos.y = support;
+        Object.assign(air, { grounded: true, vy: 0, landing: LAND_SECONDS });
         this.onStep?.(false);
       }
-    } else air.landing = Math.max(0, air.landing - dt);
-    // in the air she rides the ground plus her height; on the ground she eases onto it
-    const settledY = pos.y + (groundY - pos.y) * (1 - Math.exp(-dt * 20));
-    pos.set(fixed.x, air.height > 0 ? groundY + air.height : settledY, fixed.z);
+    } else {
+      air.landing = Math.max(0, air.landing - dt);
+      // stepping off an edge is a fall; anything gentler she eases onto
+      if (support < pos.y - MOVEMENT.dropHeight) Object.assign(air, { grounded: false, vy: 0 });
+      else pos.y += (support - pos.y) * (1 - Math.exp(-dt * 20));
+    }
     this.root.rotation.y = this.heading;
     this.animate(dt);
   }

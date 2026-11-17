@@ -72,6 +72,8 @@ export type EngineApi = {
   /** where the chickadee leads, or null to let it rest */
   setGuide(target: { x: number; z: number } | null): void;
   teleport(spot: string): void;
+  /** where Sage stands in the valley and the way she faces (model forward is (sin heading, 0, cos heading)); null indoors */
+  whereIsSage(): { x: number; z: number; heading: number } | null;
   /**
    * An authored look: the camera lifts away from Sage to regard a point, holds, and returns behind her.
    * Letterboxed; her controls are held for the duration. Resolves when the camera is back.

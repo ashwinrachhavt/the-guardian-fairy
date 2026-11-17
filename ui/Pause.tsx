@@ -49,7 +49,7 @@ export function Pause({ settings, activeTier, onChange, onResume, onTitle }: { s
             Back to the title
           </button>
         </div>
-        <p className={styles.keys}>WASD walk · Shift run · Mouse look · E interact · Esc pause</p>
+        <p className={styles.keys}>WASD walk · Shift run · Space jump · Mouse look · E interact · M map · Esc pause</p>
       </section>
     </div>
   );

@@ -14,14 +14,16 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, inPlayArea, SITES, SPOTS } from './world/valley/layout';
+import { creekDistance, creekX, inPlayArea, SITES, SPOTS, TRAIL } from './world/valley/layout';
 import { WATER_ABOVE_BED } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
+import { Standables } from './world/Standables';
 import { Player, type ClipInfo, type Ground } from './player/Player';
 import { CameraRig, type CameraWorld } from './player/CameraRig';
 import { OUTFITS, type Outfit } from './player/appearance';
 import { Tweens } from './core/Tweens';
 import { Motes } from './fx/Motes';
+import { Atmosphere } from './fx/Atmosphere';
 import { Words } from './fx/Words';
 import { Markers } from './fx/Markers';
 import { Chickadee } from './actors/Chickadee';
@@ -63,6 +65,10 @@ export type DebugApi = {
   /** walk (not teleport) to a point, steering straight at it; resolves on arrival (recordings) */
   walkTo(x: number, z: number): Promise<void>;
   freeze(on: boolean): void;
+  /** the solid things nearest Sage: where each is and how far its top stands above the ground there (m) */
+  solidsNear(count: number): { x: number; z: number; rise: number }[];
+  /** points on the trail where something solid stands too high to walk over (should be empty) */
+  trailObstacles(): { x: number; z: number; rise: number }[];
   /** the chickadee's two-note song */
   feeBee(): void;
   setOutfit(name: Outfit): void;
@@ -122,9 +128,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   ]);
   engine.scene.add(valley.group);
   const colliders = new Colliders(valley.colliders);
+  const cameraBlockers = new Colliders(valley.cameraBlockers);
+  const standables = new Standables(valley.standables);
   let place: 'forest' | 'bookstore' = 'forest';
   const ground: Ground = {
     heightAt: (x, z) => (place === 'bookstore' ? ORIGIN.y : valley.heightfield.heightAt(x, z)),
+    standAt: (x, z, r) => (place === 'bookstore' ? ORIGIN.y : Math.max(valley.heightfield.heightAt(x, z), standables.topUnder(x, z, r))),
     resolve: (x, z, r) => {
       if (place === 'forest') return colliders.resolve(x, z, r);
       const p = resolveInRoom(x - ORIGIN.x, z - ORIGIN.z, r);
@@ -155,7 +164,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       const horizontal = Math.hypot(dir.x, dir.z);
       if (horizontal < 1e-3) return Infinity;
       if (place === 'bookstore') return Math.min(wallDistance(from.x - ORIGIN.x, from.z - ORIGIN.z, dir.x, dir.z), dir.y > 1e-3 ? (ROOM.height - 0.3 - from.y) / dir.y : Infinity);
-      const xz = colliders.raycastXZ(from.x, from.z, dir.x, dir.z, maxDist * horizontal, 0.15);
+      const xz = cameraBlockers.raycastXZ(from.x, from.z, dir.x, dir.z, maxDist * horizontal, 0.15);
       return xz / horizontal;
     },
   };
@@ -204,6 +213,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
 
   const tweens = new Tweens();
   const motes = new Motes();
+  const atmosphere = new Atmosphere(world, Math.round(1100 * knobs.density));
   const words = new Words();
   const markers = new Markers((x, z) => valley.heightfield.heightAt(x, z));
   const chickadee = new Chickadee((x, z) => valley.heightfield.heightAt(x, z));
@@ -223,7 +233,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const granny = new THREE.PointLight(0xd98bb0, 0, 14);
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(motes.group, words.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny);
+  engine.scene.add(atmosphere.sprite, motes.group, words.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny);
   let guideSent = '';
   let zones: Zone[] = [];
   /** debug walkTo: where Sage is walking on her own, if anywhere */
@@ -392,6 +402,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       chickadee.appear(player.position);
     },
     teleport: (spot) => void teleport(spot),
+    whereIsSage: () => (place === 'forest' ? { x: player.position.x, z: player.position.z, heading: player.heading } : null),
     regard: async (target, seconds) => {
       const feet = player.position.clone();
       const rest = rig.restingPose(feet, rig.yaw);
@@ -511,6 +522,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     });
     engine.camera.getWorldDirection(viewForward).setY(0).normalize();
     valley.update(engine.camera.position, viewForward);
+    atmosphere.sprite.visible = place === 'forest';
+    atmosphere.follow(engine.camera.position, viewForward);
+    // motes burn brighter as the light goes: the sun's strength stands in for the hour
+    const dark = THREE.MathUtils.clamp(1 - lighting.current.sunIntensity / 2.2, 0, 1) * (tod === 'night' || tod === 'dusk' ? 1 : 0.4);
+    atmosphere.glow.value += (2.4 + dark * 1.6 - atmosphere.glow.value) * (1 - Math.exp(-dt * 2));
+    atmosphere.night.value += ((tod === 'night' ? 1 : 0) - atmosphere.night.value) * (1 - Math.exp(-dt * 0.5));
   });
 
   let debugApi: DebugApi | null = null;
@@ -563,6 +580,26 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       },
       freeze: (on) => {
         engine.frozen = on;
+      },
+      solidsNear: (count) =>
+        valley.standables
+          .map((s) => ({ x: s.x, z: s.z, rise: standables.topAt(s.x, s.z) - valley.heightfield.heightAt(s.x, s.z) }))
+          .sort((a, b) => Math.hypot(a.x - player.position.x, a.z - player.position.z) - Math.hypot(b.x - player.position.x, b.z - player.position.z))
+          .slice(0, count),
+      trailObstacles: () => {
+        const out: { x: number; z: number; rise: number }[] = [];
+        for (let i = 0; i < TRAIL.length - 1; i++) {
+          const [ax, az] = TRAIL[i]!;
+          const [bx, bz] = TRAIL[i + 1]!;
+          const steps = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.4);
+          for (let k = 0; k <= steps; k++) {
+            const x = ax + ((bx - ax) * k) / steps;
+            const z = az + ((bz - az) * k) / steps;
+            const rise = standables.topUnder(x, z, 0.2) - valley.heightfield.heightAt(x, z);
+            if (rise > 0.35) out.push({ x, z, rise });
+          }
+        }
+        return out;
       },
       state: () => ({
         position: player.position.toArray(),

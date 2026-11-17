@@ -3,7 +3,7 @@
  * and (in the grove) the turn to glass. One material per source material, cached.
  */
 import * as THREE from 'three/webgpu';
-import { abs, cos, dot, float, hash, instanceIndex, mix, mx_noise_float, normalView, positionLocal, positionView, pow, saturate, sin, smoothstep, texture, time, vec3 } from 'three/tsl';
+import { abs, cos, dot, float, hash, instanceIndex, mix, mx_noise_float, normalView, positionLocal, positionView, positionWorld, pow, saturate, sin, smoothstep, texture, time, vec3 } from 'three/tsl';
 import type { WorldState } from '../world/WorldState';
 import type { Vec3Node } from '../core/tsl';
 
@@ -31,10 +31,19 @@ const HOLLOW_TINT = vec3(1.35, 1.62, 1.95);
 
 type ColorNode = Vec3Node;
 
-/** the Hollowing: colour drains toward a cold grey-blue (DESIGN_SYSTEM §2: desaturated ~70%) */
+/** the edge of a healing glows: warm light where the living forest meets the Hollow */
+const SEAM = vec3(0.95, 0.72, 0.36);
+
+/**
+ * The Hollowing: colour drains toward a cold grey-blue (DESIGN_SYSTEM §2: desaturated ~70%). Where a healing ring
+ * ends, a soft ember seam marks how far the forest has remembered.
+ */
 export function hollowed(color: ColorNode, world: WorldState): ColorNode {
   const lum = color.dot(vec3(0.299, 0.587, 0.114));
-  return mix(color, vec3(lum).mul(HOLLOW_TINT).add(vec3(0.03, 0.045, 0.07)), world.hollowAt().mul(0.62)) as unknown as ColorNode;
+  const healed = world.healAt(positionWorld as unknown as Vec3Node);
+  const hollow = world.hollow.mul(healed.oneMinus());
+  const seam = healed.mul(healed.oneMinus()).mul(4).mul(world.hollow);
+  return mix(color, vec3(lum).mul(HOLLOW_TINT).add(vec3(0.03, 0.045, 0.07)), hollow.mul(0.62)).add(SEAM.mul(seam).mul(lum.add(0.25)).mul(0.9)) as unknown as ColorNode;
 }
 
 function swayed(sway: Sway) {

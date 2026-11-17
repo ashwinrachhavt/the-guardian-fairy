@@ -1,7 +1,24 @@
 # Handoff
 
-**Last updated:** 2026-11-17 (P10 window, part 1).
-**State:** P10 in progress: polish that needs no outside assets is done; author text, real models and the production AI model are still open. `main` passes `pnpm check` (58 tests, 1 release-gate test skipped) and `pnpm playthrough` (25 checks).
+**Last updated:** 2026-11-17 (P10 window, part 2: map, solid rocks, atmosphere).
+**State:** on branch `feat/p10-valley-map` (not merged, not pushed). `pnpm check` passes (80 tests, 1 release-gate test skipped) and `pnpm playthrough` passes (27 checks, run with `BASE_URL=http://localhost:3110`: port 3100 was held by Docker on the author's machine, so `.claude/launch.json` has a second entry `game-3110`).
+
+## Done 2026-11-17 evening (author request: a map, real physics on rocks, a more magical forest)
+- **Valley map (M):** `ui/ValleyMap.tsx` draws the valley from `game/valleyMap.ts` (pure, tested), which reads the same layout the world is built from. Places are named as the story reaches them (`knownPlaces`), the rest is under mist; healed rings are in colour, the Hollow silver, glass trees pale. Scroll zooms, drag pans, choosing a reached place offers "Go there" (fade, `api.teleport`). `?map=all` reveals everything (for the author). A place name fades in on entering a site.
+- **Names:** `content/places.ts`, all **draft** (Claude wrote them at the author's request; the release gate lists them): Laurel Cove, Songwater Creek, The Trailhead, The River Bend, The Glass Grove, The Ford, Meadow Hollow, The Falls, The Keeper's Den, and a line for each.
+- **Solid rocks, logs and stumps:** `engine/world/Standables.ts` (pure, tested) cuts a top-surface height map from each mesh's triangles. `Player.update` now has real vertical state: walks up ledges ≤ 0.35 m, slides along taller ones, jumps onto them, falls off edges. Trunks and thickets are still walls at any height. `__sage.solidsNear(n)` and `__sage.trailObstacles()` (empty: nothing solid blocks the trail).
+- **Atmosphere:** `engine/fx/Atmosphere.ts`, one instanced sprite wrapped around the camera; each mote reads the Hollowing where it is (ember pollen and petals where alive, pale ash where hollow, fireflies at night). `hollowed()` adds an ember seam at the edge of every healing ring.
+- **Resume:** a save now resumes at its chapter's place (river bend, grove, meadow, falls), not at the trailhead. The author had continued a save in the Hollow and landed at a grey trailhead with no idea why.
+- `game/healing.ts` holds the healing radii the Director and the map share.
+- `prompts/films.md`: copy-paste generator prompts for the night film, the Dream and the Drive, from SHOT_BIBLE v2 (written by a helper agent; it lists 11 open questions for the author; its pajamas wording should be checked against the pajamas sheet).
+
+## Gaps from this window
+- No critic pass and no `pnpm shots` before/after run for these visual changes; proof is browser screenshots only.
+- Not measured with `pnpm perf`; the atmosphere adds one draw call (1,100 sprites at high tier).
+- Daytime motes are subtle; night reads well. Log and stump tops were not looked at up close.
+- The map does not show the chickadee's target or found clues.
+- DESIGN_SYSTEM and PRODUCT_SPEC were updated for the jump rule and the map (the author asked for both in chat).
+
 **Next (author-approved order, 2026-11-17):**
 1. ~~Her words into the river~~ done: `engine/fx/Words.ts` (her text in Caveat as glowing sprites, set as a page above and ahead of her, peeling off word by word onto the creek and sinking), `EngineApi.wordsTo`, 8 s before the flow returns. `scripts/river-words.ts` captures it.
 2. ~~The den echo~~ done: `game/echo.ts` picks an image from her river memory; the den's AI request carries the river memory, and the den fallback carries the echo (`DEN_ECHO_FALLBACK`, approved by the author). The playthrough asserts it.

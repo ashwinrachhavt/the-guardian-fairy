@@ -80,7 +80,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 - Damped follow, with the time constant given in seconds (never per frame). Spring-arm obstruction pull-in. Never clip through trees.
 - Gentle auto-recenter behind Sage after 2 s of no mouse input while moving.
 - **Authored shots:** each healing, the transformation, the den reveal and dawn use a scripted camera move of 3–8 s, with ease-in-out and letterbox bars. Control returns smoothly.
-- **Movement:** walk 2.4 m/s, run 5.8 m/s (Shift). Acceleration is about 0.14 s, so movement has weight and never snaps. Jump (Space): a hop of about 0.8 m lasting about 0.7 s, with take-off, fall and landing clips; it never clears an obstacle sideways. Footsteps are synced to the animation, with one on landing.
+- **Movement:** walk 2.4 m/s, run 5.8 m/s (Shift). Acceleration is about 0.14 s, so movement has weight and never snaps. Jump (Space): a hop of about 0.8 m lasting about 0.7 s, with take-off, fall and landing clips; trunks and thickets block her at any height, while rocks, logs and stumps are solid: low ones she walks up (0.35 m), taller ones she jumps onto, and she falls off their edges. Footsteps are synced to the animation, with one on landing.
 
 ## 6. Characters
 
@@ -144,6 +144,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 - Interaction prompt: a key glyph plus a verb in a soft pill near the bottom center, e.g. `E  Kneel by the water`.
 - Place names fade in at the top center for 3 s.
 - The top compass is a thin line with a chickadee icon. It shows only when guidance is active.
+- **The valley map (M):** a full-screen parchment sheet, never a minimap on the HUD. Ink and wash: `moss` greens where the forest is alive, pale `glass-200` silver where it is hollow, `rhodo-400` thickets, `creek-500` water, Sage as an ember-ringed arrow. Places not yet reached lie under parchment mist.
 - No health, no inventory, no minimap.
 
 **Menus:** a title over a live forest shot. Items are text-only, with a hover underline in `ember-300`. Settings:
@@ -218,3 +219,4 @@ Each spot is shot at its chapter time of day.
 - 2026-11-17 (P03): author asked for a snappier walk: walk 1.9 m/s, run 4.6 m/s, acceleration 0.14 s, turn rate 15. Stride sync speeds the clips up to match.
 - 2026-11-17: author asked for faster movement and a jump: walk 2.4 m/s, run 5.8 m/s, Space to jump (hop only).
 - 2026-11-17 (P10): author asked for longer hair: mid-back curls, and dark thin glasses, after the Tripo references.
+- 2026-11-17 (evening): author asked for a map, solid rocks and a more magical forest: the valley map (M), standable rocks/logs/stumps, motes in the air that follow the Hollowing (ember pollen and petals where alive, pale ash where hollow, fireflies at night), and an ember seam at the edge of every healing.
