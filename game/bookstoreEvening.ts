@@ -6,7 +6,7 @@ import { CLOSING_PROMPTS, LIGHTS_OUT_THOUGHT, OBJECTIVE, SHELVING_THOUGHTS } fro
 import { CART_STAND, CLOSING_SPOTS, DONATION_BOX, ORIGIN, RETURNS } from '@/engine/interiors/layout';
 import type { EngineApi, Zone } from './EngineApi';
 import { nextClosingStep, type ClosingStep } from './story/bookstore';
-import { RETURN_COUNT, type ClosingTask, type StoryEvent, type StoryState } from './story/state';
+import { CLOSING_TASKS, RETURN_COUNT, type ClosingTask, type StoryEvent, type StoryState } from './story/state';
 
 export type Evening = {
   api: EngineApi;
@@ -16,9 +16,18 @@ export type Evening = {
   dispatch(event: StoryEvent): boolean;
 };
 
-export const DONATION_BOX_ZONE: Zone = { id: 'donation-box', x: ORIGIN.x + DONATION_BOX.x, z: ORIGIN.z + DONATION_BOX.z + 1.0, radius: 1.5, prompt: 'Look in the donation box' };
+/** centred on the box itself, so she can reach it from any side */
+export const DONATION_BOX_ZONE: Zone = { id: 'donation-box', x: ORIGIN.x + DONATION_BOX.x, z: ORIGIN.z + DONATION_BOX.z, radius: 1.25, prompt: 'Look in the donation box' };
 const THOUGHT_SECONDS = 4.5;
 const at = (p: { x: number; z: number }) => ({ x: ORIGIN.x + p.x, z: ORIGIN.z + p.z });
+
+const closingZone = (task: ClosingTask): Zone => ({ id: `shop-${task}`, ...at(CLOSING_SPOTS[task].stand), radius: 1.0, prompt: CLOSING_PROMPTS[task] });
+const closingLeft = (state: StoryState) => CLOSING_TASKS.filter((t) => !state.closing.includes(t));
+
+/** the shop's zones for this step; closing up can happen in any order, so every task left is offered */
+function zonesFor(step: ClosingStep, state: StoryState): Zone[] {
+  return step.kind === 'close' ? closingLeft(state).map(closingZone) : [zoneFor(step)];
+}
 
 function zoneFor(step: ClosingStep): Zone {
   switch (step.kind) {
@@ -27,7 +36,7 @@ function zoneFor(step: ClosingStep): Zone {
     case 'shelve':
       return { id: 'shop-gap', ...at(RETURNS[step.book]!.stand), radius: 1.3, prompt: `Shelve ${RETURNS[step.book]!.title}` };
     case 'close':
-      return { id: `shop-${step.task}`, ...at(CLOSING_SPOTS[step.task].stand), radius: 1.0, prompt: CLOSING_PROMPTS[step.task] };
+      return closingZone(step.task);
     case 'donationBox':
       return DONATION_BOX_ZONE;
   }
@@ -35,7 +44,7 @@ function zoneFor(step: ClosingStep): Zone {
 
 function objectiveFor(step: ClosingStep, state: StoryState): string {
   if (step.kind === 'take' || step.kind === 'shelve') return OBJECTIVE.returns(state.booksShelved.length, RETURN_COUNT);
-  return step.kind === 'close' ? OBJECTIVE.close : OBJECTIVE.donationBox;
+  return step.kind === 'close' ? OBJECTIVE.close(closingLeft(state)) : OBJECTIVE.donationBox;
 }
 
 /** zones, the soft light and the objective line for whatever comes next */
@@ -48,7 +57,7 @@ export function showNextStep(evening: Evening) {
     evening.setObjective(null);
     return;
   }
-  api.setZones([zoneFor(step)]);
+  api.setZones(zonesFor(step, evening.state()));
   api.highlight(step.kind === 'take' ? { kind: 'cart' } : step.kind === 'shelve' ? { kind: 'gap', book: step.book } : step);
   api.showGrannyBook(step.kind === 'donationBox');
   evening.setObjective(objectiveFor(step, evening.state()));
@@ -71,7 +80,10 @@ export function interactInShop(evening: Evening, id: string): boolean {
   if (!step || !id.startsWith('shop-')) return false;
   if (step.kind === 'take' && id === 'shop-cart') take(evening, step.book);
   else if (step.kind === 'shelve' && id === 'shop-gap') shelve(evening, step.book);
-  else if (step.kind === 'close' && id === `shop-${step.task}`) void closeUp(evening, step.task);
+  else if (step.kind === 'close') {
+    const task = closingLeft(evening.state()).find((t) => id === `shop-${t}`);
+    if (task) void closeUp(evening, task);
+  }
   return true;
 }
 
@@ -97,8 +109,13 @@ async function closeUp(evening: Evening, task: ClosingTask) {
   const { api } = evening;
   api.closeUp(task);
   showNextStep(evening);
-  if (task !== 'lights') return;
-  // the room goes blue: the light the night film begins in
-  evening.say(LIGHTS_OUT_THOUGHT.text, THOUGHT_SECONDS);
-  await api.blendLight('shopDusk', 6);
+  if (task === 'lights') {
+    // the room goes blue: the light the night film begins in
+    evening.say(LIGHTS_OUT_THOUGHT.text, THOUGHT_SECONDS);
+    await api.blendLight('shopDusk', 6);
+  }
+  if (nextClosingStep(evening.state())?.kind !== 'donationBox') return;
+  // the shop is closed: the chickadee calls, and the camera finds the one thing still lit
+  api.feeBee();
+  await api.regard({ x: ORIGIN.x + DONATION_BOX.x, z: ORIGIN.z + DONATION_BOX.z, height: 0.6 }, 3.5);
 }

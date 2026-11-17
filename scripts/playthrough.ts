@@ -44,13 +44,15 @@ try {
     await page.waitForFunction((n) => window.__story?.().booksShelved.length === n, i + 1, { timeout: 5000 });
   }
   console.log('ok  three returned books carried and shelved');
-  for (const task of CLOSING_TASKS) {
+  // the order a player chose on the live site: sign, then the switch by the door, then the lamp at the back
+  for (const task of ['sign', 'lights', 'readingLamp'] as const satisfies readonly (typeof CLOSING_TASKS)[number][]) {
     await pressAt(CLOSING_SPOTS[task].stand.x, CLOSING_SPOTS[task].stand.z, 0, CLOSING_PROMPTS[task]);
     await page.waitForFunction((t) => window.__story?.().closing.includes(t), task, { timeout: 5000 });
   }
-  console.log('ok  the shop closed up: sign, reading lamp, lights');
+  console.log('ok  the shop closed up in any order: sign, lights, reading lamp');
   await page.waitForTimeout(6500);
-  await page.evaluate(([x, z]) => window.__sage!.place(x, z, Math.PI), [ORIGIN.x + DONATION_BOX.x, ORIGIN.z + DONATION_BOX.z + 1.0] as const);
+  // from inside the shop (the north side), not only from the door
+  await page.evaluate(([x, z]) => window.__sage!.place(x, z, Math.PI), [ORIGIN.x + DONATION_BOX.x, ORIGIN.z + DONATION_BOX.z - 0.75] as const);
   await page.getByText('Look in the donation box').waitFor({ timeout: 8000 });
   await shot('0b-donation-box');
   await page.keyboard.press('e');

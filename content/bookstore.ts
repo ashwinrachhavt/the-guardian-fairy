@@ -18,9 +18,13 @@ export const LIGHTS_OUT_THOUGHT: Thought = { status: 'approved', text: 'You woul
 
 export const OBJECTIVE = {
   returns: (shelved: number, total: number) => `Closing time · Put back the returns (${shelved} of ${total})`,
-  close: 'Closing time · Close up the shop',
+  /** what is still left to close, e.g. "Closing time · Reading lamp · Ceiling lights" */
+  close: (left: readonly ClosingTask[]) => ['Closing time', ...left.map((t) => CLOSING_NAMES[t])].join(' · '),
   donationBox: 'Something in the donation box',
 };
+
+/** how the objective line names each closing task that is still to do */
+export const CLOSING_NAMES: Record<ClosingTask, string> = { sign: 'Door sign', readingLamp: 'Reading lamp', lights: 'Ceiling lights' };
 
 /** the E prompt for each closing task */
 export const CLOSING_PROMPTS: Record<ClosingTask, string> = {
