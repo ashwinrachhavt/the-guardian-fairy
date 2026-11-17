@@ -19,14 +19,16 @@
     "perf": "tsx scripts/perf.ts",
     "character-shots": "tsx scripts/character-shots.ts",
     "character-clip": "tsx scripts/character-clip.ts",
-    "capture-shot": "tsx scripts/capture-shot.ts"
+    "capture-shot": "tsx scripts/capture-shot.ts",
+    "playthrough": "tsx scripts/playthrough.ts"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "1.1.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "three": "0.187.0"
+    "three": "0.187.0",
+    "zod": "4.6.7"
   },
   "devDependencies": {
     "@gltf-transform/core": "4.5.1",

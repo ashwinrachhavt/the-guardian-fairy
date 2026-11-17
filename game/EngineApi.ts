@@ -1,0 +1,28 @@
+/**
+ * Everything the story may ask of the engine (TECH_SPEC §3). The Director talks only through this; the engine
+ * never decides story. Durations are seconds of game time; the promises resolve when the change has finished.
+ */
+export type TimeOfDay = 'morning' | 'overcast' | 'golden' | 'dusk' | 'night' | 'dawn';
+export type HealSite = 'river' | 'grove' | 'meadow' | 'valley';
+export type OutfitName = 'forest' | 'bookstore' | 'fairy';
+export type Zone = { id: string; x: number; z: number; radius: number; prompt?: string };
+export type WorldChange = { hollow?: number; glass?: number; flowFront?: number; heal?: Partial<Record<HealSite, number>> };
+
+export type EngineApi = {
+  /** zones the player can enter; a zone with a prompt can be interacted with (E) */
+  setZones(zones: Zone[]): void;
+  onZoneEntered(handler: (id: string) => void): void;
+  onInteract(handler: (id: string) => void): void;
+  /** take or return control of Sage (journal open, authored moments) */
+  setControl(enabled: boolean): void;
+  blendLight(tod: TimeOfDay, seconds: number): Promise<void>;
+  changeWorld(change: WorldChange, seconds: number): Promise<void>;
+  wait(seconds: number): Promise<void>;
+  wear(outfit: OutfitName): void;
+  /** motes of light from Sage to a point on the ground */
+  lightTo(target: { x: number; z: number }, seconds: number): void;
+  /** petals spiralling up around Sage */
+  petalSwirl(seconds: number): void;
+  feeBee(): void;
+  teleport(spot: string): void;
+};

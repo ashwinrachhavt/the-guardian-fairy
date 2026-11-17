@@ -14,7 +14,7 @@ const size = Number(process.argv.find((a) => a.startsWith('--size='))?.slice(7) 
 
 type RGB = readonly [number, number, number];
 type Part = 'skin' | 'knit' | 'jeans' | 'top' | 'boots' | 'other';
-type Outfit = { knit: (detail: number) => RGB; top: RGB; jeans: number; boots: RGB | null };
+type Outfit = { knit: (detail: number) => RGB; top: RGB; jeans: number; boots: RGB | null; legs?: RGB };
 
 const mix = (a: RGB, b: RGB, t: number): RGB => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
@@ -23,6 +23,8 @@ const OUTFITS: Record<string, Outfit> = {
   // sage-green knit cardigan, white tee, dark jeans, brown boots
   forest: { knit: () => [138, 148, 124], top: [232, 228, 216], jeans: 1, boots: [62, 42, 30] },
   // pink-and-cream marled knit, pale pink top, mid-blue jeans
+  // stand-in for the fairy outfit until the real model exists: umber wrap, moss-green legs
+  fairy: { knit: () => [98, 70, 50], top: [150, 160, 120], jeans: 1, boots: [58, 40, 28], legs: [70, 92, 58] },
   bookstore: { knit: (d) => mix([196, 128, 140], [228, 214, 200], clamp01((d - 0.85) * 2.6)), top: [226, 186, 192], jeans: 1.55, boots: null },
 };
 
@@ -69,6 +71,7 @@ for (const [name, outfit] of Object.entries(OUTFITS)) {
     let c: RGB | null = null;
     if (part === 'knit') c = outfit.knit(detail).map((v) => v * detail) as unknown as RGB;
     else if (part === 'top') c = outfit.top.map((v) => v * (0.85 + 0.15 * detail)) as unknown as RGB;
+    else if (part === 'jeans' && outfit.legs) c = outfit.legs.map((v) => v * (0.6 + 0.4 * detail)) as unknown as RGB;
     else if (part === 'jeans' && outfit.jeans !== 1) c = [data[i]! * outfit.jeans, data[i + 1]! * outfit.jeans, data[i + 2]! * outfit.jeans * 1.1];
     else if (part === 'boots' && outfit.boots) c = outfit.boots.map((v) => v * detail) as unknown as RGB;
     if (!c) continue;

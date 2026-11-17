@@ -19,17 +19,24 @@ import { Colliders } from './world/Colliders';
 import { Player, type ClipInfo, type Ground } from './player/Player';
 import { CameraRig, type CameraWorld } from './player/CameraRig';
 import { OUTFITS, type Outfit } from './player/appearance';
+import { Tweens } from './core/Tweens';
+import { Motes } from './fx/Motes';
+import type { EngineApi, Zone } from '@/game/EngineApi';
 
 export type GameStatus =
   | { kind: 'loading'; step: string }
   | { kind: 'ready'; backend: FrameStats['backend']; tier: string; gpu: string }
   /** an authored shot is playing: the UI letterboxes and hides prompts */
   | { kind: 'cinematic'; active: boolean }
+  /** what E would do here, or null when there is nothing to do */
+  | { kind: 'prompt'; text: string | null }
   | { kind: 'error'; message: string };
 
 export type GameHandle = {
   /** present when ?debug=1 (or in dev); the React layer publishes it as window.__sage for the mounted game only */
   debug: DebugApi | null;
+  /** the story's handle on the world */
+  api: EngineApi;
   dispose(): void;
 };
 
@@ -37,6 +44,8 @@ export type DebugApi = {
   params: Params;
   spots: string[];
   teleport(spot: string): boolean;
+  /** put Sage at any point, facing a camera yaw */
+  place(x: number, z: number, yaw: number): void;
   setTimeOfDay(tod: TimeOfDay): void;
   walk(seconds: number, intent: Partial<Intent>): void;
   freeze(on: boolean): void;
@@ -60,6 +69,8 @@ export type DebugApi = {
 declare global {
   interface Window {
     __sage?: DebugApi;
+    /** the live story state (debug and the playthrough script) */
+    __story?: () => import('@/game/story/state').StoryState;
   }
 }
 
@@ -160,10 +171,75 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   };
   shots.onEnd = () => onStatus({ kind: 'cinematic', active: false });
 
+  const tweens = new Tweens();
+  const motes = new Motes();
+  engine.scene.add(motes.group);
+  let zones: Zone[] = [];
+  let inside = new Set<string>();
+  let promptZone: Zone | null = null;
+  let controlEnabled = true;
+  let zoneEntered: (id: string) => void = () => {};
+  let interacted: (id: string) => void = () => {};
+  const updateZones = () => {
+    const { x, z } = player.position;
+    const now = new Set(zones.filter((zone) => Math.hypot(x - zone.x, z - zone.z) < zone.radius).map((zone) => zone.id));
+    for (const id of now) if (!inside.has(id)) zoneEntered(id);
+    inside = now;
+    const next = (controlEnabled && !shots.active && zones.find((zone) => zone.prompt && now.has(zone.id))) || null;
+    if (next?.id !== promptZone?.id) onStatus({ kind: 'prompt', text: next?.prompt ?? null });
+    promptZone = next;
+  };
+
+  const api: EngineApi = {
+    setZones: (next) => {
+      zones = next;
+    },
+    onZoneEntered: (handler) => {
+      zoneEntered = handler;
+    },
+    onInteract: (handler) => {
+      interacted = handler;
+    },
+    setControl: (enabled) => {
+      controlEnabled = enabled;
+    },
+    blendLight: (next, seconds) => {
+      const from = { ...lighting.current };
+      tod = next;
+      return tweens.run(seconds, (k) => {
+        lighting.blend(from, next, k, engine.renderer);
+        valley.setSkyTint(lighting.current.skyColor);
+      });
+    },
+    changeWorld: (change, seconds) => {
+      const start = { hollow: world.hollow.value, glass: world.glass.value, flowFront: world.flowFront.value, heal: Object.fromEntries(HEAL_SITES.map((site) => [site, world.healRadius[site].value])) as Record<HealSite, number> };
+      const lerp = (a: number, b: number | undefined, k: number) => (b === undefined ? a : a + (b - a) * k);
+      return tweens.run(seconds, (k) => {
+        world.hollow.value = lerp(start.hollow, change.hollow, k);
+        world.glass.value = lerp(start.glass, change.glass, k);
+        world.flowFront.value = lerp(start.flowFront, change.flowFront, k);
+        for (const site of HEAL_SITES) world.healRadius[site].value = lerp(start.heal[site], change.heal?.[site], k);
+      });
+    },
+    wait: (seconds) => tweens.wait(seconds),
+    wear: (name) => wear(name),
+    lightTo: (target, seconds) => {
+      const from = player.position.clone().setY(player.position.y + 1.2);
+      motes.flow(from, new THREE.Vector3(target.x, valley.heightfield.heightAt(target.x, target.z) + 0.5, target.z), 70, seconds, 'ember');
+    },
+    petalSwirl: (seconds) => motes.swirl(() => player.position, 90, seconds, 'rhodo'),
+    feeBee: () => ambience.feeBee(),
+    teleport: (spot) => void teleport(spot),
+  };
+
   engine.onUpdate((dt) => {
-    const live = dt > 0 ? input.read(dt) : IDLE_INTENT;
+    const live = dt > 0 && controlEnabled ? input.read(dt) : (dt > 0 && input.read(dt), IDLE_INTENT);
     const directed = shots.active ? shots.update(dt) : null;
     const intent = directed?.intent ?? live;
+    tweens.update(dt);
+    motes.update(dt);
+    updateZones();
+    if (controlEnabled && promptZone && input.hit('KeyE')) interacted(promptZone.id);
     player.update(dt, intent, directed?.yaw ?? rig.yaw, ground);
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     lighting.follow(player.position);
@@ -185,6 +261,10 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       params,
       spots: Object.keys(SPOTS),
       teleport,
+      place: (x, z, yaw) => {
+        player.place(x, z, yaw, ground);
+        rig.snapBehind(yaw);
+      },
       setTimeOfDay: (next) => {
         if (!TIMES_OF_DAY.includes(next)) throw new Error(`unknown time of day ${next}`);
         tod = next;
@@ -243,6 +323,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
 
   return {
     debug: debugApi,
+    api,
     dispose() {
       input.dispose();
       ambience.dispose();

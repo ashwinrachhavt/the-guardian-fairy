@@ -72,3 +72,52 @@
 .barTop { top: 0; transform: translateY(-100%); }
 .barBottom { bottom: 0; transform: translateY(100%); }
 .barOn { transform: translateY(0); }
+
+.prompt {
+  position: absolute;
+  bottom: 2.2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 0;
+  padding: 0.5rem 1.2rem 0.5rem 0.6rem;
+  border-radius: 999px;
+  background: rgb(31 42 28 / 0.72);
+  font-size: 1.25rem;
+  pointer-events: none;
+  animation: rise 500ms var(--ease-out);
+}
+
+.key {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 6px;
+  border: 1px solid var(--ember-300);
+  color: var(--ember-300);
+  font: 600 1rem/1 ui-sans-serif, system-ui, sans-serif;
+}
+
+/* the forest's voice: no speaker name, just words over the world */
+.line {
+  position: absolute;
+  bottom: 12vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(46rem, 80vw);
+  margin: 0;
+  padding: 0.9rem 1.6rem;
+  text-align: center;
+  font-size: clamp(1.25rem, 1.9vw, 1.6rem);
+  font-style: italic;
+  line-height: 1.45;
+  background: rgb(31 42 28 / 0.6);
+  border-radius: 10px;
+  pointer-events: none;
+  animation: rise 900ms var(--ease-out);
+}
+
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }

@@ -7,7 +7,7 @@ import * as THREE from 'three/webgpu';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../core/random';
 
-export const OUTFITS = ['forest', 'bookstore'] as const;
+export const OUTFITS = ['forest', 'bookstore', 'fairy'] as const;
 export type Outfit = (typeof OUTFITS)[number];
 
 type HeadFrame = {

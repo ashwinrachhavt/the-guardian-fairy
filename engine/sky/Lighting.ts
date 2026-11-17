@@ -38,7 +38,28 @@ export class Lighting {
   }
 
   apply(tod: TimeOfDay, renderer: THREE.WebGPURenderer) {
-    const p = (this.preset = LIGHT_PRESETS[tod]);
+    this.show(LIGHT_PRESETS[tod], renderer);
+  }
+
+  /** a preset part-way between two times of day (k: 0 = from, 1 = to); the backdrop switches at the midpoint */
+  blend(from: LightPreset, to: TimeOfDay, k: number, renderer: THREE.WebGPURenderer) {
+    const b = LIGHT_PRESETS[to];
+    const n = (x: number, y: number) => x + (y - x) * k;
+    const c = (x: number, y: number) => new THREE.Color(x).lerp(new THREE.Color(y), k).getHex();
+    this.show(
+      {
+        sunElevation: n(from.sunElevation, b.sunElevation), sunAzimuth: n(from.sunAzimuth, b.sunAzimuth), sunColor: c(from.sunColor, b.sunColor),
+        sunIntensity: n(from.sunIntensity, b.sunIntensity), skyColor: c(from.skyColor, b.skyColor), groundColor: c(from.groundColor, b.groundColor),
+        hemiIntensity: n(from.hemiIntensity, b.hemiIntensity), fogColor: c(from.fogColor, b.fogColor), fogDensity: n(from.fogDensity, b.fogDensity),
+        exposure: n(from.exposure, b.exposure), turbidity: n(from.turbidity, b.turbidity), rayleigh: n(from.rayleigh, b.rayleigh),
+        backdrop: k < 0.5 ? from.backdrop : b.backdrop,
+      },
+      renderer,
+    );
+  }
+
+  private show(p: LightPreset, renderer: THREE.WebGPURenderer) {
+    this.preset = p;
     const elev = THREE.MathUtils.degToRad(p.sunElevation);
     const azim = THREE.MathUtils.degToRad(p.sunAzimuth);
     this.sunDir.set(Math.cos(elev) * Math.sin(azim), Math.sin(elev), Math.cos(elev) * Math.cos(azim));

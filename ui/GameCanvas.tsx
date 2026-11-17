@@ -1,37 +1,68 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { ForestSite } from '@/content/forest';
 import type { GameStatus } from '@/engine/game';
+import type { JournalEntry } from '@/game/Director';
 import styles from './GameCanvas.module.css';
+import { Journal } from './Journal';
+
+type JournalRequest = { site: ForestSite; resolve: (entry: JournalEntry | null) => void };
+type Line = { text: string; id: number };
 
 export function GameCanvas() {
   const stageRef = useRef<HTMLDivElement>(null);
-  const [status, setStatus] = useState<GameStatus>({ kind: 'loading', step: 'Opening the book' });
+  const [status, setStatus] = useState<Extract<GameStatus, { kind: 'loading' | 'ready' | 'error' }>>({ kind: 'loading', step: 'Opening the book' });
   const [debugLine, setDebugLine] = useState<string | null>(null);
   const [debugPublished, setDebugPublished] = useState(false);
   const [cinematic, setCinematic] = useState(false);
+  const [prompt, setPrompt] = useState<string | null>(null);
+  const [journal, setJournal] = useState<JournalRequest | null>(null);
+  const [line, setLine] = useState<Line | null>(null);
 
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
     let disposed = false;
     let dispose: (() => void) | null = null;
-    import('@/engine/game')
-      .then(({ startGame }) =>
-        startGame(stage, (s) => {
+    let lineTimer = 0;
+    const query = new URLSearchParams(window.location.search);
+    // captures and perf runs (?test=1) look at the bare world unless they ask for the story
+    const storyOn = query.get('test') !== '1' || query.get('story') === '1';
+    Promise.all([import('@/engine/game'), import('@/game/Director'), import('@/game/services'), import('@/game/story/save')])
+      .then(async ([{ startGame }, { Director }, { browserServices }, { loadStory, clearStory }]) => {
+        const handle = await startGame(stage, (s) => {
           if (disposed) return;
           if (s.kind === 'cinematic') setCinematic(s.active);
+          else if (s.kind === 'prompt') setPrompt(s.text);
           else setStatus(s);
-        }),
-      )
-      .then((handle) => {
+        });
         if (disposed) return handle.dispose();
         if (handle.debug) {
           window.__sage = handle.debug;
           setDebugPublished(true);
         }
+        if (storyOn) {
+          if (query.get('new') === '1') clearStory(window.localStorage);
+          const director = new Director(
+            loadStory(window.localStorage),
+            handle.api,
+            {
+              openJournal: (site) => new Promise((resolve) => setJournal({ site, resolve })),
+              say: (text, seconds) => {
+                setLine({ text, id: Date.now() });
+                window.clearTimeout(lineTimer);
+                lineTimer = window.setTimeout(() => setLine(null), seconds * 1000);
+              },
+            },
+            browserServices(window.localStorage, query.get('ai') !== 'off'),
+          );
+          window.__story = () => director.current;
+        }
         dispose = () => {
+          window.clearTimeout(lineTimer);
           if (window.__sage === handle.debug) delete window.__sage;
+          delete window.__story;
           handle.dispose();
         };
       })
@@ -55,6 +86,7 @@ export function GameCanvas() {
 
   const ready = status.kind === 'ready';
   const hideHud = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hud') === '0';
+  const quiet = cinematic || journal !== null;
   return (
     <div className={styles.stage} ref={stageRef}>
       <div className={`${styles.overlay} ${ready ? styles.hidden : ''}`} aria-hidden={ready}>
@@ -64,7 +96,31 @@ export function GameCanvas() {
       </div>
       <div className={`${styles.bar} ${styles.barTop} ${cinematic ? styles.barOn : ''}`} />
       <div className={`${styles.bar} ${styles.barBottom} ${cinematic ? styles.barOn : ''}`} />
-      {ready && !hideHud && !cinematic && <p className={styles.hint}>Click to look around · WASD to walk · Shift to run</p>}
+      {ready && !quiet && prompt && (
+        <p className={styles.prompt}>
+          <kbd className={styles.key}>E</kbd>
+          {prompt}
+        </p>
+      )}
+      {ready && !hideHud && !quiet && !prompt && !line && <p className={styles.hint}>Click to look around · WASD to walk · Shift to run</p>}
+      {line && (
+        <p key={line.id} className={styles.line} role="status">
+          {line.text}
+        </p>
+      )}
+      {journal && (
+        <Journal
+          site={journal.site}
+          onDone={(entry) => {
+            journal.resolve(entry);
+            // offering closes after the book's fade; "not yet" closes at once. Only this request is closed:
+            // she can reopen the journal before a delayed close lands.
+            const close = () => setJournal((current) => (current === journal ? null : current));
+            if (entry) window.setTimeout(close, 600);
+            else close();
+          }}
+        />
+      )}
       {debugLine && <div className={styles.debug}>{debugLine}</div>}
     </div>
   );
