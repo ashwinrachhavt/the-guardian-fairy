@@ -110,11 +110,11 @@ export function addCurls(frame: HeadFrame, count: number, seed = 3): THREE.Objec
 
   // below the jaw the hair lies on her neck, shoulders and back, never inside them: an ellipse around the spine
   const BODY = { top: 0.13, halfWidth: 0.17, halfDepth: 0.115, grow: 0.1 };
-  const outsideBody = (p: THREE.Vector3) => {
+  const outsideBody = (p: THREE.Vector3, lift: number) => {
     const drop = center.y - p.y;
     if (drop < BODY.top) return p;
     const d = p.clone().sub(center);
-    const widen = 1 + Math.min(1, (drop - BODY.top) / 0.25) * BODY.grow;
+    const widen = 1 + Math.min(1, (drop - BODY.top) / 0.25) * BODY.grow + lift * 4;
     const x = d.dot(frame.right) / (BODY.halfWidth * widen);
     const z = (d.dot(frame.forward) + 0.02) / (BODY.halfDepth * widen);
     const r = Math.hypot(x, z);
@@ -139,7 +139,9 @@ export function addCurls(frame: HeadFrame, count: number, seed = 3): THREE.Objec
     const back = n.z < -0.15;
     const length = fringe ? 0.05 + rand() * 0.03 : (back ? 0.36 + rand() * 0.09 : 0.26 + rand() * 0.08) + Math.max(0, n.y) * 0.06;
     const outward = new THREE.Vector3().addScaledVector(frame.right, n.x).addScaledVector(frame.forward, Math.min(n.z, 0.1)).normalize();
-    const radius = 0.009 + rand() * 0.006;
+    // each curl rides at its own depth, so the hair is a thick mass and not one shell
+    const lift = rand() * 0.07;
+    const radius = 0.011 + rand() * 0.009;
     const pitch = 0.02 + rand() * 0.01;
     const phase = rand() * Math.PI * 2;
     const samples = Math.max(8, Math.round(length / 0.013));
@@ -151,9 +153,9 @@ export function addCurls(frame: HeadFrame, count: number, seed = 3): THREE.Objec
       const t = s / samples;
       const fall = fringe
         ? frame.forward.clone().multiplyScalar(0.15).addScaledVector(outward, 0.7).addScaledVector(UP, -0.8)
-        : new THREE.Vector3(0, -1, 0).addScaledVector(outward, 0.3 * (1 - t) * (1 - t) + 0.05).addScaledVector(frame.forward, -0.9 * Math.max(0, n.z + 0.25));
+        : new THREE.Vector3(0, -1, 0).addScaledVector(outward, 0.42 * (1 - t) * (1 - t) + 0.08 + lift * 2).addScaledVector(frame.forward, -0.9 * Math.max(0, n.z + 0.25));
       fall.normalize();
-      if (s > 0) spine = outsideBody(outsideScalp(spine.clone().addScaledVector(fall, length / samples), 1.07));
+      if (s > 0) spine = outsideBody(outsideScalp(spine.clone().addScaledVector(fall, length / samples), 1.07 + lift * 4 * Math.min(1, t * 3)), lift);
       const a = new THREE.Vector3().crossVectors(fall, frame.forward).normalize();
       if (a.lengthSq() < 1e-6) a.copy(frame.right);
       spines.push({ p: spine.clone(), a, b: new THREE.Vector3().crossVectors(fall, a).normalize(), t });
