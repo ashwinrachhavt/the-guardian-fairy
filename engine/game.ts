@@ -9,9 +9,10 @@ import { Assets } from './core/assets';
 import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/params';
 import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
 import { Lighting } from './sky/Lighting';
+import { Ambience } from './audio/Ambience';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { inPlayArea, SPOTS } from './world/valley/layout';
+import { creekDistance, inPlayArea, SITES, SPOTS } from './world/valley/layout';
 import { Colliders } from './world/Colliders';
 import { Player, type ClipInfo, type Ground } from './player/Player';
 import { CameraRig, type CameraWorld } from './player/CameraRig';
@@ -35,6 +36,8 @@ export type DebugApi = {
   setTimeOfDay(tod: TimeOfDay): void;
   walk(seconds: number, intent: Partial<Intent>): void;
   freeze(on: boolean): void;
+  /** the chickadee's two-note song */
+  feeBee(): void;
   setOutfit(name: Outfit): void;
   setLook(look: WorldLook): void;
   /** raw world uniforms for tuning: hollow 0..1, glass 0..1, creek flow front (z), healing radii (m) */
@@ -92,7 +95,11 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
 
   const lighting = new Lighting(engine.scene, knobs.shadowMapSize, knobs.shadows);
   let tod: TimeOfDay = params.tod;
-  lighting.apply(tod, engine.renderer);
+  const applyLight = (next: TimeOfDay) => {
+    lighting.apply(next, engine.renderer);
+    valley.setSkyTint(lighting.current.skyColor);
+  };
+  applyLight(tod);
 
   const player = new Player(character, clipInfo, { curls: knobs.hairCurls });
   let outfit: Outfit = 'forest';
@@ -120,12 +127,22 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   teleport(params.spot && SPOTS[params.spot] ? params.spot : 'trailhead');
   engine.frozen = params.freeze;
 
+  const ambience = new Ambience();
+  player.onStep = (running) => ambience.footstep(running, creekDistance(player.position.x, player.position.z) < 2.6);
   const viewForward = new THREE.Vector3();
   engine.onUpdate((dt) => {
     const intent = dt > 0 ? input.read(dt) : IDLE_INTENT;
     player.update(dt, intent, rig.yaw, ground);
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     lighting.follow(player.position);
+    const { x, z } = player.position;
+    ambience.update({
+      creekDistance: creekDistance(x, z),
+      fallsDistance: Math.hypot(x - SITES.falls.x, z - SITES.falls.z),
+      flow: world.flowAtZ(z),
+      hollow: world.hollowAtPoint(x, z),
+      night: tod === 'night',
+    });
     engine.camera.getWorldDirection(viewForward).setY(0).normalize();
     valley.update(engine.camera.position, viewForward);
   });
@@ -139,7 +156,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       setTimeOfDay: (next) => {
         if (!TIMES_OF_DAY.includes(next)) throw new Error(`unknown time of day ${next}`);
         tod = next;
-        lighting.apply(tod, engine.renderer);
+        applyLight(tod);
       },
       walk: (seconds, intent) => {
         input.scripted = { secondsLeft: seconds, intent };
@@ -151,6 +168,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         if (values.flowFront !== undefined) world.flowFront.value = values.flowFront;
         for (const site of HEAL_SITES) if (values.heal?.[site] !== undefined) world.healRadius[site].value = values.heal[site]!;
       },
+      feeBee: () => ambience.feeBee(),
       setOutfit: (name) => {
         outfit = name;
         player.wear(outfitTextures[name]);
@@ -187,6 +205,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     debug: debugApi,
     dispose() {
       input.dispose();
+      ambience.dispose();
       assets.dispose();
       engine.dispose();
     },

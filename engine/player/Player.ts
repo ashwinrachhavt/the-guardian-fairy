@@ -38,6 +38,8 @@ export class Player {
   heading = 0;
   speed = 0;
   private phase = 0;
+  /** called on each footfall (two per stride) */
+  onStep: ((running: boolean) => void) | null = null;
   private readonly mixer: THREE.AnimationMixer;
   private readonly actions: Record<Locomotion, THREE.AnimationAction>;
   private readonly strides: { walk: number; jog: number };
@@ -136,7 +138,9 @@ export class Player {
     const running = smoothstep01((this.speed - MOVEMENT.walkSpeed) / (MOVEMENT.runSpeed - MOVEMENT.walkSpeed));
     const weights: Record<Locomotion, number> = { idle: 1 - moving, walk: moving * (1 - running), jog: moving * running };
     const stride = this.strides.walk * (1 - running) + this.strides.jog * running;
+    const before = this.phase;
     this.phase = (this.phase + (dt * this.speed) / stride) % 1;
+    if (this.speed > 0.4 && Math.floor(before * 2) !== Math.floor(this.phase * 2)) this.onStep?.(running > 0.5);
     for (const name of LOCOMOTION) {
       const a = this.actions[name];
       a.setEffectiveWeight(weights[name]);

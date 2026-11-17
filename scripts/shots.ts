@@ -13,7 +13,7 @@ const SHOTS: Shot[] = [
   { spot: 'river-bend', tod: 'morning' },
   { spot: 'glass-grove', tod: 'overcast' },
   { spot: 'meadow', tod: 'golden' },
-  { spot: 'falls', tod: 'dusk' },
+  { spot: 'falls', tod: 'golden' },
   { spot: 'trailhead', tod: 'night' },
   { spot: 'river-bend', tod: 'overcast', look: 'hollow' },
   { spot: 'glass-grove', tod: 'overcast', look: 'hollow' },

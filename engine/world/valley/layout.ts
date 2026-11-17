@@ -72,7 +72,7 @@ function noise(x: number, z: number): number {
 }
 
 export function valleyHeight(x: number, z: number): number {
-  const floor = (200 - z) * 0.045 + 9 * smoothstep(VALLEY.fallsZ, VALLEY.fallsZ - 12, z);
+  const floor = (200 - z) * 0.045 + 9 * smoothstep(VALLEY.fallsZ - 1, VALLEY.fallsZ - 6, z);
   const d = creekDistance(x, z);
   const w = halfWidth(z);
   const wall = Math.pow(smoothstep(w, w + 50, d), 1.3) * 48;

@@ -9,8 +9,9 @@ import { hollowed, SWAY, vegetationMaterial, type Sway } from '../../veg/materia
 import type { WorldState } from '../WorldState';
 import type { Circle } from '../Colliders';
 import type { Heightfield } from '../Heightfield';
+import { buildCreek } from './creek';
 import { buildTerrainMaterial } from './terrainMaterial';
-import { buildValleyHeightfield, creekDistance, creekX, scatterValley, trailDistance, VALLEY, type Placement, type PlacementKind } from './layout';
+import { buildValleyHeightfield, creekDistance, scatterValley, trailDistance, type Placement, type PlacementKind } from './layout';
 
 type TreeKind = 'poplar' | 'birch' | 'hemlock' | 'rhodo';
 type TreeAsset = { variants: string[]; lodDistances: number[]; xzStretch: number; trunkRadius: number };
@@ -40,6 +41,8 @@ export type Valley = {
   heightfield: Heightfield;
   colliders: Circle[];
   update(camera: THREE.Vector3, forward: THREE.Vector3): void;
+  /** what the water reflects at grazing angles */
+  setSkyTint(hex: number): void;
   stats(): { placements: number; kTrianglesByKind: Record<string, number> };
 };
 
@@ -49,7 +52,8 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
   const group = new THREE.Group();
   group.name = 'valley';
   const heightfield = buildValleyHeightfield();
-  group.add(await terrainMesh(heightfield, assets, world), creekWater(heightfield));
+  const creek = buildCreek(heightfield, world);
+  group.add(await terrainMesh(heightfield, assets, world), creek.group);
 
   const placements = scatterValley(knobs.density);
   const colliders: Circle[] = [];
@@ -110,6 +114,7 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
     group,
     heightfield,
     colliders,
+    setSkyTint: (hex) => void creek.skyTint.value.setHex(hex),
     update(camera, forward) {
       for (const lod of lods) lod.update(camera, forward);
     },
@@ -155,29 +160,6 @@ async function terrainMesh(hf: Heightfield, assets: Assets, world: WorldState): 
   const mesh = new THREE.Mesh(geo, await buildTerrainMaterial(assets, world));
   mesh.receiveShadow = true;
   mesh.name = 'terrain';
-  return mesh;
-}
-
-/** P03 stand-in for the creek surface: a ribbon along the creek spline. P04 replaces the material with flowing water. */
-function creekWater(hf: Heightfield): THREE.Mesh {
-  const halfWidth = 2.6;
-  const zs: number[] = [];
-  for (let z = VALLEY.zMin - 6; z <= VALLEY.zMax + 14; z += 1) zs.push(z);
-  const positions = new Float32Array(zs.length * 2 * 3);
-  const index: number[] = [];
-  zs.forEach((z, i) => {
-    const cx = creekX(z);
-    const y = hf.heightAt(cx, z) + 0.42;
-    positions.set([cx - halfWidth, y, z, cx + halfWidth, y, z], i * 6);
-    if (i > 0) index.push(i * 2 - 2, i * 2 - 1, i * 2, i * 2 - 1, i * 2 + 1, i * 2);
-  });
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-  geo.setIndex(index);
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, new THREE.MeshStandardNodeMaterial({ color: 0x3d5a5e, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
-  mesh.name = 'creek-water';
-  mesh.receiveShadow = true;
   return mesh;
 }
 

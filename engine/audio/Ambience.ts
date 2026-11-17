@@ -1,0 +1,154 @@
+/**
+ * Procedural ambience on Web Audio: no audio files. Noise beds for creek, falls and wind; synthesized bird phrases,
+ * night insects, the chickadee's two-note fee-bee, and footsteps. Recorded ambiences can replace beds later behind
+ * the same levels. The context starts on the first user gesture (browser autoplay rules).
+ */
+import { ambienceLevels, type Surroundings } from './mix';
+
+type Bed = { gain: GainNode };
+
+export class Ambience {
+  private ctx: AudioContext | null = null;
+  private master!: GainNode;
+  private world!: BiquadFilterNode;
+  private beds!: Record<'creek' | 'falls' | 'wind' | 'insects', Bed>;
+  private birdLevel = 0;
+  private nextBird = 0;
+  private readonly abort = new AbortController();
+  volume = 0.8;
+
+  constructor() {
+    const start = () => this.start();
+    window.addEventListener('pointerdown', start, { once: true, signal: this.abort.signal });
+    window.addEventListener('keydown', start, { once: true, signal: this.abort.signal });
+  }
+
+  private start() {
+    if (this.ctx) return;
+    const ctx = (this.ctx = new AudioContext());
+    this.master = ctx.createGain();
+    this.master.gain.value = this.volume;
+    this.master.connect(ctx.destination);
+    this.world = ctx.createBiquadFilter();
+    this.world.type = 'lowpass';
+    this.world.frequency.value = 18000;
+    this.world.connect(this.master);
+    const noise = this.noiseBuffer(ctx);
+    this.beds = {
+      creek: this.bed(noise, [['bandpass', 1400, 0.6], ['highpass', 500, 0.7]]),
+      falls: this.bed(noise, [['lowpass', 900, 0.5]]),
+      wind: this.bed(noise, [['lowpass', 380, 0.4]]),
+      insects: this.bed(noise, [['bandpass', 5200, 14]]),
+    };
+    // slow gusts on the wind bed
+    const lfo = ctx.createOscillator();
+    const depth = ctx.createGain();
+    lfo.frequency.value = 0.07;
+    depth.gain.value = 0.04;
+    lfo.connect(depth).connect(this.beds.wind.gain.gain);
+    lfo.start();
+  }
+
+  private noiseBuffer(ctx: AudioContext): AudioBuffer {
+    const buffer = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    return buffer;
+  }
+
+  private bed(noise: AudioBuffer, filters: [BiquadFilterType, number, number][]): Bed {
+    const ctx = this.ctx!;
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    src.loop = true;
+    src.playbackRate.value = 0.9 + Math.random() * 0.2;
+    let node: AudioNode = src;
+    for (const [type, hz, q] of filters) {
+      const f = ctx.createBiquadFilter();
+      f.type = type;
+      f.frequency.value = hz;
+      f.Q.value = q;
+      node.connect(f);
+      node = f;
+    }
+    const gain = ctx.createGain();
+    gain.gain.value = 0;
+    node.connect(gain).connect(this.world);
+    src.start();
+    return { gain };
+  }
+
+  /** call every frame with where she stands */
+  update(s: Surroundings) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const levels = ambienceLevels(s);
+    const t = ctx.currentTime;
+    for (const key of ['creek', 'falls', 'wind', 'insects'] as const) this.beds[key].gain.gain.setTargetAtTime(levels[key], t, 0.4);
+    this.world.frequency.setTargetAtTime(levels.lowpassHz, t, 0.6);
+    this.master.gain.setTargetAtTime(this.volume, t, 0.1);
+    this.birdLevel = levels.birds;
+    if (t >= this.nextBird) {
+      this.nextBird = t + 1.5 + Math.random() * 5;
+      if (this.birdLevel > 0.02) this.birdPhrase(this.birdLevel);
+    }
+  }
+
+  /** one whistled note: a sine that glides between two pitches */
+  private whistle(at: number, seconds: number, fromHz: number, toHz: number, level: number, pan = 0) {
+    const ctx = this.ctx!;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    const panner = ctx.createStereoPanner();
+    panner.pan.value = pan;
+    osc.frequency.setValueAtTime(fromHz, at);
+    osc.frequency.exponentialRampToValueAtTime(toHz, at + seconds);
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0005, at + seconds);
+    osc.connect(gain).connect(panner).connect(this.world);
+    osc.start(at);
+    osc.stop(at + seconds + 0.05);
+  }
+
+  private birdPhrase(level: number) {
+    const t = this.ctx!.currentTime + 0.05;
+    const base = 2400 + Math.random() * 2200;
+    const pan = Math.random() * 1.6 - 0.8;
+    const notes = 2 + Math.floor(Math.random() * 4);
+    for (let i = 0; i < notes; i++) this.whistle(t + i * 0.13, 0.09, base * (1 + Math.random() * 0.25), base * (0.85 + Math.random() * 0.3), level * 0.06, pan);
+  }
+
+  /** the Carolina chickadee's song and the opening of Granny's motif: two clear notes, the second a whole tone lower */
+  feeBee() {
+    if (!this.ctx) return;
+    const t = this.ctx.currentTime + 0.05;
+    this.whistle(t, 0.42, 3950, 3900, 0.11, 0.2);
+    this.whistle(t + 0.52, 0.48, 3500, 3440, 0.1, 0.2);
+  }
+
+  footstep(running: boolean, onWater: boolean) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    const src = ctx.createBufferSource();
+    const length = Math.floor(ctx.sampleRate * 0.09);
+    const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / length) ** 2;
+    src.buffer = buffer;
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = onWater ? 2600 : 700 + Math.random() * 500;
+    filter.Q.value = 0.8;
+    const gain = ctx.createGain();
+    gain.gain.value = (running ? 0.2 : 0.12) * (0.8 + Math.random() * 0.4);
+    src.connect(filter).connect(gain).connect(this.world);
+    src.start(t);
+  }
+
+  dispose() {
+    this.abort.abort();
+    void this.ctx?.close();
+  }
+}

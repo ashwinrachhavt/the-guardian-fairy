@@ -62,6 +62,21 @@ export class WorldState {
     return this.glass.mul(inGrove).mul(this.healAt(p).oneMinus()) as unknown as Node;
   }
 
+  /** CPU mirrors of the shader rules, for audio and game logic */
+  hollowAtPoint(x: number, z: number): number {
+    let healed = 0;
+    for (const site of HEAL_SITES) {
+      const c = HEAL_CENTERS[site];
+      const r = this.healRadius[site].value;
+      healed = Math.max(healed, 1 - THREE.MathUtils.smoothstep(Math.hypot(x - c.x, z - c.y), r - RING, r));
+    }
+    return this.hollow.value * (1 - healed);
+  }
+
+  flowAtZ(z: number): number {
+    return 1 - THREE.MathUtils.smoothstep(z, this.flowFront.value - 10, this.flowFront.value + 10);
+  }
+
   /** jump to a look (debug, shots); the Director tweens these in play */
   setLook(look: WorldLook) {
     const healed = look === 'restored' ? HEALED_RADIUS : 0;

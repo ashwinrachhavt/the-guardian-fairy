@@ -1,0 +1,136 @@
+/**
+ * The creek and the falls (DESIGN_SYSTEM §2). One flow value per point decides everything: 0 is the Hollowing's
+ * still, dark mirror with no ripples; 1 is running water with foam. Flow returns upstream first and travels down the
+ * valley as WorldState.flowFront advances toward +z.
+ */
+import * as THREE from 'three/webgpu';
+import { attribute, bumpMap, dot, float, mix, mx_fractal_noise_float, normalView, positionView, positionWorld, pow, saturate, smoothstep, time, uniform, uv, vec3 } from 'three/tsl';
+import type { Heightfield } from '../Heightfield';
+import type { WorldState } from '../WorldState';
+import { hollowed } from '../../veg/materials';
+import type { Vec3Node } from '../../core/tsl';
+import { creekX, VALLEY } from './layout';
+
+const HALF_WIDTH = 3.1;
+const WATER_ABOVE_BED = 0.42;
+/** the falls: water leaves the upper ledge at the lip and lands in the pool */
+export const FALLS_LIP_Z = VALLEY.fallsZ - 7;
+export const FALLS_POOL_Z = VALLEY.fallsZ + 1.5;
+
+export type Creek = { group: THREE.Group; skyTint: THREE.UniformNode<'color', THREE.Color> };
+
+/** 0..1 running water at this world z */
+const flowAt = (world: WorldState) => smoothstep(world.flowFront.add(10), world.flowFront.sub(10), positionWorld.z);
+
+function waterMaterial(world: WorldState, skyTint: Creek['skyTint']): THREE.MeshStandardNodeMaterial {
+  const along = attribute('along', 'float');
+  const across = attribute('across', 'float');
+  const flow = flowAt(world);
+  const drift = along.sub(time.mul(1.8).mul(flow));
+  const ripples = mx_fractal_noise_float(vec3(across.mul(1.3), drift.mul(0.55), time.mul(0.35).mul(flow)), 3, 2, 0.5);
+  const edge = across.abs().div(HALF_WIDTH);
+  const facing = saturate(dot(normalView, positionView.normalize().negate()));
+  const fresnel = pow(facing.oneMinus(), 5).mul(0.55);
+  const foam = smoothstep(0.3, 0.55, ripples).mul(flow).mul(smoothstep(0.45, 1, edge).mul(0.7).add(0.18));
+  // running: green-brown creek water, darker in the troughs; still: a near-black mirror
+  const running = mix(vec3(0.03, 0.055, 0.05), vec3(0.07, 0.11, 0.09), ripples.mul(0.5).add(0.5));
+  const body = mix(vec3(0.015, 0.025, 0.03), running, flow);
+  const surface = mix(mix(body, skyTint, fresnel), vec3(0.85, 0.9, 0.9), foam);
+  const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
+  m.colorNode = hollowed(surface as unknown as Vec3Node, world);
+  m.normalNode = bumpMap(ripples.mul(flow), float(0.9));
+  m.roughnessNode = mix(float(0.02), float(0.14), flow);
+  m.metalnessNode = float(0.1);
+  // still water is a nearly opaque dark mirror; running water shows the bed at its edges
+  m.opacityNode = mix(float(0.96), float(0.72), flow).add(foam.mul(0.3)).sub(smoothstep(0.7, 1, edge).mul(0.55));
+  return m;
+}
+
+/** a strip mesh from rows of points; every vertex carries `along` and `across` for the shaders */
+function strip(rows: { center: THREE.Vector3; along: number }[], offsets: number[]): THREE.BufferGeometry {
+  const positions: number[] = [];
+  const along: number[] = [];
+  const across: number[] = [];
+  const index: number[] = [];
+  const n = offsets.length;
+  rows.forEach((row, r) => {
+    for (const o of offsets) {
+      positions.push(row.center.x + o, row.center.y, row.center.z);
+      along.push(row.along);
+      across.push(o);
+    }
+    if (r === 0) return;
+    for (let c = 0; c < n - 1; c++) {
+      const a = (r - 1) * n + c;
+      const b = r * n + c;
+      index.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('along', new THREE.Float32BufferAttribute(along, 1));
+  geo.setAttribute('across', new THREE.Float32BufferAttribute(across, 1));
+  geo.setIndex(index);
+  geo.computeVertexNormals();
+  return geo;
+}
+
+function ribbon(hf: Heightfield, zFrom: number, zTo: number): THREE.BufferGeometry {
+  const rows: { center: THREE.Vector3; along: number }[] = [];
+  for (let z = zFrom; z <= zTo; z += 1) {
+    const cx = creekX(z);
+    rows.push({ center: new THREE.Vector3(cx, hf.heightAt(cx, z) + WATER_ABOVE_BED, z), along: z });
+  }
+  return strip(rows, [-1, -0.5, 0, 0.5, 1].map((c) => c * HALF_WIDTH));
+}
+
+function fallsSheet(hf: Heightfield, world: WorldState): THREE.Mesh {
+  const lipX = creekX(FALLS_LIP_Z);
+  const poolX = creekX(FALLS_POOL_Z);
+  const top = hf.heightAt(lipX, FALLS_LIP_Z) + WATER_ABOVE_BED;
+  const bottom = hf.heightAt(poolX, FALLS_POOL_Z) + WATER_ABOVE_BED;
+  const arc = new THREE.QuadraticBezierCurve3(new THREE.Vector3(lipX, top, FALLS_LIP_Z), new THREE.Vector3((lipX + poolX) / 2, top + 0.2, FALLS_POOL_Z - 1), new THREE.Vector3(poolX, bottom, FALLS_POOL_Z));
+  const steps = 24;
+  const rows = Array.from({ length: steps + 1 }, (_, i) => ({ center: arc.getPoint(i / steps), along: i / steps }));
+  const x = attribute('across', 'float');
+  const flow = flowAt(world);
+  const streaks = mx_fractal_noise_float(vec3(x.mul(4), attribute('along', 'float').mul(2.5).sub(time.mul(2.2)), 0), 3, 2, 0.5);
+  const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.3 });
+  m.colorNode = hollowed(vec3(0.82, 0.88, 0.9) as unknown as Vec3Node, world);
+  m.emissiveNode = vec3(0.1, 0.12, 0.13).mul(flow);
+  m.opacityNode = smoothstep(-0.15, 0.45, streaks).mul(0.9).mul(smoothstep(2.4, 1.4, x.abs())).mul(flow);
+  const mesh = new THREE.Mesh(strip(rows, [-2.4, -1.2, 0, 1.2, 2.4]), m);
+  mesh.name = 'falls';
+  return mesh;
+}
+
+function mist(hf: Heightfield, world: WorldState): THREE.Group {
+  const group = new THREE.Group();
+  group.name = 'falls-mist';
+  const cx = creekX(FALLS_POOL_Z);
+  const y = hf.heightAt(cx, FALLS_POOL_Z) + 0.8;
+  const m = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
+  const soft = uv().sub(0.5).length().mul(2).oneMinus().clamp(0, 1);
+  m.colorNode = vec3(0.92, 0.94, 0.95);
+  m.opacityNode = soft.mul(soft).mul(0.2).mul(flowAt(world));
+  for (let i = 0; i < 7; i++) {
+    const s = new THREE.Sprite(m);
+    s.position.set(cx + (i - 3) * 0.9, y + (i % 3) * 0.6, FALLS_POOL_Z + (i % 2) * 1.4);
+    s.scale.setScalar(3.5 + (i % 3));
+    group.add(s);
+  }
+  return group;
+}
+
+export function buildCreek(hf: Heightfield, world: WorldState): Creek {
+  const skyTint = uniform(new THREE.Color(0xc9cdbf));
+  const material = waterMaterial(world, skyTint);
+  const lower = new THREE.Mesh(ribbon(hf, FALLS_POOL_Z - 1, VALLEY.zMax + 14), material);
+  const upper = new THREE.Mesh(ribbon(hf, VALLEY.zMin - 40, FALLS_LIP_Z + 0.5), material);
+  lower.receiveShadow = upper.receiveShadow = true;
+  lower.name = 'creek';
+  upper.name = 'creek-upper';
+  const group = new THREE.Group();
+  group.add(lower, upper, fallsSheet(hf, world), mist(hf, world));
+  return { group, skyTint };
+}
