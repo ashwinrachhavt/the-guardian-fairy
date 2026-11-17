@@ -1,5 +1,5 @@
 /** Story state: the single source of truth for where the player is in the tale (TECH_SPEC §4). No three.js here. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 
 export type Chapter = 'bookstore' | 'river' | 'grove' | 'meadow' | 'keeper' | 'dawn' | 'end';
 /** Chapter 4: follow the trail, reach the den, offer the second memory */
@@ -17,8 +17,12 @@ export type Memory = { site: 'river' | 'den'; sense: Sense | null; text: string;
 export type StoryState = {
   saveVersion: typeof SAVE_VERSION;
   chapter: Chapter;
+  /** the bookstore: the returned book (0..2) she is carrying, if any */
+  bookInHand: number | null;
   /** the bookstore: which returned books (0..2) are back on their shelves */
   booksShelved: number[];
+  /** the bookstore: closing-up tasks done so far */
+  closing: ClosingTask[];
   /** the beat inside the current chapter; only Chapter 1 is modelled so far */
   riverBeat: RiverBeat;
   outfit: 'forest' | 'fairy';
@@ -38,7 +42,9 @@ export type StoryState = {
 export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): StoryState => ({
   saveVersion: SAVE_VERSION,
   chapter: start === 'bookstore' ? 'bookstore' : 'river',
+  bookInHand: null,
   booksShelved: [],
+  closing: [],
   riverBeat: 'arriving',
   outfit: 'forest',
   pagesFound: [],
@@ -50,9 +56,14 @@ export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): Story
 });
 
 export const RETURN_COUNT = 3;
+/** after the returns are away: the door sign, the reading lamp, the ceiling lights (in the order they are offered) */
+export const CLOSING_TASKS = ['sign', 'readingLamp', 'lights'] as const;
+export type ClosingTask = (typeof CLOSING_TASKS)[number];
 
 export type StoryEvent =
+  | { type: 'BOOK_TAKEN'; book: number }
   | { type: 'BOOK_SHELVED'; book: number }
+  | { type: 'CLOSING_DONE'; task: ClosingTask }
   | { type: 'GRANNY_BOOK_FOUND' }
   | { type: 'ILLUSION_BROKEN' }
   | { type: 'JOURNAL_OPENED' }

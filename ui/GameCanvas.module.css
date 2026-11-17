@@ -101,6 +101,24 @@
   font: 600 1rem/1 ui-sans-serif, system-ui, sans-serif;
 }
 
+/* what to do next, quietly, at the top: never more than one line */
+.objective {
+  position: absolute;
+  top: 1.4rem;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.35rem 1.1rem;
+  border-radius: 999px;
+  background: rgb(31 42 28 / 0.55);
+  font-family: var(--font-display, inherit);
+  font-size: 1.15rem;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: rise 600ms var(--ease-out);
+}
+
 /* the forest's voice: no speaker name, just words over the world */
 .line {
   position: absolute;

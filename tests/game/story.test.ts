@@ -1,26 +1,45 @@
 import { describe, expect, it } from 'vitest';
 import { reduce } from '@/game/story/reducer';
 import { loadStory, saveStory } from '@/game/story/save';
-import { initialState, type Memory, type StoryEvent } from '@/game/story/state';
+import { CLOSING_TASKS, initialState, type Memory, type StoryEvent } from '@/game/story/state';
+import { nextClosingStep } from '@/game/story/bookstore';
 
 const memory: Memory = { site: 'river', sense: 'sound', text: 'the creek behind the house', reply: 'We remember.', at: '2026-11-17T00:00:00Z' };
 const play = (events: StoryEvent[]) => events.reduce(reduce, initialState('forest'));
 const toOffering: StoryEvent[] = [{ type: 'ILLUSION_BROKEN' }, { type: 'JOURNAL_OPENED' }];
 
 describe('story reducer, the bookstore', () => {
-  const shelve = (books: number[]) => books.map((book): StoryEvent => ({ type: 'BOOK_SHELVED', book })).reduce(reduce, initialState());
+  const run = (events: StoryEvent[]) => events.reduce(reduce, initialState());
+  const carry = (book: number): StoryEvent[] => [{ type: 'BOOK_TAKEN', book }, { type: 'BOOK_SHELVED', book }];
+  const allBooks = [...carry(0), ...carry(1), ...carry(2)];
+  const allClosed: StoryEvent[] = CLOSING_TASKS.map((task) => ({ type: 'CLOSING_DONE', task }));
 
-  it('starts a new story in the bookstore', () => {
-    expect(initialState().chapter).toBe('bookstore');
+  it('starts a new story in the bookstore with empty hands', () => {
+    expect(initialState()).toMatchObject({ chapter: 'bookstore', bookInHand: null, booksShelved: [], closing: [] });
   });
 
-  it('shelves each returned book once, in any order', () => {
-    expect(shelve([2, 0, 2, 5, -1]).booksShelved).toEqual([2, 0]);
+  it('carries one book at a time and shelves only the book in her hands', () => {
+    expect(run([{ type: 'BOOK_TAKEN', book: 1 }]).bookInHand).toBe(1);
+    expect(run([{ type: 'BOOK_TAKEN', book: 1 }, { type: 'BOOK_TAKEN', book: 2 }]).bookInHand).toBe(1);
+    expect(run([{ type: 'BOOK_SHELVED', book: 0 }]).booksShelved).toEqual([]);
+    expect(run([{ type: 'BOOK_TAKEN', book: 1 }, { type: 'BOOK_SHELVED', book: 0 }]).booksShelved).toEqual([]);
+    expect(run([...carry(2), ...carry(0), ...carry(2), { type: 'BOOK_TAKEN', book: 5 }])).toMatchObject({ booksShelved: [2, 0], bookInHand: null });
   });
 
-  it('lets her find Granny\'s book only after all three are shelved, and then the forest begins', () => {
-    expect(reduce(shelve([0, 1]), { type: 'GRANNY_BOOK_FOUND' }).chapter).toBe('bookstore');
-    expect(reduce(shelve([0, 1, 2]), { type: 'GRANNY_BOOK_FOUND' })).toMatchObject({ chapter: 'river', riverBeat: 'arriving' });
+  it('closes the shop only once the returns are away, each task once', () => {
+    expect(run([{ type: 'CLOSING_DONE', task: 'sign' }]).closing).toEqual([]);
+    expect(run([...allBooks, { type: 'CLOSING_DONE', task: 'lights' }, { type: 'CLOSING_DONE', task: 'lights' }]).closing).toEqual(['lights']);
+  });
+
+  it('lets her find Granny\'s book only when the shop is closed, and then the forest begins', () => {
+    expect(reduce(run(allBooks), { type: 'GRANNY_BOOK_FOUND' }).chapter).toBe('bookstore');
+    expect(reduce(run([...allBooks, ...allClosed]), { type: 'GRANNY_BOOK_FOUND' })).toMatchObject({ chapter: 'river', riverBeat: 'arriving' });
+  });
+
+  it('always names one next step, in the order the evening goes', () => {
+    const steps = [initialState(), run([{ type: 'BOOK_TAKEN', book: 0 }]), run(allBooks), run([...allBooks, ...allClosed])].map(nextClosingStep);
+    expect(steps).toEqual([{ kind: 'take', book: 0 }, { kind: 'shelve', book: 0 }, { kind: 'close', task: CLOSING_TASKS[0] }, { kind: 'donationBox' }]);
+    expect(nextClosingStep(reduce(run([...allBooks, ...allClosed]), { type: 'GRANNY_BOOK_FOUND' }))).toBeNull();
   });
 });
 
@@ -118,6 +137,14 @@ describe('save', () => {
     expect(loadStory(s)).toEqual(initialState());
     s.setItem('sage.story', JSON.stringify({ saveVersion: 1, memories: [], pagesFound: [] }));
     expect(loadStory(s)).toEqual(initialState());
+  });
+
+  it('migrates a version 2 save, and puts a book she was carrying back on the cart', () => {
+    const s = store();
+    s.setItem('sage.story', JSON.stringify({ ...initialState(), saveVersion: 2, closing: undefined, bookInHand: undefined, booksShelved: [0] }));
+    expect(loadStory(s)).toMatchObject({ saveVersion: 3, booksShelved: [0], closing: [], bookInHand: null });
+    saveStory(s, [{ type: 'BOOK_TAKEN', book: 1 } as const].reduce(reduce, initialState()));
+    expect(loadStory(s).bookInHand).toBeNull();
   });
 
   it('resumes a reload mid-offering at the revealed river, and mid-healing after the memory is kept', () => {

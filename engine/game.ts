@@ -293,7 +293,10 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         chickadee.hide();
       }
     },
-    shelveBook: (index) => bookstore.shelve(index),
+    takeBook: (index) => bookstore.takeBook(index),
+    shelveBook: (index, instant) => bookstore.shelve(index, instant),
+    closeUp: (task, instant) => bookstore.closeUp(task, instant),
+    highlight: (target) => bookstore.highlight(target),
     showGrannyBook: (visible) => bookstore.setGrannyBook(visible),
     chickadeeAtWindow: () => {
       chickadee.perchAt(new THREE.Vector3(ORIGIN.x + WINDOW_SILL.x, ORIGIN.y + WINDOW_SILL.y, ORIGIN.z + WINDOW_SILL.z));
@@ -430,7 +433,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     chickadee.update(dt, player.position);
     animals.update(dt);
     den.update(dt);
-    bookstore.update(dt);
+    bookstore.update(dt, { x: player.position.x, y: player.position.y, z: player.position.z, heading: player.heading });
     // lantern: warm light at her side, brighter as she nears the next sign
     const near = lanternTarget ? Math.max(0, 1 - Math.hypot(player.position.x - lanternTarget.x, player.position.z - lanternTarget.z) / 14) : 0;
     const wantLantern = lanternOn ? 2.4 + near * near * 7 + Math.sin(engine.elapsed * 11) * 0.12 : 0;

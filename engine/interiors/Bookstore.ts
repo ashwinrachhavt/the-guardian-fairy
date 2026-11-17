@@ -5,69 +5,11 @@
  */
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../core/random';
+import { BOOK_COLORS, box, PLASTER, SHELF_HEIGHTS, std, titledBook, titleTexture, titleTextureCard, WOOD, WOOD_DARK } from './shopMeshes';
+import { buildClosingProps, type ShopLamp } from './closingUp';
+import type { ClosingTask } from '@/game/story/state';
+import type { ShopTarget } from '@/game/EngineApi';
 import { ARMCHAIR, AUSTEN, BOOKCASES, CASE_DEPTH, COUNTER, DISPLAY_TABLE, DONATION_BOX, ORIGIN, RETURNS, ROOM, STAFF_PICK, WINDOWS, type Bookcase, type Rect } from './layout';
-
-const WOOD = 0x5a3d28;
-const WOOD_DARK = 0x3e2a1c;
-const PLASTER = 0xe9dfca;
-const SHELF_HEIGHTS = [0.22, 0.62, 1.02, 1.42, 1.82, 2.22];
-const BOOK_COLORS = [0x6b2d2a, 0x2f4a3a, 0x283a5a, 0x7a5a2a, 0x4a2f4a, 0x8a7a5a, 0x3a3a3a, 0x9a4a3a, 0x556b4a, 0xb9a47a, 0x2d5560, 0x70384a];
-
-const std = (color: number, roughness = 0.8) => new THREE.MeshStandardNodeMaterial({ color, roughness });
-
-function box(w: number, h: number, d: number, material: THREE.Material, x: number, y: number, z: number, shadow = true): THREE.Mesh {
-  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
-  m.position.set(x, y, z);
-  m.castShadow = shadow;
-  m.receiveShadow = true;
-  return m;
-}
-
-/** a book's spine or cover drawn on a canvas: real titles, generic design */
-function titleTexture(title: string, author: string | null, bg: string, fg: string, cover: boolean): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = cover ? 512 : 128;
-  canvas.height = cover ? 768 : 768;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = bg;
-  g.fillRect(0, 0, canvas.width, canvas.height);
-  g.strokeStyle = fg;
-  g.lineWidth = cover ? 6 : 3;
-  g.strokeRect(cover ? 28 : 10, cover ? 28 : 16, canvas.width - (cover ? 56 : 20), canvas.height - (cover ? 56 : 32));
-  g.fillStyle = fg;
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  if (cover) {
-    const words = title.split(' ');
-    g.font = '600 64px Georgia, serif';
-    words.forEach((w, i) => g.fillText(w, 256, 250 + i * 78));
-    g.font = 'italic 34px Georgia, serif';
-    if (author) g.fillText(author, 256, 640);
-  } else {
-    g.translate(64, 384);
-    g.rotate(Math.PI / 2);
-    g.font = `600 ${title.length > 18 ? 44 : 54}px Georgia, serif`;
-    g.fillText(title, 0, 4);
-  }
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-
-const SPINE_STYLES: [string, string][] = [['#6b2d2a', '#e9d7a8'], ['#2f4a3a', '#e9d7a8'], ['#283a5a', '#e6e0cc'], ['#7a5a2a', '#f3e8c8'], ['#4a2f4a', '#e9d7a8'], ['#22302a', '#d8c690']];
-
-/** a titled book standing on a shelf, spine toward `face` */
-function titledBook(title: string, style: number, face: Bookcase['face']): THREE.Mesh {
-  const [bg, fg] = SPINE_STYLES[style % SPINE_STYLES.length]!;
-  const spine = new THREE.MeshStandardNodeMaterial({ map: titleTexture(title, null, bg, fg, false), roughness: 0.7 });
-  const plain = std(new THREE.Color(bg).getHex(), 0.7);
-  // box: x = thickness, y = height, z = depth; +z face is the spine
-  const m = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.3, 0.2), [plain, plain, plain, plain, spine, plain]);
-  m.rotation.y = { 'z+': 0, 'z-': Math.PI, 'x+': Math.PI / 2, 'x-': -Math.PI / 2 }[face];
-  m.castShadow = true;
-  return m;
-}
 
 function bookcase(group: THREE.Group, c: Bookcase, rand: () => number, books: { matrix: THREE.Matrix4; color: THREE.Color }[]) {
   const r = c.rect;
@@ -115,13 +57,19 @@ function bookcase(group: THREE.Group, c: Bookcase, rand: () => number, books: { 
   }
 }
 
+/** where Sage's hands are, in world space, for the book she carries */
+export type Hand = { x: number; y: number; z: number; heading: number };
+
 export type Bookstore = {
   group: THREE.Group;
+  takeBook(index: number): void;
   /** slide a returned book into its gap on the shelf */
-  shelve(index: number): void;
+  shelve(index: number, instant?: boolean): void;
+  closeUp(task: ClosingTask, instant?: boolean): void;
+  highlight(target: ShopTarget | null): void;
   /** show or hide Granny's book on top of the donation box */
   setGrannyBook(visible: boolean): void;
-  update(dt: number): void;
+  update(dt: number, hand: Hand): void;
 };
 
 export function buildBookstore(): Bookstore {
@@ -185,8 +133,7 @@ export function buildBookstore(): Bookstore {
   shelfBooks.castShadow = shelfBooks.receiveShadow = true;
   group.add(shelfBooks);
 
-  // Austen at eye level beside each return spot, and the three books that go back
-  const returned: { mesh: THREE.Mesh; from: THREE.Vector3; to: THREE.Vector3; t: number; moving: boolean }[] = [];
+  // Austen at eye level beside each return spot; the gap between them waits for the returned book
   RETURNS.forEach((r, i) => {
     const c = BOOKCASES[[0, 3, 1][i]!]!;
     const alongX = c.face.startsWith('z');
@@ -202,18 +149,6 @@ export function buildBookstore(): Bookstore {
       if (c.face === 'z+') b.position.z -= inset;
       group.add(b);
     });
-    const book = titledBook(r.title, i + 3, c.face);
-    const to = new THREE.Vector3(r.shelf.x, r.shelf.y + 0.15, r.shelf.z);
-    const inset = CASE_DEPTH / 2 - 0.02;
-    if (c.face === 'x+') to.x -= inset;
-    if (c.face === 'x-') to.x += inset;
-    if (c.face === 'z+') to.z -= inset;
-    // they wait in a stack on the counter
-    const start = new THREE.Vector3((COUNTER.x0 + COUNTER.x1) / 2 - 0.5, 1.0 + i * 0.055, (COUNTER.z0 + COUNTER.z1) / 2);
-    book.position.copy(start);
-    book.rotation.set(Math.PI / 2, 0, 0.2 * i);
-    group.add(book);
-    returned.push({ mesh: book, from: start, to, t: 0, moving: false });
   });
 
   // counter, till lamp, donation box with Granny's book on top
@@ -247,16 +182,17 @@ export function buildBookstore(): Bookstore {
   const ax = (ac.x0 + ac.x1) / 2;
   const az = (ac.z0 + ac.z1) / 2;
   group.add(box(0.9, 0.42, 0.85, std(0x6a4a3a, 0.95), ax, 0.21, az), box(0.9, 0.62, 0.2, std(0x6a4a3a, 0.95), ax, 0.7, az - 0.35), box(0.7, 0.03, 0.6, std(0xb8607a, 0.95), ax, 0.44, az + 0.05, false));
-  const lamps: THREE.PointLight[] = [];
+  const lamps: ShopLamp[] = [];
   for (const [x, y, z] of [[ax - 0.9, 1.45, az], [-2.7, 1.5, 3.9], [-1.5, 2.7, -1.5], [2.6, 2.7, 3.2]] as const) {
-    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.2, 14, 1, true), new THREE.MeshStandardNodeMaterial({ color: 0xf2d9a0, emissive: 0xf2b866, emissiveIntensity: 1.3, side: THREE.DoubleSide }));
+    const shadeMaterial = new THREE.MeshStandardNodeMaterial({ color: 0xf2d9a0, emissive: 0xf2b866, emissiveIntensity: 1.3, side: THREE.DoubleSide });
+    const shade = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.2, 14, 1, true), shadeMaterial);
     shade.position.set(x, y, z);
     group.add(shade);
     if (y < 2) group.add(box(0.03, y - 0.1, 0.03, std(0x2a2018), x, (y - 0.1) / 2, z, false));
     const light = new THREE.PointLight(0xffc98a, 5, 7.5, 1.6);
     light.position.set(x, y - 0.1, z);
     group.add(light);
-    lamps.push(light);
+    lamps.push({ light, shade: shadeMaterial, level: 1, target: 1 });
   }
   for (const [x, z] of [[3.9, -5.3], [-3.9, 5.3]] as const) {
     group.add(box(0.3, 0.3, 0.3, std(0x9a5a3a), x, 0.15, z));
@@ -266,48 +202,27 @@ export function buildBookstore(): Bookstore {
     group.add(leaves);
   }
 
+  const props = buildClosingProps(group, lamps);
   let time = 0;
   return {
     group,
-    shelve(index) {
-      const r = returned[index];
-      if (r) r.moving = true;
-    },
+    takeBook: props.takeBook,
+    shelve: props.shelve,
+    closeUp: props.closeUp,
+    highlight: props.highlight,
     setGrannyBook(visible) {
       granny.visible = visible;
     },
-    update(dt) {
+    update(dt, hand) {
       time += dt;
       lamps.forEach((l, i) => {
-        l.intensity = 5 + Math.sin(time * 1.3 + i) * 0.12;
+        l.level += (l.target - l.level) * (1 - Math.exp(-dt * 6));
+        l.light.intensity = (5 + Math.sin(time * 1.3 + i) * 0.12) * l.level;
+        l.shade.emissiveIntensity = 0.06 + 1.24 * l.level;
       });
-      for (const r of returned) {
-        if (!r.moving || r.t >= 1) continue;
-        r.t = Math.min(1, r.t + dt / 0.9);
-        const k = r.t * r.t * (3 - 2 * r.t);
-        r.mesh.position.lerpVectors(r.from, r.to, k);
-        r.mesh.rotation.x = (1 - k) * (Math.PI / 2);
-        r.mesh.rotation.z = 0;
-      }
+      props.update(dt, time, hand);
     },
   };
-}
-
-function titleTextureCard(text: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 200;
-  const g = canvas.getContext('2d')!;
-  g.fillStyle = '#f5eedd';
-  g.fillRect(0, 0, 512, 200);
-  g.fillStyle = '#2b2118';
-  g.font = 'italic 56px Georgia, serif';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText(text, 256, 104);
-  const t = new THREE.CanvasTexture(canvas);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
 }
 
 export type { Rect };

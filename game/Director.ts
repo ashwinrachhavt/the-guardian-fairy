@@ -3,18 +3,20 @@
  * to the engine only through EngineApi, to the player through StoryUi, and to the server through StoryServices.
  */
 import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/forest';
-import { RETURNS, DONATION_BOX, ORIGIN } from '@/engine/interiors/layout';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '@/engine/world/valley/layout';
 import { allRestored, ANIMALS, interact, promptFor, type Animal } from './puzzle/voices';
 import type { EngineApi, Zone } from './EngineApi';
 import { reduce } from './story/reducer';
-import { NOTE_PAGE_COUNT, RETURN_COUNT, type Memory, type Sense, type StoryEvent, type StoryState } from './story/state';
+import { DONATION_BOX_ZONE, interactInShop, restoreEvening, showNextStep, type Evening } from './bookstoreEvening';
+import { NOTE_PAGE_COUNT, type Memory, type Sense, type StoryEvent, type StoryState } from './story/state';
 
 export type JournalEntry = { sense: Sense | null; text: string };
 export type StoryUi = {
   /** resolves with what she wrote, or null if she closed the journal without offering */
   openJournal(site: ForestSite): Promise<JournalEntry | null>;
   say(text: string, seconds: number): void;
+  /** the one line at the top that says what to do next; null hides it */
+  setObjective(text: string | null): void;
   /** shows one of Granny's pages (0..4); `found` is how many she has now; resolves when she puts it away */
   showPage(page: number, found: number): Promise<void>;
   /** the voice Sage carries, shown as words and a picture so it never depends on hearing; null clears it */
@@ -44,8 +46,6 @@ const PAGE_HEAL_RADIUS = 15;
 const GROVE_HEAL_RADIUS = SITES.glassGrove.radius + 30;
 const MEADOW_HEAL_RADIUS = SITES.meadow.radius + 40;
 /** the forest's approved hint for the meadow (specs/AI_FOREST_VOICE.md) */
-const RETURN_ZONE = (book: number): Zone => ({ id: `return-${book}`, x: ORIGIN.x + RETURNS[book]!.stand.x, z: ORIGIN.z + RETURNS[book]!.stand.z, radius: 1.3, prompt: `Shelve ${RETURNS[book]!.title}` });
-const BOX_ZONE: Zone = { id: 'donation-box', x: ORIGIN.x + DONATION_BOX.x, z: ORIGIN.z + DONATION_BOX.z + 1.0, radius: 1.5, prompt: 'Look in the donation box' };
 const CLUE_ZONE = (clue: number): Zone => ({ id: `clue-${clue}`, ...CLUES[clue]!, radius: 3 });
 const DEN_ZONE: Zone = { id: 'den', x: DEN.x + 2.5, z: DEN.z + 4, radius: 4.5, prompt: 'Sit with the keeper' };
 /** where Granny appears at dawn: by the water, a little ahead of where Sage stands */
@@ -55,6 +55,8 @@ const MEADOW_HINT = 'Each voice wants to go home. Listen to who is missing their
 
 export class Director {
   private state: StoryState;
+  /** the bookstore at closing, as the shop's own steps see it */
+  private readonly evening: Evening;
   private busy = false;
 
   constructor(
@@ -64,6 +66,13 @@ export class Director {
     private readonly services: StoryServices,
   ) {
     this.state = initial;
+    this.evening = {
+      api,
+      say: (text, seconds) => ui.say(text, seconds),
+      setObjective: (text) => ui.setObjective(text),
+      state: () => this.state,
+      dispatch: (event) => this.dispatch(event),
+    };
     api.onZoneEntered((id) => void this.entered(id));
     api.onInteract((id) => void this.interacted(id));
     void this.restore();
@@ -87,8 +96,7 @@ export class Director {
     const { riverBeat, chapter } = this.state;
     if (chapter === 'bookstore') {
       api.enterPlace('bookstore');
-      for (const book of this.state.booksShelved) api.shelveBook(book);
-      this.enterBookstore();
+      await restoreEvening(this.evening);
       return;
     }
     if (chapter === 'river' && riverBeat === 'arriving') {
@@ -276,33 +284,13 @@ export class Director {
     this.enterKeeper();
   }
 
-  /** the bookstore at closing: three books to put back, then the donation box */
-  private enterBookstore() {
-    const { api } = this;
-    const left = Array.from({ length: RETURN_COUNT }, (_, i) => i).filter((b) => !this.state.booksShelved.includes(b));
-    if (left.length) {
-      api.setZones(left.map(RETURN_ZONE));
-      return;
-    }
-    api.showGrannyBook(true);
-    api.setZones([BOX_ZONE]);
-  }
-
-  private shelve(book: number) {
-    if (!this.dispatch({ type: 'BOOK_SHELVED', book })) return;
-    this.api.shelveBook(book);
-    // the second book brings a visitor to the window
-    if (this.state.booksShelved.length === 2) this.api.chickadeeAtWindow();
-    this.enterBookstore();
-  }
-
   /** Granny's book ends the evening: the films, then the trailhead */
   private async findGrannyBook() {
     if (this.busy || !this.dispatch({ type: 'GRANNY_BOOK_FOUND' })) return;
     const { api, ui } = this;
     this.busy = true;
     api.setControl(false);
-    api.setZones([]);
+    showNextStep(this.evening);
     try {
       await api.wait(1.2);
       await ui.fade(true);
@@ -373,8 +361,8 @@ export class Director {
   }
 
   private async interacted(id: string) {
-    if (id.startsWith('return-')) return this.shelve(Number(id.slice(7)));
-    if (id === BOX_ZONE.id) return this.findGrannyBook();
+    if (interactInShop(this.evening, id)) return;
+    if (id === DONATION_BOX_ZONE.id) return this.findGrannyBook();
     if (id.startsWith('page-')) return this.pickUp(Number(id.slice(5)));
     if (id.startsWith('animal-')) return this.meet(id.slice(7) as Animal);
     if (id === DEN_ZONE.id) return this.sitWithKeeper();

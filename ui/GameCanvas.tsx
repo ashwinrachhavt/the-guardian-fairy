@@ -35,6 +35,7 @@ export function GameCanvas() {
   const [notePage, setNotePage] = useState<PageRequest | null>(null);
   const [bearing, setBearing] = useState<number | null>(null);
   const [carried, setCarried] = useState<string | null>(null);
+  const [objective, setObjective] = useState<string | null>(null);
   const [ending, setEnding] = useState<EndingRequest | null>(null);
   const [black, setBlack] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -85,6 +86,7 @@ export function GameCanvas() {
               {
                 openJournal: (site) => new Promise((resolve) => setJournal({ site, resolve })),
                 setCarried: (voice) => setCarried(voice),
+                setObjective: (text) => setObjective(text),
                 playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, onBlessed, resolve })),
                 showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
                 fade: (on) =>
@@ -161,6 +163,11 @@ export function GameCanvas() {
       </div>
       <div className={`${styles.bar} ${styles.barTop} ${cinematic ? styles.barOn : ''}`} />
       <div className={`${styles.bar} ${styles.barBottom} ${cinematic ? styles.barOn : ''}`} />
+      {ready && !hideHud && !quiet && objective && (
+        <p key={objective} className={styles.objective} role="status">
+          {objective}
+        </p>
+      )}
       {ready && !quiet && prompt && (
         <p className={styles.prompt}>
           <kbd className={styles.key}>E</kbd>

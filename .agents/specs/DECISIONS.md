@@ -52,6 +52,9 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | E9 | The title menu offers: Continue/New, Settings, **Your memories** (what she wrote, read back), Dedication, Credits. | A |
 | E11 | **World-first virtual production.** The game world is the source of truth for every film. Shots are classified Level 1–4 in `SHOT_BIBLE.md`; anything the player also sees is rendered in-engine; AI video enhances, never redesigns. | A |
 | E10 | A hidden memory written by the author surfaces from the river at the end and leads into the dedication. | A |
+| E12 | **The bookstore is a closing ritual (~3 min):** a visible returns cart; Sage carries each book to its gap, which glows when she is near, and thinks one line; then she turns the door sign to Closed and switches off the lamps, which dims the room toward blue hour (the night film's light); the donation box is lit last. A single objective line at the top keeps her oriented. | A |
+| E13 | **Three innovations, no more, before the freeze:** (1) her written words lift off the journal page as glowing letters and sink into the river; (2) the forest remembers her: the den reply echoes an image from her river memory (AI, with fallback); (3) a keepsake page at the end, her memories and the forest's replies on parchment, saveable as a PDF. | A |
+| E14 | **Films:** every AI clip starts from a frame captured from the game (same Sage, set and light); Canva (Education plan) and free Veo add motion only. **Intangible (550 credits)** takes the bigger staged scenes: the Dream and the Bigfoot/den. **The Dream stays a film, not playable.** World Labs Marble is not used (export needs a paid plan). | A |
 
 ## 4. Look and sound
 
@@ -61,7 +64,7 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | V2 | Flora: cove hardwoods (tulip poplar, yellow birch), eastern hemlock, dense rhododendron thickets, ferns, moss, wet grey boulders, leaf litter, a rocky creek with small cascades and a waterfall. | A |
 | V3 | Sage outfits: **bookstore and night** = pink-and-cream knit cardigan, pale pink top, blue straight jeans, cream sneakers (from her real photo). **Dream** = grey tee and blue plaid pajama pants, barefoot. **Drive and forest before transformation** = sage-green cardigan, white tee, dark jeans, brown boots. **Fairy** = long moss-green layered skirt, deep-umber wrap or short cloak embroidered with rhododendron and fern, leather satchel holding the journal, boots, hair half-up with small leaves woven in. Curly brown hair with caramel highlights, falling to the middle of her back (author, 2026-11-17), and thin dark round glasses throughout. No tattoo. | A |
 | V4 | Music: Appalachian and intimate (mountain dulcimer, fiddle, soft piano, low strings). One recurring "Granny" motif that opens with the chickadee's two-note *fee-bee*: broken in the Hollowing, warmer with each healing, whole at dawn. **Free-to-use sources only.** No AI-generated music. | A |
-| V3b | Sage's look is refined on the Rocketbox base (longer, fuller hair; dark thin glasses; lighter cardigan). Tripo's free plan cannot export, and the author judged its results not good enough. | A |
+| V3b | **Locked 2026-11-17.** Sage's look is refined on the Rocketbox base (longer, fuller hair; dark thin glasses; lighter cardigan). Tripo's free plan cannot export, and the author judged its results not good enough. | A |
 | V3a | Bookstore and night outfit keeps the base model's brown slouchy boots instead of cream sneakers (geometry, not texture). | C |
 | V5 | Ambient sound from Freesound (CC0 filter) and the Sonniss GDC bundle. | C |
 
@@ -118,4 +121,5 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 - 2026-11-16: v2 created from the planning grill. v1 docs archived to `docs/archive/v1/`.
 - 2026-11-17: D4a forest voice approved; Sage's Rocketbox look **rejected** by the author ("does not look like her at all"); T5b below.
 - 2026-11-17: V3 hair to mid-back, V3b look refined on the Rocketbox base (author).
+- 2026-11-17 (round-1 grill): E12 bookstore ritual, E13 three innovations, E14 film tools (Intangible for Dream and den; Dream is a film); V3b locked; Marble dropped.
 - 2026-11-17: E11 world-first production (author); T5a base avatar and pipeline, T10 shot player, V3a bookstore boots (Claude).

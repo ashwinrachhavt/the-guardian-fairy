@@ -4,7 +4,9 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { DONATION_BOX, ORIGIN, RETURNS } from '../engine/interiors/layout';
+import { CART_STAND, CLOSING_SPOTS, DONATION_BOX, ORIGIN, RETURNS } from '../engine/interiors/layout';
+import { CLOSING_PROMPTS } from '../content/bookstore';
+import { CLOSING_TASKS } from '../game/story/state';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '../engine/world/valley/layout';
 import { launch, BASE_URL, ROOT } from './lib/browser';
 
@@ -30,14 +32,24 @@ try {
   await expectStory('a new story starts in the bookstore', { chapter: 'bookstore' });
   await page.waitForTimeout(800);
   await shot('0a-bookstore');
-  for (const [i, r] of RETURNS.entries()) {
-    await page.evaluate(([x, z]) => window.__sage!.place(x, z, 0), [ORIGIN.x + r.stand.x, ORIGIN.z + r.stand.z] as const);
-    await page.getByText(`Shelve ${r.title}`).waitFor({ timeout: 8000 });
+  const pressAt = async (x: number, z: number, yaw: number, prompt: string) => {
+    await page.evaluate(([px, pz, py]) => window.__sage!.place(px, pz, py), [ORIGIN.x + x, ORIGIN.z + z, yaw] as const);
+    await page.getByText(prompt).waitFor({ timeout: 8000 });
     await page.keyboard.press('e');
+  };
+  for (const [i, r] of RETURNS.entries()) {
+    await pressAt(CART_STAND.x, CART_STAND.z, 0, `Pick up ${r.title}`);
+    await page.waitForFunction((n) => window.__story?.().bookInHand === n, i, { timeout: 5000 });
+    await pressAt(r.stand.x, r.stand.z, 0, `Shelve ${r.title}`);
     await page.waitForFunction((n) => window.__story?.().booksShelved.length === n, i + 1, { timeout: 5000 });
   }
-  console.log('ok  three returned books shelved');
-  await page.waitForTimeout(1200);
+  console.log('ok  three returned books carried and shelved');
+  for (const task of CLOSING_TASKS) {
+    await pressAt(CLOSING_SPOTS[task].stand.x, CLOSING_SPOTS[task].stand.z, 0, CLOSING_PROMPTS[task]);
+    await page.waitForFunction((t) => window.__story?.().closing.includes(t), task, { timeout: 5000 });
+  }
+  console.log('ok  the shop closed up: sign, reading lamp, lights');
+  await page.waitForTimeout(6500);
   await page.evaluate(([x, z]) => window.__sage!.place(x, z, Math.PI), [ORIGIN.x + DONATION_BOX.x, ORIGIN.z + DONATION_BOX.z + 1.0] as const);
   await page.getByText('Look in the donation box').waitFor({ timeout: 8000 });
   await shot('0b-donation-box');

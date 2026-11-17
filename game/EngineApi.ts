@@ -1,8 +1,12 @@
+import type { ClosingTask } from './story/state';
+
 /**
  * Everything the story may ask of the engine (TECH_SPEC §3). The Director talks only through this; the engine
  * never decides story. Durations are seconds of game time; the promises resolve when the change has finished.
  */
-export type TimeOfDay = 'morning' | 'overcast' | 'golden' | 'dusk' | 'night' | 'dawn' | 'shop';
+export type TimeOfDay = 'morning' | 'overcast' | 'golden' | 'dusk' | 'night' | 'dawn' | 'shop' | 'shopDusk';
+/** what the bookstore can softly light to show the next thing to do */
+export type ShopTarget = { kind: 'cart' } | { kind: 'gap'; book: number } | { kind: 'close'; task: ClosingTask } | { kind: 'donationBox' };
 export type HealSite = 'river' | 'grove' | 'meadow' | 'valley' | `page${0 | 1 | 2 | 3 | 4}`;
 export type OutfitName = 'forest' | 'bookstore' | 'fairy';
 export type AnimalName = 'deer' | 'frog' | 'raven' | 'hummingbird';
@@ -29,8 +33,14 @@ export type EngineApi = {
   motif(stage: 'broken' | 'partial' | 'whole'): void;
   /** the bookstore and the forest are two places in one world; this moves Sage and the rules she walks by */
   enterPlace(place: 'bookstore' | 'forest'): void;
-  /** bookstore: slide returned book 0..2 onto its shelf; show Granny's book; bring the chickadee to the window */
-  shelveBook(index: number): void;
+  /** bookstore: Sage lifts returned book 0..2 from the cart and carries it */
+  takeBook(index: number): void;
+  /** bookstore: slide returned book 0..2 onto its shelf (from her hands, or straight there when `instant`) */
+  shelveBook(index: number, instant?: boolean): void;
+  /** bookstore: turn the door sign, or switch off the reading lamp or the ceiling lights */
+  closeUp(task: ClosingTask, instant?: boolean): void;
+  /** bookstore: softly light the next thing to do, or nothing */
+  highlight(target: ShopTarget | null): void;
   showGrannyBook(visible: boolean): void;
   chickadeeAtWindow(): void;
   /** plays an in-engine shot and resolves when it ends */

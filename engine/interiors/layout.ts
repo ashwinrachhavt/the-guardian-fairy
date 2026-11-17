@@ -21,12 +21,14 @@ export const BOOKCASES: Bookcase[] = [
 
 export const COUNTER = rect(-2.7, 3.9, 2.4, 0.8);
 export const DISPLAY_TABLE = rect(2.4, 1.0, 1.1, 0.8);
+/** the returns cart, in Sage's view from where she starts */
+export const CART = rect(-0.9, 1.7, 0.5, 0.9);
 export const ARMCHAIR = rect(3.3, -4.3, 1.0, 1.0);
 /** windows in the +x wall: centre z and width */
 export const WINDOWS = [{ z: -2.6, width: 1.9 }, { z: 0.4, width: 1.9 }];
 
 /** everything Sage cannot walk through */
-export const SOLIDS: Rect[] = [...BOOKCASES.map((b) => b.rect), COUNTER, DISPLAY_TABLE, ARMCHAIR];
+export const SOLIDS: Rect[] = [...BOOKCASES.map((b) => b.rect), COUNTER, DISPLAY_TABLE, ARMCHAIR, CART];
 
 /** the three returned books and where each goes back (a spot to stand, and the shelf point it slides into) */
 export const RETURNS = [
@@ -36,6 +38,14 @@ export const RETURNS = [
 ] as const;
 
 export const DONATION_BOX = { x: -1.25, z: 3.9 };
+/** where she stands for each closing-up task, and the thing she touches */
+export const CART_STAND = { x: -0.3, z: 1.7 };
+export const DOOR = { x: 0.4, width: 1.0 };
+export const CLOSING_SPOTS = {
+  sign: { stand: { x: DOOR.x, z: ROOM.halfZ - 1.0 }, at: { x: DOOR.x, y: 1.55, z: ROOM.halfZ - 0.08 } },
+  readingLamp: { stand: { x: 2.2, z: -3.3 }, at: { x: 2.4, y: 1.45, z: -4.3 } },
+  lights: { stand: { x: 2.6, z: ROOM.halfZ - 0.9 }, at: { x: 2.6, y: 1.3, z: ROOM.halfZ - 0.02 } },
+} as const;
 export const SHOP_SPAWN = { x: 0.4, z: 3.0, yaw: 0 };
 /** where the chickadee lands: the sill of the second window */
 export const WINDOW_SILL = { x: ROOM.halfX - 0.12, y: 1.0, z: 0.4 };

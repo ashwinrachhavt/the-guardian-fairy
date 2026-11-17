@@ -8,10 +8,14 @@ export function loadStory(store: Store): StoryState {
   try {
     const raw = store.getItem(KEY);
     if (!raw) return initialState();
-    const parsed = JSON.parse(raw) as Partial<StoryState>;
+    const parsed = JSON.parse(raw) as Omit<Partial<StoryState>, 'saveVersion'> & { saveVersion?: number };
+    // version 2 had no carrying or closing up; its fields are otherwise the same
+    if (parsed.saveVersion === 2) Object.assign(parsed, { saveVersion: SAVE_VERSION, bookInHand: null, closing: [] });
     if (parsed.saveVersion !== SAVE_VERSION || !Array.isArray(parsed.memories)) return initialState();
     if (!Array.isArray(parsed.pagesFound) || !Array.isArray(parsed.booksShelved)) return initialState();
     const state = { ...initialState(), ...parsed } as StoryState;
+    // a book in her hands goes back on the cart
+    state.bookInHand = null;
     // a beat that only exists mid-interaction resumes at the last stable beat
     if (state.riverBeat === 'offering' || state.riverBeat === 'healing') state.riverBeat = state.memories.some((m) => m.site === 'river') ? 'transformed' : 'hollowRevealed';
     // the den works the same way: mid-offering returns to the den, mid-release finishes it

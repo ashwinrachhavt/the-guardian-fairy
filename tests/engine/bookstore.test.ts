@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DONATION_BOX, resolveInRoom, RETURNS, ROOM, SHOP_SPAWN, SOLIDS, wallDistance } from '@/engine/interiors/layout';
+import { CART_STAND, CLOSING_SPOTS, DONATION_BOX, resolveInRoom, RETURNS, ROOM, SHOP_SPAWN, SOLIDS, wallDistance } from '@/engine/interiors/layout';
 
 const inside = (x: number, z: number) => SOLIDS.some((r) => x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1);
 
@@ -16,7 +16,7 @@ describe('bookstore floor plan', () => {
   });
 
   it('leaves every place she must stand free of furniture', () => {
-    for (const spot of [SHOP_SPAWN, ...RETURNS.map((r) => r.stand), { x: DONATION_BOX.x, z: DONATION_BOX.z + 1.1 }]) {
+    for (const spot of [SHOP_SPAWN, CART_STAND, ...Object.values(CLOSING_SPOTS).map((c) => c.stand), ...RETURNS.map((r) => r.stand), { x: DONATION_BOX.x, z: DONATION_BOX.z + 1.1 }]) {
       const p = resolveInRoom(spot.x, spot.z, 0.32);
       expect(Math.hypot(p.x - spot.x, p.z - spot.z), JSON.stringify(spot)).toBeLessThan(0.02);
     }
