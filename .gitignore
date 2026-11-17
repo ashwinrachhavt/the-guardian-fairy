@@ -40,3 +40,6 @@ pnpm-debug.log*
 .idea/
 *.swp
 .claude/settings.local.json
+
+# dedicated browser profile for asset generation (holds logins): never commit
+.browser-profile/

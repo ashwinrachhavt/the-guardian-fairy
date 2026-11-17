@@ -8,7 +8,7 @@ import { InstancedLod, splitVariants, wholeParts, type LodLevel, type LodPart } 
 import { hollowed, SWAY, vegetationMaterial, type Sway } from '../../veg/materials';
 import { mulberry32 } from '../../core/random';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { positionLocal } from 'three/tsl';
+import { hash, instanceIndex, positionLocal, sin, time, uv } from 'three/tsl';
 import type { WorldState } from '../WorldState';
 import type { Circle } from '../Colliders';
 import type { Heightfield } from '../Heightfield';
@@ -30,7 +30,7 @@ const TREES: Record<TreeKind, TreeAsset> = {
 /** near: switch to the far geometry beyond this distance (m); farFile: a decimated copy with the same variants,
  *  or omitted to reuse the set's cheapest variant */
 type PropAsset = { file: string; split: boolean; cull: number; shadow: boolean; scale: number; sway: Sway; near?: number; farFile?: string };
-const PROPS: Record<Exclude<PlacementKind, TreeKind>, PropAsset> = {
+const PROPS: Record<Exclude<PlacementKind, TreeKind | 'grass'>, PropAsset> = {
   fern: { file: 'fern_02', split: true, cull: 30, shadow: false, scale: 1.25, sway: SWAY.plant, near: 14 },
   moss: { file: 'moss_01', split: true, cull: 26, shadow: false, scale: 4, sway: SWAY.none },
   sorrel: { file: 'shrub_sorrel_01', split: true, cull: 30, shadow: false, scale: 3.2, sway: SWAY.plant },
@@ -90,7 +90,7 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
     );
   }
 
-  for (const [kind, asset] of Object.entries(PROPS) as [Exclude<PlacementKind, TreeKind>, PropAsset][]) {
+  for (const [kind, asset] of Object.entries(PROPS) as [Exclude<PlacementKind, TreeKind | 'grass'>, PropAsset][]) {
     const gltf = await assets.loadGLTF(`/assets/veg/props/${asset.file}.glb`);
     const variants: LodPart[] = asset.split ? splitVariants(gltf.scene) : [firstPart(wholeParts(gltf.scene))];
     const far = asset.farFile ? splitVariants((await assets.loadGLTF(`/assets/veg/props/${asset.farFile}.glb`)).scene) : null;
@@ -112,6 +112,11 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
       group.add(lod.group);
     });
   }
+
+  const tufts = placements.filter((p) => p.kind === 'grass');
+  const grassLod = new InstancedLod('grass', [{ maxDistance: 34 * knobs.lodScale, parts: [grassPart(world)] }], tufts.map((p) => matrixFor(p, 1, 0.02)), false);
+  lods.push(grassLod);
+  group.add(grassLod.group);
 
   // Catawba rhododendron blooms (DECISIONS S12): open wherever the forest is alive, shut in the Hollow, so every
   // healing ring leaves flowers behind it
@@ -218,4 +223,35 @@ function bloomPart(world: WorldState): LodPart {
   material.emissiveNode = vec3(0.85, 0.5, 0.67).mul(0.12);
   material.positionNode = positionLocal.mul(open);
   return { geometry: mergeGeometries(petals), material };
+}
+
+/** a tuft of grass: a few tapered blades, darker at the root, swaying from the tip */
+function grassPart(world: WorldState): LodPart {
+  const blades: THREE.BufferGeometry[] = [];
+  const rand = mulberry32(8);
+  for (let i = 0; i < 7; i++) {
+    const h = 0.28 + rand() * 0.32;
+    const blade = new THREE.PlaneGeometry(0.035, h, 1, 3);
+    const p = blade.attributes.position as THREE.BufferAttribute;
+    for (let v = 0; v < p.count; v++) {
+      const t = (p.getY(v) + h / 2) / h;
+      // taper to a point and lean outward
+      p.setXYZ(v, p.getX(v) * (1 - t * 0.85), p.getY(v) + h / 2, t * t * 0.12);
+    }
+    const a = rand() * Math.PI * 2;
+    blade.rotateX((rand() - 0.3) * 0.5).rotateY(a).translate(Math.cos(a) * rand() * 0.12, 0, Math.sin(a) * rand() * 0.12);
+    blades.push(blade);
+  }
+  const geometry = mergeGeometries(blades);
+  geometry.computeVertexNormals();
+  const material = new THREE.MeshStandardNodeMaterial({ side: THREE.DoubleSide, roughness: 0.85 });
+  const tip = uv().y;
+  const tint = hash(instanceIndex).mul(0.25).add(0.85);
+  const green = mix(vec3(0.1, 0.19, 0.06), vec3(0.42, 0.56, 0.2), tip).mul(tint);
+  material.colorNode = hollowed(green as unknown as Vec3Node, world);
+  material.emissiveNode = green.mul(0.08);
+  const phase = hash(instanceIndex).mul(6.283);
+  const bend = tip.mul(tip).mul(0.07);
+  material.positionNode = positionLocal.add(vec3(sin(time.mul(1.6).add(phase)).mul(bend), 0, sin(time.mul(1.2).add(phase.mul(1.7))).mul(bend)));
+  return { geometry, material };
 }

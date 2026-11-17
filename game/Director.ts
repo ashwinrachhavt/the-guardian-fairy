@@ -179,7 +179,7 @@ export class Director {
       api.keeperPose('open');
       api.motif('whole');
       await api.wait(1.5);
-      await Promise.all([api.releaseMemories(9), api.changeWorld({ hollow: 0, heal: { valley: HEALED } }, 10), api.blendLight('dawn', 12)]);
+      await Promise.all([api.releaseMemories(9), api.changeWorld({ hollow: 0, heal: { valley: HEALED } }, 10), api.blendLight('dawn', 12), api.regard({ x: DEN.x, z: DEN.z + 6, height: 5 }, 11)]);
       api.setLantern(false);
       api.setFireflies(false);
       api.feeBee();
@@ -350,7 +350,7 @@ export class Director {
     const { api } = this;
     api.feeBee();
     api.motif('partial');
-    await Promise.all([api.changeWorld({ glass: 0, heal: { grove: GROVE_HEAL_RADIUS } }, 7), api.blendLight('golden', 7)]);
+    await Promise.all([api.changeWorld({ glass: 0, heal: { grove: GROVE_HEAL_RADIUS } }, 7), api.blendLight('golden', 7), api.regard({ x: SITES.glassGrove.x, z: SITES.glassGrove.z, height: 6 }, 7)]);
     this.dispatch({ type: 'GROVE_HEALED' });
     this.enterMeadow();
   }
@@ -409,7 +409,7 @@ export class Director {
     // colour first, then motion, then sound: the flow starts upstream of the bend and runs down past her
     await api.changeWorld({ flowFront: RIVER.z - 70 }, 0);
     ui.say(reply, 9);
-    await Promise.all([api.changeWorld({ flowFront: HEALED, heal: { river: RIVER_HEAL_RADIUS } }, 9), api.blendLight('morning', 9)]);
+    await Promise.all([api.changeWorld({ flowFront: HEALED, heal: { river: RIVER_HEAL_RADIUS } }, 9), api.blendLight('morning', 9), api.regard({ x: RIVER.x, z: RIVER.z - 8, height: 0.5 }, 9)]);
     api.feeBee();
     api.motif('partial');
     this.dispatch({ type: 'RIVER_HEALED' });

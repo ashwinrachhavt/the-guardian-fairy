@@ -360,6 +360,42 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       chickadee.appear(player.position);
     },
     teleport: (spot) => void teleport(spot),
+    regard: async (target, seconds) => {
+      const feet = player.position.clone();
+      const rest = rig.restingPose(feet, rig.yaw);
+      const aim = new THREE.Vector3(target.x, valley.heightfield.heightAt(target.x, target.z) + (target.height ?? 1), target.z);
+      // a vantage behind and above her, on the line from the target through Sage, so both are in frame
+      const away = feet.clone().sub(aim).setY(0);
+      const dist = Math.max(away.length(), 0.01);
+      away.multiplyScalar(1 / dist);
+      const side = new THREE.Vector3(-away.z, 0, away.x);
+      const vantage = feet.clone().addScaledVector(away, 4.2).addScaledVector(side, 1.6);
+      vantage.y = Math.max(feet.y + 2.6, ground.heightAt(vantage.x, vantage.z) + 1.2);
+      const look = aim.clone().lerp(feet.clone().setY(feet.y + 1.2), 0.25);
+      const pose = { kind: 'pose' as const, position: rest.position.clone(), target: rest.target.clone() };
+      const wasEnabled = controlEnabled;
+      controlEnabled = false;
+      rig.mode = pose;
+      onStatus({ kind: 'cinematic', active: true });
+      const travel = Math.min(2.2, seconds * 0.3);
+      await tweens.run(travel, (k) => {
+        pose.position.lerpVectors(rest.position, vantage, k);
+        pose.target.lerpVectors(rest.target, look, k);
+      });
+      // a slow drift while it holds, so the frame is never dead still
+      await tweens.run(Math.max(0, seconds - travel * 2), (k) => {
+        pose.position.copy(vantage).addScaledVector(side, k * 0.5).setY(vantage.y + k * 0.25);
+      }, (t) => t);
+      const end = pose.position.clone();
+      await tweens.run(travel, (k) => {
+        pose.position.lerpVectors(end, rest.position, k);
+        pose.target.lerpVectors(look, rest.target, k);
+      });
+      rig.mode = { kind: 'follow' };
+      rig.snapBehind(rig.yaw);
+      onStatus({ kind: 'cinematic', active: false });
+      controlEnabled = wasEnabled;
+    },
     setPaused: (paused) => {
       engine.frozen = paused;
       controlBeforePause = paused ? controlEnabled : controlBeforePause;

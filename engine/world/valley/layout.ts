@@ -136,7 +136,7 @@ export function buildValleyHeightfield(resolution = 281): Heightfield {
   return Heightfield.fromFunction(resolution, VALLEY.sizeZ, valleyHeight);
 }
 
-export type PlacementKind = 'poplar' | 'birch' | 'hemlock' | 'rhodo' | 'fern' | 'moss' | 'sorrel' | 'rock' | 'log' | 'stump';
+export type PlacementKind = 'poplar' | 'birch' | 'hemlock' | 'rhodo' | 'fern' | 'moss' | 'sorrel' | 'grass' | 'rock' | 'log' | 'stump';
 /** girth widens a trunk without making the tree taller (1 = as baked) */
 export type Placement = { kind: PlacementKind; variant: number; x: number; z: number; rotY: number; scale: number; girth?: number };
 
@@ -157,7 +157,9 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
       const pz = z + (rand() - 0.5) * cell * 0.9;
       const d = creekDistance(px, pz);
       if (d > halfWidth(pz) + 34 || pz < VALLEY.fallsZ - 60) continue;
-      if (d < halfWidth(pz) + 8 && blocked(px, pz, 3.5, 4.5)) continue;
+      // inside the play area the trail, creek and clearings stay open; beyond it (the rim above the falls,
+      // the valley mouth) only the creek does
+      if (inPlayArea(px, pz) ? blocked(px, pz, 3.5, 4.5) : d < 5) continue;
       if (rand() < 0.15) continue;
       const grove = near(px, pz, 'glassGrove', 6);
       const r = rand();
@@ -232,6 +234,23 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
     const z = az + (bz - az) * u + ((bx - ax) / len) * side;
     if (blocked(x, z, 1.3, 1.5)) continue;
     out.push({ kind: 'sorrel', variant: Math.floor(rand() * 11), x, z, rotY: rand() * Math.PI * 2, scale: 0.7 + rand() * 0.7 });
+  }
+
+  // grass: the meadow is a meadow, and tufts soften the trail's edges elsewhere
+  const meadowTufts = Math.round(5600 * density);
+  for (let i = 0; i < meadowTufts; i++) {
+    const a = rand() * Math.PI * 2;
+    const r = Math.sqrt(rand()) * (SITES.meadow.radius + 6);
+    const x = SITES.meadow.x + Math.cos(a) * r;
+    const z = SITES.meadow.z + Math.sin(a) * r;
+    if (!inPlayArea(x, z) || trailDistance(x, z) < 1.0 || creekDistance(x, z) < 3) continue;
+    out.push({ kind: 'grass', variant: 0, x, z, rotY: rand() * Math.PI * 2, scale: 0.5 + rand() * 0.6 });
+  }
+  const edgeTufts = Math.round(2200 * density);
+  for (let i = 0; i < edgeTufts; i++) {
+    const [x, z] = alongTrail(1.1, 6);
+    if (blocked(x, z, 1.0, 2.2)) continue;
+    out.push({ kind: 'grass', variant: 0, x, z, rotY: rand() * Math.PI * 2, scale: 0.5 + rand() * 0.6 });
   }
 
   // rocks: small in the creek bed, boulders on the banks, a few on the slopes

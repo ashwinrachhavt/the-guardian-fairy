@@ -60,6 +60,11 @@ export type EngineApi = {
   /** where the chickadee leads, or null to let it rest */
   setGuide(target: { x: number; z: number } | null): void;
   teleport(spot: string): void;
+  /**
+   * An authored look: the camera lifts away from Sage to regard a point, holds, and returns behind her.
+   * Letterboxed; her controls are held for the duration. Resolves when the camera is back.
+   */
+  regard(target: { x: number; z: number; height?: number }, seconds: number): Promise<void>;
   /** stop the world's clock and her controls (the pause screen) */
   setPaused(paused: boolean): void;
   setVolume(volume: number): void;

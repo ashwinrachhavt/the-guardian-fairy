@@ -31,7 +31,9 @@ function waterMaterial(world: WorldState, skyTint: Creek['skyTint']): THREE.Mesh
   const edge = across.abs().div(HALF_WIDTH);
   const facing = saturate(dot(normalView, positionView.normalize().negate()));
   const fresnel = pow(facing.oneMinus(), 5).mul(0.55);
-  const foam = smoothstep(0.3, 0.55, ripples).mul(flow).mul(smoothstep(0.45, 1, edge).mul(0.7).add(0.18));
+  // riffles: every so often the bed steepens and the water breaks white right across the creek
+  const riffle = smoothstep(0.25, 0.6, mx_fractal_noise_float(vec3(along.mul(0.085), 3.7, 0), 2, 2, 0.5));
+  const foam = smoothstep(0.3, 0.55, ripples).mul(flow).mul(smoothstep(0.45, 1, edge).mul(0.7).add(0.18).add(riffle.mul(0.75))).min(1);
   // running: green-brown creek water, darker in the troughs; still: a near-black mirror
   const running = mix(vec3(0.03, 0.055, 0.05), vec3(0.07, 0.11, 0.09), ripples.mul(0.5).add(0.5));
   // still water mirrors the flat sky: a pale sheet with nothing moving in it
@@ -105,6 +107,22 @@ function fallsSheet(hf: Heightfield, world: WorldState): THREE.Mesh {
   return mesh;
 }
 
+/** the plunge pool: churned white water under the falls, thinning to rings at its edge */
+function plungePool(hf: Heightfield, world: WorldState): THREE.Mesh {
+  const cx = creekX(FALLS_POOL_Z);
+  const geo = new THREE.CircleGeometry(4.2, 40).rotateX(-Math.PI / 2);
+  const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.25 });
+  const r = uv().sub(0.5).length().mul(2);
+  const churn = mx_fractal_noise_float(vec3(uv().x.mul(9), uv().y.mul(9), time.mul(0.9)), 3, 2, 0.5);
+  const rings = smoothstep(0.55, 1, mx_fractal_noise_float(vec3(r.mul(7).sub(time.mul(1.1)), 0, 0), 1, 2, 0.5).abs().oneMinus());
+  m.colorNode = hollowed(vec3(0.88, 0.93, 0.93) as unknown as Vec3Node, world);
+  m.opacityNode = smoothstep(1, 0.25, r).mul(churn.mul(0.5).add(0.55)).add(rings.mul(smoothstep(1, 0.6, r)).mul(0.25)).mul(flowAt(world)).mul(0.85);
+  const mesh = new THREE.Mesh(geo, m);
+  mesh.position.set(cx, hf.heightAt(cx, FALLS_POOL_Z) + WATER_ABOVE_BED + 0.03, FALLS_POOL_Z + 1.2);
+  mesh.name = 'plunge-pool';
+  return mesh;
+}
+
 function mist(hf: Heightfield, world: WorldState): THREE.Group {
   const group = new THREE.Group();
   group.name = 'falls-mist';
@@ -132,6 +150,6 @@ export function buildCreek(hf: Heightfield, world: WorldState): Creek {
   lower.name = 'creek';
   upper.name = 'creek-upper';
   const group = new THREE.Group();
-  group.add(lower, upper, fallsSheet(hf, world), mist(hf, world));
+  group.add(lower, upper, fallsSheet(hf, world), plungePool(hf, world), mist(hf, world));
   return { group, skyTint };
 }

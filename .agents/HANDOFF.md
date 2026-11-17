@@ -10,13 +10,15 @@
 - Pause (Esc) with settings: volume, look sensitivity, graphics tier (applies on reload), back to title. `game/settings.ts` (tested) persists them; a saved tier overrides auto-detection.
 - Only the active place is drawn (the bookstore was costing about 50 draw calls from the forest).
 - The six GitHub issues carry a current status comment each.
+- Part 2: meadow and trail-edge grass (procedural tufts, instanced, swaying); trees beyond the play area (the rim above the falls); creek riffles with foam and a plunge pool under the falls; `EngineApi.regard()`, an authored camera look (letterboxed, lifts off Sage to frame a point, returns) used at the river healing, the grove healing and the release of the memories.
+- `tools/gen/open-login.mts`: opens Chrome on a project-only profile (`.browser-profile/`, git-ignored) for signing in to generators. The author preferred to run the generators by hand instead; step-by-step instructions are being given in chat, Leonardo first (A-pose sheet → `references/character/gen-inputs/sage-forest-apose.png`), then Tripo.
 
 ## Still open for P10
 - Author text in: note pages, Granny's blessing, hidden memory, dedication, and (optional) Sage's shelving thoughts and her prepared river memory.
 - Real models: Sage, fairy outfit, Bigfoot, animals. Blocked on a browser where the author is signed in (the Claude in Chrome extension is not installed; the built-in browser is not signed in to Tripo or Leonardo).
 - Production AI model and live keys (`.env.local` has empty `SUPABASE_SERVICE_ROLE_KEY` and `AI_API_KEY`; `db/memories.sql` not confirmed run).
 - Films (`content/films.ts` empty).
-- Critic gaps: creek cascades and foam at rocks, cliff shape and rim trees, plunge pool, meadow grass, glass refraction, authored camera moves for the healings and the den.
+- Critic gaps still open: cliff silhouette (straight wall), glass refraction, foam around individual rocks, camera look for the den reveal.
 - World Labs "Atlas" (formerly Marble) now shows 10,000 Studio credits and a "Splat to mesh" tool for the author: check whether it exports before planning around it.
 
 ## Done in P09 (earlier)
