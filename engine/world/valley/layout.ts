@@ -38,6 +38,14 @@ export const NOTE_PAGE_SPOTS: readonly { x: number; z: number }[] = [
   [-9, 9], [8, 12], [13, -3], [2, -13], [-12, -6],
 ].map(([dx, dz]) => ({ x: SITES.glassGrove.x + dx!, z: SITES.glassGrove.z + dz! }));
 
+/** where the four animals of Chapter 3 wait around the meadow */
+export const MEADOW_ANIMALS = {
+  deer: { x: SITES.meadow.x - 7, z: SITES.meadow.z - 5 },
+  frog: { x: SITES.meadow.x + 6, z: SITES.meadow.z + 6 },
+  raven: { x: SITES.meadow.x + 7, z: SITES.meadow.z - 6 },
+  hummingbird: { x: SITES.meadow.x - 5, z: SITES.meadow.z + 7 },
+} as const;
+
 /** the walking trail, trailhead to falls (crosses the creek once, before the meadow) */
 export const TRAIL: readonly (readonly [number, number])[] = [
   [creekX(182) + 14, 182],

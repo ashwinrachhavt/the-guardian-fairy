@@ -28,7 +28,7 @@ const TREES: Record<TreeKind, TreeAsset> = {
  *  or omitted to reuse the set's cheapest variant */
 type PropAsset = { file: string; split: boolean; cull: number; shadow: boolean; scale: number; sway: Sway; near?: number; farFile?: string };
 const PROPS: Record<Exclude<PlacementKind, TreeKind>, PropAsset> = {
-  fern: { file: 'fern_02', split: true, cull: 30, shadow: false, scale: 1.8, sway: SWAY.plant, near: 14 },
+  fern: { file: 'fern_02', split: true, cull: 30, shadow: false, scale: 1.25, sway: SWAY.plant, near: 14 },
   moss: { file: 'moss_01', split: true, cull: 26, shadow: false, scale: 4, sway: SWAY.none },
   sorrel: { file: 'shrub_sorrel_01', split: true, cull: 30, shadow: false, scale: 3.2, sway: SWAY.plant },
   rock: { file: 'rock_moss_set_02', split: true, cull: 150, shadow: true, scale: 1, sway: SWAY.none, near: 22, farFile: 'rock_moss_set_02_far' },

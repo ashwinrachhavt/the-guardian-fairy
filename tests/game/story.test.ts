@@ -46,6 +46,13 @@ describe('story reducer, Chapter 2', () => {
     expect(reduce(find([0, 1, 2, 3]), { type: 'GROVE_HEALED' }).chapter).toBe('grove');
     expect(reduce(find([0, 1, 2, 3, 4]), { type: 'GROVE_HEALED' }).chapter).toBe('meadow');
   });
+
+  it('moves on to the keeper only when every animal has its voice back', () => {
+    const meadow = reduce(find([0, 1, 2, 3, 4]), { type: 'GROVE_HEALED' });
+    const meet = (animals: string[]) => animals.map((animal) => ({ type: 'ANIMAL_MET', animal }) as StoryEvent).reduce(reduce, meadow);
+    expect(reduce(meet(['deer', 'frog']), { type: 'MEADOW_HEALED' }).chapter).toBe('meadow');
+    expect(reduce(meet(['deer', 'frog', 'raven', 'hummingbird', 'deer']), { type: 'MEADOW_HEALED' }).chapter).toBe('keeper');
+  });
 });
 
 describe('save', () => {

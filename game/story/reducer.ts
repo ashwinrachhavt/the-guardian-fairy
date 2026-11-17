@@ -1,8 +1,9 @@
 /** Pure story transitions. An event that does not fit the current beat is ignored, so nothing can fire twice. */
+import { allRestored, initialVoices, interact } from '../puzzle/voices';
 import { NOTE_PAGE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
 
 /** which beat each event may leave, and where it leads */
-type RiverEvent = Exclude<StoryEvent, { type: 'PAGE_FOUND' | 'GROVE_HEALED' }>;
+type RiverEvent = Exclude<StoryEvent, { type: 'PAGE_FOUND' | 'GROVE_HEALED' | 'ANIMAL_MET' | 'MEADOW_HEALED' }>;
 const RIVER_STEPS: Record<RiverEvent['type'], { from: RiverBeat; to: RiverBeat }> = {
   ILLUSION_BROKEN: { from: 'arriving', to: 'hollowRevealed' },
   JOURNAL_OPENED: { from: 'hollowRevealed', to: 'offering' },
@@ -19,7 +20,15 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
     return { ...state, pagesFound: [...state.pagesFound, event.page] };
   }
   if (event.type === 'GROVE_HEALED') {
-    return state.chapter === 'grove' && state.pagesFound.length === NOTE_PAGE_COUNT ? { ...state, chapter: 'meadow' } : state;
+    return state.chapter === 'grove' && state.pagesFound.length === NOTE_PAGE_COUNT ? { ...state, chapter: 'meadow', voices: initialVoices() } : state;
+  }
+  if (event.type === 'ANIMAL_MET') {
+    if (state.chapter !== 'meadow' || !state.voices) return state;
+    const { puzzle } = interact(state.voices, event.animal);
+    return puzzle === state.voices ? state : { ...state, voices: puzzle };
+  }
+  if (event.type === 'MEADOW_HEALED') {
+    return state.chapter === 'meadow' && state.voices && allRestored(state.voices) ? { ...state, chapter: 'keeper' } : state;
   }
   if (state.chapter !== 'river') return state;
   const step = RIVER_STEPS[event.type];

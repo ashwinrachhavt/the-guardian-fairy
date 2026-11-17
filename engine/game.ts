@@ -23,6 +23,7 @@ import { Tweens } from './core/Tweens';
 import { Motes } from './fx/Motes';
 import { Markers } from './fx/Markers';
 import { Chickadee } from './actors/Chickadee';
+import { Animals } from './actors/Animals';
 import type { EngineApi, Zone } from '@/game/EngineApi';
 
 export type GameStatus =
@@ -179,7 +180,13 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const motes = new Motes();
   const markers = new Markers((x, z) => valley.heightfield.heightAt(x, z));
   const chickadee = new Chickadee((x, z) => valley.heightfield.heightAt(x, z));
-  engine.scene.add(motes.group, markers.group, chickadee.root);
+  const animals = new Animals((x, z) => valley.heightfield.heightAt(x, z), SITES.meadow);
+  // the voice she carries: a small ember light at her shoulder
+  const wisp = new THREE.PointLight(0xf2c46d, 0, 6);
+  const wispGlow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), new THREE.MeshBasicNodeMaterial({ color: 0xffe2a6 }));
+  wisp.add(wispGlow);
+  wisp.visible = false;
+  engine.scene.add(motes.group, markers.group, chickadee.root, animals.group, wisp);
   let guideSent = '';
   let zones: Zone[] = [];
   let inside = new Set<string>();
@@ -236,6 +243,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     },
     petalSwirl: (seconds) => motes.swirl(() => player.position, 90, seconds, 'rhodo'),
     feeBee: () => ambience.feeBee(),
+    playVoice: (voice) => ambience.voice(voice),
+    animalReact: (animal, reaction) => animals.react(animal, reaction),
+    setCarrying: (carrying) => {
+      wisp.visible = carrying;
+      wisp.intensity = carrying ? 2.2 : 0;
+    },
     setMarkers: (list) => markers.set(list),
     removeMarker: (id) => markers.remove(id),
     setGuide: (target) => {
@@ -253,6 +266,8 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     motes.update(dt);
     markers.update(dt);
     chickadee.update(dt, player.position);
+    animals.update(dt);
+    if (wisp.visible) wisp.position.set(player.position.x + Math.sin(engine.elapsed * 1.7) * 0.35, player.position.y + 1.55 + Math.sin(engine.elapsed * 2.6) * 0.08, player.position.z + Math.cos(engine.elapsed * 1.7) * 0.35);
     // compass: the bird's bearing relative to where the camera looks, in 5-degree steps so the UI rarely re-renders
     const bx = chickadee.position.x - engine.camera.position.x;
     const bz = chickadee.position.z - engine.camera.position.z;

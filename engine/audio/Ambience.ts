@@ -127,6 +127,46 @@ export class Ambience {
     this.whistle(t + 0.52, 0.48, 3500, 3440, 0.1, 0.2);
   }
 
+  /** an animal's voice, whoever is holding it: frog croak, raven caw, hummingbird hum, deer bellow */
+  voice(kind: 'frog' | 'raven' | 'hummingbird' | 'deer') {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.03;
+    const tone = (type: OscillatorType, at: number, seconds: number, fromHz: number, toHz: number, level: number, tremoloHz = 0) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(fromHz, at);
+      osc.frequency.exponentialRampToValueAtTime(toHz, at + seconds);
+      gain.gain.setValueAtTime(0, at);
+      gain.gain.linearRampToValueAtTime(level, at + 0.03);
+      gain.gain.setValueAtTime(level, at + seconds * 0.7);
+      gain.gain.linearRampToValueAtTime(0, at + seconds);
+      osc.connect(gain);
+      if (tremoloHz > 0) {
+        // amplitude pulses give croaks and wing-hum their grain
+        const lfo = ctx.createOscillator();
+        const depth = ctx.createGain();
+        lfo.type = 'square';
+        lfo.frequency.value = tremoloHz;
+        depth.gain.value = level * 0.9;
+        lfo.connect(depth).connect(gain.gain);
+        lfo.start(at);
+        lfo.stop(at + seconds);
+      }
+      const shape = ctx.createBiquadFilter();
+      shape.type = 'lowpass';
+      shape.frequency.value = 2600;
+      gain.connect(shape).connect(this.world);
+      osc.start(at);
+      osc.stop(at + seconds + 0.05);
+    };
+    if (kind === 'frog') for (const d of [0, 0.42]) tone('sawtooth', t + d, 0.3, 190, 150, 0.16, 28);
+    if (kind === 'raven') for (const d of [0, 0.5]) tone('sawtooth', t + d, 0.33, 720, 520, 0.13, 70);
+    if (kind === 'hummingbird') tone('triangle', t, 1.3, 210, 230, 0.12, 48);
+    if (kind === 'deer') tone('sawtooth', t, 1.1, 330, 190, 0.14, 0);
+  }
+
   footstep(running: boolean, onWater: boolean) {
     const ctx = this.ctx;
     if (!ctx) return;

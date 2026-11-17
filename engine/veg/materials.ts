@@ -27,14 +27,14 @@ export const SWAY = {
 const GLASS = vec3(0.5, 0.62, 0.68);
 const GLASS_EDGE = vec3(0.82, 0.92, 0.98);
 /** the Hollow is pale silver-grey at mid value, never black: drained colour is lifted as well as cooled */
-const HOLLOW_TINT = vec3(1.42, 1.52, 1.66);
+const HOLLOW_TINT = vec3(1.35, 1.62, 1.95);
 
 type ColorNode = Vec3Node;
 
 /** the Hollowing: colour drains toward a cold grey-blue (DESIGN_SYSTEM §2: desaturated ~70%) */
 export function hollowed(color: ColorNode, world: WorldState): ColorNode {
   const lum = color.dot(vec3(0.299, 0.587, 0.114));
-  return mix(color, vec3(lum).mul(HOLLOW_TINT).add(0.035), world.hollowAt().mul(0.78)) as unknown as ColorNode;
+  return mix(color, vec3(lum).mul(HOLLOW_TINT).add(vec3(0.03, 0.045, 0.07)), world.hollowAt().mul(0.62)) as unknown as ColorNode;
 }
 
 function swayed(sway: Sway) {
@@ -64,7 +64,10 @@ export function vegetationMaterial(source: THREE.Material, sway: Sway, world: Wo
   });
   const base = (src.map ? texture(src.map).rgb.mul(vec3(src.color.r, src.color.g, src.color.b)) : vec3(src.color.r, src.color.g, src.color.b)) as unknown as ColorNode;
   if (src.map && src.alphaTest > 0) m.opacityNode = texture(src.map).a;
-  const living = hollowed(base, world);
+  // leaves: the baked tints are dark; lift them and let a little light through (cheap translucency)
+  const leafy = src.alphaTest > 0 || /leaves/i.test(src.name);
+  const lit = (leafy ? base.mul(vec3(1.55, 1.7, 1.3)) : base) as unknown as ColorNode;
+  const living = hollowed(lit, world);
   if (glassable) {
     const g = world.glassAt();
     // glass: dark cool body, bright fresnel edge, faint cracks of light inside
@@ -78,6 +81,7 @@ export function vegetationMaterial(source: THREE.Material, sway: Sway, world: Wo
   } else {
     m.colorNode = living;
     m.roughness = src.roughness;
+    if (leafy) m.emissiveNode = living.mul(0.1);
   }
   m.positionNode = swayed(sway);
   cache.set(key, m);

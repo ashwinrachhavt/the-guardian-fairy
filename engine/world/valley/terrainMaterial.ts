@@ -30,8 +30,8 @@ export async function buildTerrainMaterial(assets: Assets, world: WorldState): P
   const patches = smoothstep(0.15, 0.75, sin(x.mul(0.11).add(sin(z.mul(0.07)).mul(2))).mul(sin(z.mul(0.13).add(sin(x.mul(0.05)).mul(2)))));
   const raw = sample(0, 'diff').rgb;
   const grey = raw.r.add(raw.g).add(raw.b).div(3);
-  const litter = mix(raw, vec3(grey), 0.35).mul(vec3(0.6, 0.58, 0.48));
-  const mossy = mix(litter, sample(3, 'diff').rgb.mul(vec3(0.7, 0.85, 0.6)), patches.mul(0.85));
+  const litter = mix(raw, vec3(grey), 0.3).mul(vec3(0.78, 0.74, 0.58));
+  const mossy = mix(litter, sample(3, 'diff').rgb.mul(vec3(0.85, 1.15, 0.7)), patches.mul(0.9));
   const ground = mix(mix(mix(mossy, sample(1, 'diff').rgb, w.x), sample(2, 'diff').rgb.mul(0.8), w.y), sample(3, 'diff').rgb, w.z);
 
   const material = new THREE.MeshStandardNodeMaterial();
