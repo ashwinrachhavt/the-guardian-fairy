@@ -11,6 +11,10 @@
 
 Also needed for the films: a pajamas outfit for the in-engine dream plates (SHOT_BIBLE D1, D2, D4) and capture records for N1, D1–D4. Then P11 (QA on her Mac and the Windows laptop) and P12 (freeze).
 
+**Films:** the author generates every film, transitions and filler themselves (Seedance likely), from SHOT_BIBLE v2. Agents only supply in-engine plates and reference stills when asked.
+
+**Since the bookstore merge (on `main`, not yet pushed):** closing up works in any order with an objective that names what is left, the donation box is reachable from every side and revealed with a camera look (bug the author hit on production); Sage jumps (Space) and walks/runs faster (E15). `scripts/jump-frames.ts` captures a jump from the side.
+
 **Preview (bookstore branch):** https://the-guardian-fairy-ild5j6cdy-ashwinrachhaunar-9455.vercel.app (Vercel login needed for previews).
 
 ## Done 2026-11-17 afternoon (branch `feat/p10-bookstore-ritual`, not merged or pushed)
