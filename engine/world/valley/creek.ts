@@ -12,7 +12,8 @@ import type { Vec3Node } from '../../core/tsl';
 import { creekX, VALLEY } from './layout';
 
 const HALF_WIDTH = 3.1;
-const WATER_ABOVE_BED = 0.42;
+/** the creek's surface sits this far above the terrain along its centreline */
+export const WATER_ABOVE_BED = 0.42;
 /** the falls: water leaves the upper ledge at the lip and lands in the pool */
 export const FALLS_LIP_Z = VALLEY.fallsZ - 7;
 export const FALLS_POOL_Z = VALLEY.fallsZ + 1.5;

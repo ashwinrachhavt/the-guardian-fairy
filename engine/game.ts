@@ -14,13 +14,15 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, inPlayArea, SITES, SPOTS } from './world/valley/layout';
+import { creekDistance, creekX, inPlayArea, SITES, SPOTS } from './world/valley/layout';
+import { WATER_ABOVE_BED } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Player, type ClipInfo, type Ground } from './player/Player';
 import { CameraRig, type CameraWorld } from './player/CameraRig';
 import { OUTFITS, type Outfit } from './player/appearance';
 import { Tweens } from './core/Tweens';
 import { Motes } from './fx/Motes';
+import { Words } from './fx/Words';
 import { Markers } from './fx/Markers';
 import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
@@ -202,6 +204,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
 
   const tweens = new Tweens();
   const motes = new Motes();
+  const words = new Words();
   const markers = new Markers((x, z) => valley.heightfield.heightAt(x, z));
   const chickadee = new Chickadee((x, z) => valley.heightfield.heightAt(x, z));
   const animals = new Animals((x, z) => valley.heightfield.heightAt(x, z), SITES.meadow);
@@ -220,7 +223,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const granny = new THREE.PointLight(0xd98bb0, 0, 14);
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(motes.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny);
+  engine.scene.add(motes.group, words.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny);
   let guideSent = '';
   let zones: Zone[] = [];
   /** debug walkTo: where Sage is walking on her own, if anywhere */
@@ -288,6 +291,16 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     lightTo: (target, seconds) => {
       const from = player.position.clone().setY(player.position.y + 1.2);
       motes.flow(from, new THREE.Vector3(target.x, valley.heightfield.heightAt(target.x, target.z) + 0.5, target.z), 70, seconds, 'ember');
+    },
+    wordsTo: (text, target, seconds) => {
+      // a page of her words a step ahead of her and above her shoulders, where the camera behind her can read it
+      const forward = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
+      const page = player.position.clone().addScaledVector(forward, 1.2).setY(player.position.y + 2.25);
+      const right = new THREE.Vector3().setFromMatrixColumn(engine.camera.matrixWorld, 0).setY(0).normalize();
+      const cx = creekX(target.z);
+      const water = new THREE.Vector3(cx, valley.heightfield.heightAt(cx, target.z) + WATER_ABOVE_BED, target.z);
+      const along = new THREE.Vector3(creekX(target.z + 1) - cx, 0, 1).normalize();
+      void words.release(text, page, right, water, along, 6, seconds);
     },
     petalSwirl: (seconds) => motes.swirl(() => player.position, 90, seconds, 'rhodo'),
     feeBee: () => ambience.feeBee(),
@@ -446,6 +459,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     const intent = directed?.intent ?? walking?.intent ?? live;
     tweens.update(dt);
     motes.update(dt);
+    words.update(dt);
     markers.update(dt);
     chickadee.update(dt, player.position);
     animals.update(dt);

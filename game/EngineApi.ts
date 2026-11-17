@@ -26,6 +26,8 @@ export type EngineApi = {
   wear(outfit: OutfitName): void;
   /** motes of light from Sage to a point on the ground */
   lightTo(target: { x: number; z: number }, seconds: number): void;
+  /** her own words, in her handwriting, rise from in front of her and sink into the creek near `target` */
+  wordsTo(text: string, target: { x: number; z: number }, seconds: number): void;
   /** petals spiralling up around Sage */
   petalSwirl(seconds: number): void;
   feeBee(): void;

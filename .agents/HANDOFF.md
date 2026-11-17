@@ -3,7 +3,7 @@
 **Last updated:** 2026-11-17 (P10 window, part 1).
 **State:** P10 in progress: polish that needs no outside assets is done; author text, real models and the production AI model are still open. `main` passes `pnpm check` (58 tests, 1 release-gate test skipped) and `pnpm playthrough` (25 checks).
 **Next (author-approved order, 2026-11-17):**
-1. Her written words lift off the journal page as glowing letters into the river.
+1. ~~Her words into the river~~ done: `engine/fx/Words.ts` (her text in Caveat as glowing sprites, set as a page above and ahead of her, peeling off word by word onto the creek and sinking), `EngineApi.wordsTo`, 8 s before the flow returns. `scripts/river-words.ts` captures it.
 2. The forest echoes her river memory at the den.
 3. The keepsake page (PDF).
 4. A better in-engine Bigfoot.

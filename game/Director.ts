@@ -40,6 +40,8 @@ const APPROACH: Zone = { id: 'river-approach', x: RIVER.x, z: RIVER.z, radius: 1
 const BANK: Zone = { id: 'river-bank', x: RIVER.x + 3.4, z: RIVER.z, radius: 4.2, prompt: 'Kneel by the water' };
 /** how far the first healing reaches: the bend and its banks, not yet the grove */
 const RIVER_HEAL_RADIUS = 46;
+/** how long her words take from the page to the creek bed */
+const WORDS_SECONDS = 8;
 const PAGE_ZONE = (page: number): Zone => ({ id: `page-${page}`, ...NOTE_PAGE_SPOTS[page]!, radius: 2.3, prompt: 'Pick up the page' });
 /** each page thaws the trees around it */
 const PAGE_HEAL_RADIUS = 15;
@@ -382,18 +384,20 @@ export class Director {
       if (!this.dispatch({ type: 'RIVER_MEMORY_OFFERED', memory })) return;
       services.keepMemory(memory);
       api.setZones([]);
-      await this.healRiver(reply);
+      await this.healRiver(text, reply);
     } finally {
       this.busy = false;
       api.setControl(true);
     }
   }
 
-  private async healRiver(reply: string) {
+  private async healRiver(text: string, reply: string) {
     const { api, ui } = this;
-    // her words go to the water
-    api.lightTo(RIVER, 4);
-    await api.wait(3.2);
+    // her words, the ones she wrote, go to the water; a few motes of light follow them down
+    api.wordsTo(text, RIVER, WORDS_SECONDS);
+    await api.wait(WORDS_SECONDS - 3);
+    api.lightTo(RIVER, 3);
+    await api.wait(3);
     // colour first, then motion, then sound: the flow starts upstream of the bend and runs down past her
     await api.changeWorld({ flowFront: RIVER.z - 70 }, 0);
     ui.say(reply, 9);
