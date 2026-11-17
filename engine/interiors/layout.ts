@@ -21,6 +21,7 @@ export const BOOKCASES: Bookcase[] = [
 
 export const COUNTER = rect(-2.7, 3.9, 2.4, 0.8);
 export const DISPLAY_TABLE = rect(2.4, 1.0, 1.1, 0.8);
+export const DONATION_BOX = { x: -1.25, z: 3.9 };
 /** the returns cart, in Sage's view from where she starts */
 export const CART = rect(-0.9, 1.7, 0.5, 0.9);
 export const ARMCHAIR = rect(3.3, -4.3, 1.0, 1.0);
@@ -28,7 +29,7 @@ export const ARMCHAIR = rect(3.3, -4.3, 1.0, 1.0);
 export const WINDOWS = [{ z: -2.6, width: 1.9 }, { z: 0.4, width: 1.9 }];
 
 /** everything Sage cannot walk through */
-export const SOLIDS: Rect[] = [...BOOKCASES.map((b) => b.rect), COUNTER, DISPLAY_TABLE, ARMCHAIR, CART];
+export const SOLIDS: Rect[] = [...BOOKCASES.map((b) => b.rect), COUNTER, DISPLAY_TABLE, ARMCHAIR, CART, rect(DONATION_BOX.x, DONATION_BOX.z, 0.6, 0.45)];
 
 /** the three returned books and where each goes back (a spot to stand, and the shelf point it slides into) */
 export const RETURNS = [
@@ -37,7 +38,6 @@ export const RETURNS = [
   { title: 'Pride and Prejudice', stand: { x: 0, z: -4.9 }, shelf: { x: 0, y: 1.42, z: -ROOM.halfZ + CASE_DEPTH } },
 ] as const;
 
-export const DONATION_BOX = { x: -1.25, z: 3.9 };
 /** where she stands for each closing-up task, and the thing she touches */
 export const CART_STAND = { x: -0.3, z: 1.7 };
 export const DOOR = { x: 0.4, width: 1.0 };

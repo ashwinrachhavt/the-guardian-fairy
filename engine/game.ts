@@ -58,6 +58,8 @@ export type DebugApi = {
   place(x: number, z: number, yaw: number): void;
   setTimeOfDay(tod: TimeOfDay): void;
   walk(seconds: number, intent: Partial<Intent>): void;
+  /** walk (not teleport) to a point, steering straight at it; resolves on arrival (recordings) */
+  walkTo(x: number, z: number): Promise<void>;
   freeze(on: boolean): void;
   /** the chickadee's two-note song */
   feeBee(): void;
@@ -85,6 +87,7 @@ declare global {
 }
 
 const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, zoom: 0 };
+const WALK_INTENT: Intent = { ...IDLE_INTENT, moveY: 1 };
 
 export async function startGame(container: HTMLElement, onStatus: (s: GameStatus) => void): Promise<GameHandle> {
   const params = readParams(window.location.search, process.env.NODE_ENV === 'production');
@@ -220,6 +223,19 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   engine.scene.add(motes.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny);
   let guideSent = '';
   let zones: Zone[] = [];
+  /** debug walkTo: where Sage is walking on her own, if anywhere */
+  let walkTarget: { x: number; z: number; arrived: () => void } | null = null;
+  /** camera forward is (sin y, 0, -cos y), so the yaw that faces a point is atan2(dx, -dz) */
+  const steer = (target: { x: number; z: number; arrived: () => void }) => {
+    const dx = target.x - player.position.x;
+    const dz = target.z - player.position.z;
+    if (Math.hypot(dx, dz) < 0.35) {
+      walkTarget = null;
+      target.arrived();
+      return null;
+    }
+    return { intent: WALK_INTENT, yaw: Math.atan2(dx, -dz) };
+  };
   let inside = new Set<string>();
   let promptZone: Zone | null = null;
   let controlEnabled = true;
@@ -426,7 +442,8 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   engine.onUpdate((dt) => {
     const live = dt > 0 && controlEnabled ? input.read(dt) : (dt > 0 && input.read(dt), IDLE_INTENT);
     const directed = shots.active ? shots.update(dt) : null;
-    const intent = directed?.intent ?? live;
+    const walking = !directed && walkTarget ? steer(walkTarget) : null;
+    const intent = directed?.intent ?? walking?.intent ?? live;
     tweens.update(dt);
     motes.update(dt);
     markers.update(dt);
@@ -459,14 +476,15 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     // compass: the bird's bearing relative to where the camera looks, in 5-degree steps so the UI rarely re-renders
     const bx = chickadee.position.x - engine.camera.position.x;
     const bz = chickadee.position.z - engine.camera.position.z;
-    const bearing = chickadee.visible ? Math.round((Math.atan2(bx * viewForward.z - bz * viewForward.x, bx * viewForward.x + bz * viewForward.z) * -180) / Math.PI / 5) * 5 : null;
+    // guidance is for the forest; in the bookstore the bird only visits the window
+    const bearing = chickadee.visible && place === 'forest' ? Math.round((Math.atan2(bx * viewForward.z - bz * viewForward.x, bx * viewForward.x + bz * viewForward.z) * -180) / Math.PI / 5) * 5 : null;
     if (String(bearing) !== guideSent) {
       guideSent = String(bearing);
       onStatus({ kind: 'guide', bearingDegrees: bearing });
     }
     updateZones();
     if (controlEnabled && promptZone && input.hit('KeyE')) interacted(promptZone.id);
-    player.update(dt, intent, directed?.yaw ?? rig.yaw, ground);
+    player.update(dt, intent, directed?.yaw ?? walking?.yaw ?? rig.yaw, ground);
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     lighting.follow(player.position);
     const { x, z } = player.position;
@@ -500,6 +518,10 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       walk: (seconds, intent) => {
         input.scripted = { secondsLeft: seconds, intent };
       },
+      walkTo: (x, z) =>
+        new Promise((resolve) => {
+          walkTarget = { x, z, arrived: resolve };
+        }),
       setLook: (look) => world.setLook(look),
       setWorld: (values) => {
         if (values.hollow !== undefined) world.hollow.value = values.hollow;

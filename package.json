@@ -20,7 +20,8 @@
     "character-shots": "tsx scripts/character-shots.ts",
     "character-clip": "tsx scripts/character-clip.ts",
     "capture-shot": "tsx scripts/capture-shot.ts",
-    "playthrough": "tsx scripts/playthrough.ts"
+    "playthrough": "tsx scripts/playthrough.ts",
+    "bookstore-tour": "tsx scripts/bookstore-tour.ts"
   },
   "dependencies": {
     "@dgreenheck/ez-tree": "1.1.0",

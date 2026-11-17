@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three/webgpu';
 import { mulberry32 } from '../core/random';
-import { BOOK_COLORS, box, PLASTER, SHELF_HEIGHTS, std, titledBook, titleTexture, titleTextureCard, WOOD, WOOD_DARK } from './shopMeshes';
+import { BOOK_COLORS, box, PLASTER, SHELF_HEIGHTS, std, titledBook, titleTexture, titleTextureCard, WOOD, WOOD_DARK, grannyCoverTexture } from './shopMeshes';
 import { buildClosingProps, type ShopLamp } from './closingUp';
 import type { ClosingTask } from '@/game/story/state';
 import type { ShopTarget } from '@/game/EngineApi';
@@ -157,8 +157,14 @@ export function buildBookstore(): Bookstore {
   group.add(box(cc.x1 - cc.x0 + 0.1, 0.05, cc.z1 - cc.z0 + 0.1, std(WOOD_DARK, 0.4), (cc.x0 + cc.x1) / 2, 0.975, (cc.z0 + cc.z1) / 2));
   group.add(box(0.6, 0.42, 0.45, std(0x8a6a44, 0.9), DONATION_BOX.x, 0.21, DONATION_BOX.z));
   for (let i = 0; i < 4; i++) group.add(box(0.2, 0.05, 0.28, std(BOOK_COLORS[(i * 5) % BOOK_COLORS.length]!), DONATION_BOX.x - 0.12 + (i % 2) * 0.22, 0.45 + Math.floor(i / 2) * 0.05, DONATION_BOX.z, false));
-  const granny = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.32), new THREE.MeshStandardNodeMaterial({ color: 0x4b3726, roughness: 0.9, emissive: 0x241608 }));
-  granny.position.set(DONATION_BOX.x, 0.58, DONATION_BOX.z);
+  // box faces: +x, -x, +y (the cover, facing up), -y, +z, -z
+  const cloth = std(0x3a281b, 0.9);
+  const pages = std(0xe8dcc0, 0.95);
+  const grannyCover = new THREE.MeshStandardNodeMaterial({ map: grannyCoverTexture(), roughness: 0.85, emissive: 0x2a1a0c, emissiveIntensity: 0.6 });
+  const granny = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.05, 0.32), [pages, cloth, grannyCover, cloth, pages, pages]);
+  granny.position.set(DONATION_BOX.x, 0.57, DONATION_BOX.z + 0.04);
+  granny.rotation.x = -0.12;
+  granny.castShadow = true;
   granny.rotation.y = 0.3;
   granny.visible = false;
   group.add(granny);

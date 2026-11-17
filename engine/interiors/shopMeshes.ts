@@ -81,3 +81,54 @@ export function titleTextureCard(text: string): THREE.CanvasTexture {
   return t;
 }
 
+
+/** Granny's book: worn umber cloth, a gilt border and one pressed rhododendron on the cover; no title */
+export function grannyCoverTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 680;
+  const g = canvas.getContext('2d')!; // a fresh canvas always has a 2d context
+  const cloth = g.createRadialGradient(256, 300, 60, 256, 340, 420);
+  cloth.addColorStop(0, '#5a4130');
+  cloth.addColorStop(1, '#3a281b');
+  g.fillStyle = cloth;
+  g.fillRect(0, 0, 512, 680);
+  // cloth weave and wear at the edges
+  for (let y = 0; y < 680; y += 3) {
+    g.fillStyle = `rgba(0, 0, 0, ${0.04 + (y % 9 === 0 ? 0.03 : 0)})`;
+    g.fillRect(0, y, 512, 1);
+  }
+  g.strokeStyle = 'rgba(242, 196, 109, 0.75)';
+  g.lineWidth = 5;
+  g.strokeRect(34, 34, 444, 612);
+  g.lineWidth = 2;
+  g.strokeRect(48, 48, 416, 584);
+  // a five-petalled bloom in faded rhododendron pink, with two leaves
+  g.save();
+  g.translate(256, 330);
+  g.fillStyle = 'rgba(126, 155, 92, 0.8)';
+  for (const a of [-0.6, 0.6]) {
+    g.save();
+    g.rotate(Math.PI + a);
+    g.beginPath();
+    g.ellipse(0, 70, 18, 52, 0, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  g.fillStyle = 'rgba(217, 139, 176, 0.9)';
+  for (let i = 0; i < 5; i++) {
+    g.rotate((Math.PI * 2) / 5);
+    g.beginPath();
+    g.ellipse(0, -34, 24, 36, 0, 0, Math.PI * 2);
+    g.fill();
+  }
+  g.fillStyle = 'rgba(242, 196, 109, 0.95)';
+  g.beginPath();
+  g.arc(0, 0, 12, 0, Math.PI * 2);
+  g.fill();
+  g.restore();
+  const t = new THREE.CanvasTexture(canvas);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
