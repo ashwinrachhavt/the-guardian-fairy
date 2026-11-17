@@ -4,6 +4,11 @@
 **State:** P10 in progress: polish that needs no outside assets is done; author text, real models and the production AI model are still open. `main` passes `pnpm check` (58 tests, 1 release-gate test skipped) and `pnpm playthrough` (25 checks).
 **Next:** finish P10 when the author's text and the generated models arrive, then P11 (QA on her Mac and the Windows laptop) and P12 (freeze).
 
+## Done 2026-11-17 afternoon (branch `feat/p10-bookstore-ritual`, not merged or pushed)
+- Round-1 grill with the author: DECISIONS E12 (bookstore closing ritual), E13 (three innovations: words-as-glyphs, the forest echoes her river memory at the den, a keepsake page/PDF), E14 (films start from game frames; Intangible 550 credits for the bigger staged scenes; the Dream stays a film; Marble dropped, export is paid). Sage's look is locked (V3b).
+- The bookstore is playable: returns cart → carry → glowing gap → Sage's thought (author placeholders in `content/bookstore.ts`, release-gated) → door sign → reading lamp → ceiling lights (blend to `shopDusk`) → donation box. One objective line at the top. `game/bookstoreEvening.ts`, `game/story/bookstore.ts` (`nextClosingStep`), `engine/interiors/closingUp.ts`. Save v3 with v2 migration. `pnpm check`, `pnpm build` and `pnpm playthrough` (27 checks) green.
+- Gaps: no sounds for the sign, switch or book; the camera clips into Sage's hair near walls; the held book is hidden behind her from the follow camera; fps read 7–40 in the hidden preview pane, so measure on the Mac.
+
 ## Done in P10 so far
 - Rhododendron blooms (`bloomPart` in ValleyScene): seven trusses per bush, open wherever the forest is alive and shut in the Hollow, so each healing ring leaves flowers behind it.
 - Granny's motif (`Ambience.motif`): plucked notes opening with the chickadee's falling whole tone. `broken` when the illusion breaks, `partial` at each healing, `whole` at the release and at Granny's blessing.
