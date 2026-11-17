@@ -86,7 +86,7 @@ declare global {
   }
 }
 
-const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, zoom: 0 };
+const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, zoom: 0 };
 const WALK_INTENT: Intent = { ...IDLE_INTENT, moveY: 1 };
 
 export async function startGame(container: HTMLElement, onStatus: (s: GameStatus) => void): Promise<GameHandle> {

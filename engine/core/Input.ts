@@ -9,6 +9,8 @@ export type Intent = {
   lookX: number;
   lookY: number;
   run: boolean;
+  /** Space (or a gamepad's top face button) went down this frame */
+  jump: boolean;
   zoom: number;
 };
 
@@ -71,6 +73,7 @@ export class Input {
     let lookX = this.mouseDX * this.sensitivity;
     let lookY = this.mouseDY * this.sensitivity;
     let run = k('ShiftLeft') || k('ShiftRight');
+    let padJump = false;
     for (const pad of navigator.getGamepads?.() ?? []) {
       if (!pad?.connected) continue;
       moveX += deadzone(pad.axes[0] ?? 0);
@@ -79,18 +82,19 @@ export class Input {
       lookY += deadzone(pad.axes[3] ?? 0) * 2.0 * dt;
       if (pad.buttons[10]?.pressed || pad.buttons[1]?.pressed) run = true;
       if (pad.buttons[0]?.pressed) this.pressedSinceRead.add('KeyE');
+      if (pad.buttons[3]?.pressed) padJump = true;
     }
     const len = Math.hypot(moveX, moveY);
     if (len > 1) {
       moveX /= len;
       moveY /= len;
     }
-    const intent: Intent = { moveX, moveY, lookX, lookY, run, zoom: this.wheel };
+    this.downThisFrame = new Set(this.pressedSinceRead);
+    this.pressedSinceRead.clear();
+    const intent: Intent = { moveX, moveY, lookX, lookY, run, jump: padJump || this.downThisFrame.has('Space'), zoom: this.wheel };
     this.mouseDX = 0;
     this.mouseDY = 0;
     this.wheel = 0;
-    this.downThisFrame = new Set(this.pressedSinceRead);
-    this.pressedSinceRead.clear();
     if (this.scripted) {
       Object.assign(intent, this.scripted.intent);
       this.scripted.secondsLeft -= dt;

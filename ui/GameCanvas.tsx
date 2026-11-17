@@ -174,7 +174,7 @@ export function GameCanvas() {
           {prompt}
         </p>
       )}
-      {ready && !hideHud && !quiet && !prompt && !line && <p className={styles.hint}>Click to look around · WASD to walk · Shift to run</p>}
+      {ready && !hideHud && !quiet && !prompt && !line && <p className={styles.hint}>Click to look around · WASD to walk · Shift to run · Space to jump</p>}
       {line && (
         <p key={line.id} className={styles.line} role="status">
           {line.text}

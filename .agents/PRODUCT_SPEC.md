@@ -76,7 +76,7 @@ Videos are skippable after the first viewing and replayable from the menu.
   4. Open the donation box.
   5. Recognize Granny's book.
   6. Pick it up, which fades into the night film.
-- **Controls taught:** move, look, interact (E). There is no jump anywhere in the game.
+- **Controls taught:** move, look, interact (E), jump (Space). Jumping is a hop for joy: it never lifts Sage over a gate or onto anything (author, 2026-11-17).
 - **Outfit:** pink-and-cream knit cardigan, pale pink top, jeans, cream sneakers [V3].
 
 ### 5.2 Films (video)
@@ -172,7 +172,6 @@ Generated with free credits and played full-screen with letterboxing, subtitles 
 **Out:**
 - phones
 - combat
-- jump
 - open-ended crafting or inventory
 - multiplayer
 - accounts

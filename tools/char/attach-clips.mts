@@ -5,6 +5,8 @@
  * onto Rocketbox by the Island project (MIT).
  *
  *   pnpm tsx tools/char/attach-clips.mts <target.glb> <clips-source.glb> <out.glb> [--maxtex=1024]
+ *     [--clips=a,b]       only these clips (to add clips to a finished character)
+ *     [--keep-textures]   leave textures as they are (a finished character's are already compressed)
  */
 import { NodeIO, type Document, type Node as GNode } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
@@ -17,7 +19,10 @@ const [targetPath, sourcePath, outPath] = process.argv.slice(2).filter((a) => !a
 if (!targetPath || !sourcePath || !outPath) throw new Error('usage: attach-clips.mts <target.glb> <clips.glb> <out.glb>');
 const maxTex = Number(process.argv.find((a) => a.startsWith('--maxtex='))?.slice(9) ?? 1024);
 
-export const CLIPS = ['idle', 'walk', 'jog', 'sprint', 'interact', 'sit', 'crouch', 'idle_arms', 'walk_carry'];
+export const CLIPS = ['idle', 'walk', 'jog', 'sprint', 'interact', 'sit', 'crouch', 'idle_arms', 'walk_carry', 'jump_start', 'fall', 'land'];
+const only = process.argv.find((a) => a.startsWith('--clips='))?.slice(8).split(',');
+const wanted = only ?? CLIPS;
+const keepTextures = process.argv.includes('--keep-textures');
 const PELVIS = 'Bip01_Pelvis';
 
 await MeshoptDecoder.ready;
@@ -58,7 +63,8 @@ for (const n of target.getRoot().listNodes()) {
 const buffer = target.getRoot().listBuffers()[0] ?? target.createBuffer();
 const missing = new Set<string>();
 for (const anim of source.getRoot().listAnimations()) {
-  if (!CLIPS.includes(anim.getName())) continue;
+  if (!wanted.includes(anim.getName())) continue;
+  if (target.getRoot().listAnimations().some((a) => a.getName() === anim.getName())) throw new Error(`target already has "${anim.getName()}"`);
   const out = target.createAnimation(anim.getName());
   for (const ch of anim.listChannels()) {
     const srcNode = ch.getTargetNode();
@@ -104,7 +110,7 @@ await target.transform(
   resample(),
   dedup(),
   prune(),
-  textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [maxTex, maxTex], quality: 88 }),
+  ...(keepTextures ? [] : [textureCompress({ encoder: sharp, targetFormat: 'webp', resize: [maxTex, maxTex], quality: 88 })]),
   meshopt({ encoder: MeshoptEncoder, level: 'medium' }),
 );
 await io.write(outPath, target);
