@@ -17,13 +17,13 @@ import { PLACE_TEXT } from '@/content/places';
 import { knownPlaces, placeAt } from '@/game/valleyMap';
 import { loadSettings, saveSettings, type Settings } from '@/game/settings';
 import type { EngineApi } from '@/game/EngineApi';
-import type { StoryState } from '@/game/story/state';
+import type { Memory, StoryState } from '@/game/story/state';
 
 type JournalRequest = { site: ForestSite; resolve: (entry: JournalEntry | null) => void };
 type Line = { text: string; id: number };
 /** how each carried voice is named on screen: by its sound, never by its owner (that is the puzzle) */
 const CARRIED_WORDS: Record<string, string> = { frog: 'a croaking voice', raven: 'a cawing voice', hummingbird: 'a humming voice', deer: 'a bellowing voice' };
-type EndingRequest = { from: 'blessing' | 'memory'; onBlessed: () => void; resolve: () => void };
+type EndingRequest = { from: 'blessing' | 'memory'; memories: readonly Memory[]; onBlessed: () => void; resolve: () => void };
 /** set once the films have played in the story; the menus then offer them again */
 const FILMS_SEEN_KEY = 'sage.films.seen';
 const replayable = (): readonly Film[] => (typeof window !== 'undefined' && (window.localStorage.getItem(FILMS_SEEN_KEY) === '1' || new URLSearchParams(window.location.search).get('films') === 'all') ? FILMS : []);
@@ -102,7 +102,7 @@ export function GameCanvas() {
                 openJournal: (site) => new Promise((resolve) => setJournal({ site, resolve })),
                 setCarried: (voice) => setCarried(voice),
                 setObjective: (text) => setObjective(text),
-                playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, onBlessed, resolve })),
+                playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, memories: storyRef.current?.().memories ?? [], onBlessed, resolve })),
                 showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
                 fade: (on) =>
                   new Promise((resolve) => {
@@ -292,6 +292,7 @@ export function GameCanvas() {
       {ending && (
         <Ending
           from={ending.from}
+          memories={ending.memories}
           onBlessed={ending.onBlessed}
           onDone={() => {
             ending.resolve();

@@ -2,8 +2,10 @@
 
 import { useState } from 'react';
 import { CREDITS, DEDICATION, LAST_LINE } from '@/content/ending';
+import { KEEPSAKE_OPEN } from '@/content/keepsake';
 import type { Film } from '@/content/films';
 import type { StoryState } from '@/game/story/state';
+import { Keepsake } from './Keepsake';
 import styles from './Title.module.css';
 
 type Panel = 'menu' | 'memories' | 'films' | 'credits' | 'dedication';
@@ -12,6 +14,7 @@ type Panel = 'menu' | 'memories' | 'films' | 'credits' | 'dedication';
 export function Title({ save, onStart, films, onWatch }: { save: StoryState | null; onStart: (fresh: boolean) => void; films: readonly Film[]; onWatch: (film: Film) => void }) {
   const [panel, setPanel] = useState<Panel>('menu');
   const [confirming, setConfirming] = useState(false);
+  const [keepsake, setKeepsake] = useState(false);
   const finished = save?.chapter === 'end';
   return (
     <div className={styles.veil}>
@@ -46,6 +49,9 @@ export function Title({ save, onStart, films, onWatch }: { save: StoryState | nu
                 <p className={styles.reply}>{m.reply}</p>
               </article>
             ))}
+          {panel === 'memories' && save && save.memories.length > 0 && (
+            <button type="button" className={styles.back} onClick={() => setKeepsake(true)}>{KEEPSAKE_OPEN.text}</button>
+          )}
           {panel === 'films' && (
             <nav className={styles.menu} aria-label="Films">
               {films.map((film) => (
@@ -69,6 +75,7 @@ export function Title({ save, onStart, films, onWatch }: { save: StoryState | nu
           <button type="button" className={styles.back} onClick={() => setPanel('menu')}>Back</button>
         </section>
       )}
+      {keepsake && save && <Keepsake memories={save.memories} onBack={() => setKeepsake(false)} />}
       <p className={styles.foot}>{LAST_LINE}</p>
     </div>
   );
