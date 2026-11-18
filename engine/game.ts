@@ -374,6 +374,8 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       place = next;
       bookstore.group.visible = next === 'bookstore';
       valley.group.visible = next === 'forest';
+      // she is dressed for where she is: the pink cardigan at work (as in the films), the green one on the trail
+      wear(next === 'bookstore' ? 'bookstore' : 'forest');
       if (next === 'bookstore') {
         player.place(ORIGIN.x + SHOP_SPAWN.x, ORIGIN.z + SHOP_SPAWN.z, SHOP_SPAWN.yaw, ground);
         rig.distance = 2.4;

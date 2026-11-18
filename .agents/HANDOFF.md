@@ -61,6 +61,9 @@
 - **Granny's spirit, second pass (helper, reviewed from its captures):** about 14,000 soft glow sprites in one draw call (`engine/actors/GrannySpirit.ts`, shape in `grannyShape.ts`), gathering from the heart outward, with a dark warm veil behind her and petals rising at her feet. Dawn has its own gradient sky (`engine/sky/SunriseSky.ts`, backdrop `'sunrise'`) and a retuned `dawn` preset. Better than the first pass; still weak: below the shoulders she is a loose spray, the head and curls merge into one cloud, her robe is lost against the white of the falls, and the sky is a flat rose gradient with no sun or cloud. Not checked: WebGL fallback, low tier, frame time.
 - K1 (the new kitchen keyframe the author made in ChatGPT, job `84e341a8…`) was compared with B04's start still and matches; K2, K3 and new B05 to B07 are still to come.
 
+- **Bookstore polish (helper, reviewed from its tour captures `artifacts/bookstore/2026-11-18T07-27-58/`):** the shop camera eases toward what she is about to act on and stays out of her hair near walls (`CameraRig.focus`, `minArm`, `crowdLift`, `swingFromWalls`); the carried book is held at her side with its spine to the camera; five synthesized cues for book, sign and switches (`engine/audio/shopCues.ts`, nobody has listened to them); `shopDusk` is brighter (now reads as flat pale daylight more than evening). Not checked: real mouse play, Safari, low tier.
+- Sage now wears the pink bookstore cardigan in the shop and the green one on the trail (`enterPlace`); she had been in the forest outfit indoors, which did not match the films.
+
 ## Gaps from this window
 - No critic pass and no `pnpm shots` before/after run for these visual changes; proof is browser screenshots only.
 - Not measured with `pnpm perf`; the atmosphere adds one draw call (1,100 sprites at high tier).
