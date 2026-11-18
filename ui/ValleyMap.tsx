@@ -28,7 +28,7 @@ const clampView = (v: View): View => {
   return { k, x: Math.min(0, Math.max(W - W * k, v.x)), y: Math.min(0, Math.max(H - H * k, v.y)) };
 };
 
-export function ValleyMap({ story, sage, revealAll, onTravel, onClose }: { story: StoryState; sage: { x: number; z: number; heading: number } | null; revealAll: boolean; onTravel: (spot: string) => void; onClose: () => void }) {
+export function ValleyMap({ story, sage, next, revealAll, onTravel, onClose }: { story: StoryState; sage: { x: number; z: number; heading: number } | null; next: { x: number; z: number } | null; revealAll: boolean; onTravel: (spot: string) => void; onClose: () => void }) {
   const drawing = useMemo(() => valleyDrawing(), []);
   const look = useMemo(() => valleyLook(story), [story]);
   const known = useMemo(() => (revealAll ? new Set(MAP_PLACES.map((p) => p.id)) : knownPlaces(story)), [story, revealAll]);
@@ -163,6 +163,15 @@ export function ValleyMap({ story, sage, revealAll, onTravel, onClose }: { story
                 </g>
               );
             })}
+            {next && (
+              <g className={styles.next} aria-label="The next step">
+                {sage && <line x1={mx(sage.z)} y1={my(sage.x)} x2={mx(next.z)} y2={my(next.x)} />}
+                <g transform={`translate(${mx(next.z)} ${my(next.x)})`}>
+                  <circle r={6} className={styles.nextRing} />
+                  <path d="M0 -3.2 L2.6 0 L0 3.2 L-2.6 0 Z" />
+                </g>
+              </g>
+            )}
             {sage && (
               <g transform={`translate(${mx(sage.z)} ${my(sage.x)})`} className={styles.sage} aria-label="Sage">
                 <circle r={5} className={styles.sageGlow} filter="url(#glow)" />

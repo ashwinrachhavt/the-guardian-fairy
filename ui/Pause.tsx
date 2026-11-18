@@ -21,6 +21,11 @@ export function Pause({ settings, activeTier, onChange, onResume, onTitle, films
           <input type="range" min={0.3} max={2.5} step={0.1} value={settings.sensitivity} onChange={(e) => onChange({ ...settings, sensitivity: Number(e.target.value) })} />
         </label>
         <label className={styles.row}>
+          <span>Show the way</span>
+          <input type="checkbox" className={styles.check} checked={settings.guidance} onChange={(e) => onChange({ ...settings, guidance: e.target.checked })} />
+        </label>
+        <p className={styles.note}>{settings.guidance ? 'The next step is named at the top and marked on the compass and the map.' : 'No hints: only the chickadee and what you notice.'}</p>
+        <label className={styles.row}>
           <span>Graphics</span>
           <select value={tier} onChange={(e) => setTier(e.target.value as Settings['tier'])}>
             <option value="auto">Automatic</option>

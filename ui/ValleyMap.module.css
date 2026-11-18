@@ -53,6 +53,9 @@
 .numeral { font-family: var(--font-display), Georgia, serif; font-size: 5px; text-anchor: middle; fill: #1f2a1c; pointer-events: none; }
 .name { font-family: var(--font-display), Georgia, serif; font-size: 6.4px; letter-spacing: 0.08em; text-anchor: middle; fill: #1f2a1c; paint-order: stroke; stroke: #f5eedd; stroke-width: 2.2px; stroke-linejoin: round; }
 .beacon { fill: none; stroke: #c98f2a; stroke-width: 0.8; animation: beacon 2.4s var(--ease-out) infinite; transform-box: fill-box; transform-origin: center; }
+.next line { stroke: #c98f2a; stroke-width: 0.7; stroke-dasharray: 1.6 1.8; stroke-linecap: round; }
+.next path { fill: var(--ember-300); stroke: #7a5310; stroke-width: 0.5; stroke-linejoin: round; }
+.nextRing { fill: none; stroke: #c98f2a; stroke-width: 0.8; animation: beacon 2.4s var(--ease-out) infinite; transform-box: fill-box; transform-origin: center; }
 .sage path { fill: #c2452d; stroke: #f5eedd; stroke-width: 0.6; stroke-linejoin: round; }
 .sageGlow { fill: var(--ember-300); opacity: 0.85; }
 .scale path { fill: none; stroke: #1f2a1c; stroke-width: 0.45; }

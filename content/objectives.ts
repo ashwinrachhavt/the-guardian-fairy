@@ -13,4 +13,6 @@ export const OBJECTIVES = {
   tracking: 'Follow the signs up the valley',
   toTheKeeper: 'Go to the keeper',
   dawn: 'Walk down to the creek',
+  /** when she walks up against the mist that hides the chapters ahead */
+  mist: 'The way ahead is lost in mist. Something nearer is waiting to be remembered.',
 };

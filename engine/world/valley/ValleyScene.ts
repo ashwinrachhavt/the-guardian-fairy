@@ -238,7 +238,10 @@ function bloomPart(world: WorldState): LodPart {
   const open = world.hollowAt().oneMinus();
   material.colorNode = vec3(0.85, 0.5, 0.67);
   material.emissiveNode = vec3(0.85, 0.5, 0.67).mul(0.12);
-  material.positionNode = positionLocal.mul(open);
+  // positionLocal already carries each bloom's place here, so scaling it would drag the flower toward the world's
+  // origin (the pink streaks at the edge of a healing). A shut bloom is simply not drawn.
+  material.alphaTest = 0.5;
+  material.opacityNode = open;
   return { geometry: mergeGeometries(petals), material };
 }
 

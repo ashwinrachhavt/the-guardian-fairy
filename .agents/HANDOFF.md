@@ -36,6 +36,15 @@
 
 - **Author playtest on the preview (2026-11-17 evening):** at the river bend in the Hollow they did not find the kneel spot, walked the whole valley to Bigfoot, and nothing happened. Fixes: the kneel zone is now 9 m around the bend (the prompt shows as soon as a save resumes there), an ember beacon rises on the open bank (`EngineApi.setBeacon`), the objective reads "Kneel by the still water", and the keeper and his hoard are hidden until Chapter 4 (`EngineApi.showKeeper`). Still true: nothing physically stops her walking the whole valley out of order, and the still creek in the Hollow reads as a pale path, not water. The author's verdict: "a long way from finishing".
 
+- **First-time playtest pass (author: "yes, playtest pass"):**
+  - `pnpm tsx scripts/first-time.ts` plays the valley on foot with no teleports, following the waypoint and the prompts. It finishes all five chapters (river 52 s, grove 77 s, meadow 77 s, keeper 70 s, dawn 22 s at a bot's pace).
+  - **Mist wall** (`EngineApi.setMistFront`, `mistFrontFor` in the Director): the chapters ahead are hidden and blocked by mist that parts over 9 s as each chapter opens. Walking into it says a draft line (`OBJECTIVES.mist`).
+  - **Guidance setting** ("Show the way" on the pause screen, `Settings.guidance`, default on): the objective line, an ember waypoint arrow with metres on the compass, embers rising at the place, and a marker with a dotted line on the map. Off hides all four.
+  - Reaching the den while still tracking counts the remaining signs as found.
+  - Fixed: pink streaks at healing edges (half-open blooms were scaled toward the world origin), and occlusion grain on bright mist.
+- **Bigfoot from the author's sheet:** three portraits of the same seated figure (hunched, turned, hands open) generated on Higgsfield from the sheet (1.5 credits), prepared by `tools/char/keeper-portraits.mts`, shown by `Den.setPortraits` as a 3.1 m card that turns to face the camera and cross-fades with his pose. `scripts/keeper-shot.ts` captures all three. He is a flat card: fine from the front at night, wrong from the side. A true 3D model quotes 20 credits on Higgsfield (0.5 left). The memory jars still read as white eggs.
+- **Author's new direction, not built (needs their decisions):** the forest should test Sage with smart word puzzles before it names her the one, the transformation should be seen, and each trial passed should feel like progress. Today she transforms right after the river memory with no trial.
+
 ## Gaps from this window
 - No critic pass and no `pnpm shots` before/after run for these visual changes; proof is browser screenshots only.
 - Not measured with `pnpm perf`; the atmosphere adds one draw call (1,100 sprites at high tier).

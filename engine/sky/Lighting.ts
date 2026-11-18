@@ -1,7 +1,7 @@
 /** Sun, sky dome, ambient and fog, driven by a time-of-day preset. The sun's shadow box follows the player. */
 import * as THREE from 'three/webgpu';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
-import { densityFogFactor, exp, fog, max, mix, positionWorld, uniform } from 'three/tsl';
+import { densityFogFactor, exp, fog, max, mix, positionWorld, smoothstep, uniform } from 'three/tsl';
 import type { TimeOfDay } from '../core/params';
 import { LIGHT_PRESETS, type LightPreset } from './timeOfDay';
 
@@ -14,6 +14,8 @@ export class Lighting {
   readonly sky = new SkyMesh();
   private readonly fogColor = uniform(new THREE.Color());
   private readonly fogDensity = uniform(0.01);
+  /** world z of the wall of mist across the valley (she walks toward −z); far below the valley = no wall */
+  readonly mistFront = uniform(-1e6);
   private readonly sunDir = new THREE.Vector3();
   private readonly background = new THREE.Color();
   private preset: LightPreset = LIGHT_PRESETS.morning;
@@ -33,7 +35,10 @@ export class Lighting {
     // mist pools low in the valley: full density near the floor, a third of it 10 m up (the floor rises toward the falls)
     const floorY = positionWorld.z.negate().add(200).mul(0.045);
     const height = max(positionWorld.y.sub(floorY), 0);
-    scene.fogNode = fog(this.fogColor, densityFogFactor(this.fogDensity).mul(mix(0.35, 1, exp(height.div(-6)))));
+    const valleyMist = densityFogFactor(this.fogDensity).mul(mix(0.35, 1, exp(height.div(-6))));
+    // up the valley from the mist front the forest has not been remembered yet: everything there is lost in mist
+    const wall = smoothstep(this.mistFront.add(16), this.mistFront.sub(4), positionWorld.z).mul(0.97);
+    scene.fogNode = fog(this.fogColor, max(valleyMist, wall));
     scene.background = this.background;
   }
 

@@ -49,17 +49,32 @@ const WORDS_SECONDS = 8;
 const PAGE_ZONE = (page: number): Zone => ({ id: `page-${page}`, ...NOTE_PAGE_SPOTS[page]!, radius: 2.3, prompt: 'Pick up the page' });
 /** the forest's approved hint for the meadow (specs/AI_FOREST_VOICE.md) */
 const CLUE_ZONE = (clue: number): Zone => ({ id: `clue-${clue}`, ...CLUES[clue]!, radius: 3 });
+/** if she finds him without reading every sign, the trail still counts as followed */
+const DEN_APPROACH: Zone = { id: 'den-approach', x: DEN.x + 2.5, z: DEN.z + 4, radius: 8 };
 const DEN_ZONE: Zone = { id: 'den', x: DEN.x + 2.5, z: DEN.z + 4, radius: 4.5, prompt: 'Sit with the keeper' };
 /** where Granny appears at dawn: by the water, a little ahead of where Sage stands */
 const GRANNY_SPOT = { x: SPOTS.falls!.x + 1.5, z: SPOTS.falls!.z - 6 };
 const DAWN_ZONE: Zone = { id: 'dawn', x: SPOTS.falls!.x, z: SPOTS.falls!.z, radius: 7 };
 const MEADOW_HINT = 'Each voice wants to go home. Listen to who is missing theirs.';
 
+/**
+ * How far up the valley the story has opened (world z; she walks toward −z). Each chapter's place is in reach and the
+ * next lies behind mist, so the valley cannot be walked out of order (PRODUCT_SPEC §5.3, soft gating).
+ */
+export function mistFrontFor(state: StoryState): number | null {
+  if (state.chapter === 'river') return SITES.riverBend.z - 38;
+  if (state.chapter === 'grove') return SITES.glassGrove.z - SITES.glassGrove.radius - 12;
+  if (state.chapter === 'meadow') return SITES.meadow.z - SITES.meadow.radius - 12;
+  return null;
+}
+
 export class Director {
   private state: StoryState;
   /** the bookstore at closing, as the shop's own steps see it */
   private readonly evening: Evening;
   private busy = false;
+  /** the mist wall has been placed once; after that it parts instead of jumping */
+  private mistSet = false;
 
   constructor(
     initial: StoryState,
@@ -77,6 +92,7 @@ export class Director {
     };
     api.onZoneEntered((id) => void this.entered(id));
     api.onInteract((id) => void this.interacted(id));
+    api.onMistTouched(() => ui.say(OBJECTIVES.mist, 6));
     void this.restore();
   }
 
@@ -91,6 +107,20 @@ export class Director {
     this.services.save(next);
     this.showObjective();
     return true;
+  }
+
+  /** where the next step happens, for the waypoint (null when there is nothing to walk to) */
+  private nextPlace(): { x: number; z: number } | null {
+    const { chapter, riverBeat, pagesFound, keeperBeat, clues } = this.state;
+    if (chapter === 'river') return riverBeat === 'arriving' || riverBeat === 'hollowRevealed' ? BANK_BEACON : null;
+    if (chapter === 'grove') {
+      const next = Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => i).find((p) => !pagesFound.includes(p));
+      return next === undefined ? null : NOTE_PAGE_SPOTS[next]!;
+    }
+    if (chapter === 'meadow') return SITES.meadow;
+    if (chapter === 'keeper') return keeperBeat === 'tracking' ? CLUES[clues]! : keeperBeat === 'atDen' ? DEN : null;
+    if (chapter === 'dawn') return DAWN_ZONE;
+    return null;
   }
 
   /** what to do next in the valley, from the story alone (the bookstore words its own steps) */
@@ -120,7 +150,9 @@ export class Director {
                 ? OBJECTIVES.dawn
                 : null;
     this.ui.setObjective(line);
-    this.api.setBeacon(chapter === 'river' && riverBeat === 'hollowRevealed' ? BANK_BEACON : null);
+    this.api.setWaypoint(this.nextPlace());
+    this.api.setMistFront(mistFrontFor(this.state), this.mistSet ? 9 : 0);
+    this.mistSet = true;
     // he is not in the valley's open view until she has tracked him: before that there is only the cliff
     this.api.showKeeper(chapter === 'keeper' || chapter === 'dawn' || chapter === 'end');
   }
@@ -192,7 +224,7 @@ export class Director {
     api.setGuide(null);
     api.setHoardLit(true);
     if (this.state.keeperBeat === 'tracking') {
-      api.setZones([CLUE_ZONE(this.state.clues)]);
+      api.setZones([CLUE_ZONE(this.state.clues), DEN_APPROACH]);
       api.setLanternTarget(CLUES[this.state.clues]!);
       return;
     }
@@ -386,6 +418,11 @@ export class Director {
 
   private async entered(id: string) {
     if (id === DAWN_ZONE.id) return this.dawn();
+    if (id === DEN_APPROACH.id) {
+      while (this.state.keeperBeat === 'tracking' && this.dispatch({ type: 'CLUE_FOUND', clue: this.state.clues })) continue;
+      this.enterKeeper();
+      return;
+    }
     if (id.startsWith('clue-')) {
       if (!this.dispatch({ type: 'CLUE_FOUND', clue: Number(id.slice(5)) })) return;
       // a low knock somewhere ahead answers each sign she finds

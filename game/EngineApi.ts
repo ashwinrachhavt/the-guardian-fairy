@@ -62,8 +62,21 @@ export type EngineApi = {
   keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
   /** the keeper and his hoard are only there once the story has led her to them */
   showKeeper(visible: boolean): void;
-  /** a warm light with rising embers at the place the story wants her to go next, or null for none */
-  setBeacon(at: { x: number; z: number } | null): void;
+  /**
+   * A wall of mist across the valley at this z: she cannot walk past it and sees nothing beyond it. It moves to a new
+   * place over `seconds` (the mist parting as a chapter opens); null takes it away.
+   */
+  setMistFront(z: number | null, seconds: number): void;
+  /** called when she walks up against the mist (at most once every little while) */
+  onMistTouched(handler: () => void): void;
+  /**
+   * Where the story wants her to go next, or null. With guidance on, embers rise there and the HUD and the map
+   * point to it.
+   */
+  setWaypoint(at: { x: number; z: number } | null): void;
+  waypoint(): { x: number; z: number } | null;
+  /** the player's choice in settings: show the way (true) or let her find it (false) */
+  setGuidance(on: boolean): void;
   /** the held memories leave their jars over `seconds` */
   releaseMemories(seconds: number): Promise<void>;
   /** light the hoard (true) or leave the jars dark (false, after the release) */

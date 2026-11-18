@@ -3,6 +3,7 @@
 .title { margin: 0 0 0.4rem; font-family: var(--font-display), serif; font-weight: 500; font-size: 2.2rem; letter-spacing: 0.08em; text-align: center; }
 .row { display: grid; grid-template-columns: 10rem 1fr; align-items: center; gap: 1rem; font-size: 1.15rem; }
 .row input[type='range'] { accent-color: var(--ember-300); }
+.check { justify-self: start; width: 1.3rem; height: 1.3rem; accent-color: var(--ember-300); }
 .row select { font: inherit; padding: 0.3rem 0.5rem; color: var(--moss-900); background: var(--parchment-50); border: none; border-radius: 6px; }
 .note { margin: -0.4rem 0 0; font-size: 0.95rem; font-style: italic; opacity: 0.6; }
 .actions { display: flex; flex-direction: column; align-items: center; gap: 0.5rem; margin-top: 0.6rem; }

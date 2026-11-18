@@ -60,7 +60,9 @@ export class Engine {
       occlusion.resolutionScale = 0.5;
       occlusion.radius.value = 0.55;
       occlusion.distanceExponent.value = 1.4;
-      image = color.mul(mix(1, occlusion.getTextureNode().r, 0.8));
+      // occlusion belongs in the shade: on bright mist and sky it only shows as grain
+      const brightness = color.r.mul(0.3).add(color.g.mul(0.59)).add(color.b.mul(0.11));
+      image = color.mul(mix(1, occlusion.getTextureNode().r, smoothstep(1.1, 0.35, brightness).mul(0.8)));
     }
     const hdr = image as typeof color;
     const lit = knobs.bloom ? hdr.add(bloom(hdr, 0.18, 0.35, 0.9)) : hdr;

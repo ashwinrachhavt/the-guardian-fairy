@@ -4,7 +4,7 @@
  * he turns to look, and at the end he opens his hands.
  */
 import * as THREE from 'three/webgpu';
-import { uniform, vec3 } from 'three/tsl';
+import { mix, texture, uniform, vec3 } from 'three/tsl';
 import { mulberry32 } from '../core/random';
 import { DEN } from '../world/valley/layout';
 
@@ -21,6 +21,10 @@ export class Den {
   private pose: KeeperPose = 'hunched';
   private amount = { turned: 0, open: 0 };
   private time = 0;
+  private readonly keeper = new THREE.Group();
+  /** the painted keeper, once his portraits have loaded: a tall card that always turns to face her */
+  private portrait: THREE.Mesh | null = null;
+  private readonly portraitMix = { turned: uniform(0), open: uniform(0) };
 
   constructor(groundAt: (x: number, z: number) => number) {
     this.group.name = 'den';
@@ -32,7 +36,7 @@ export class Den {
       mesh.castShadow = true;
       return mesh;
     };
-    const keeper = new THREE.Group();
+    const keeper = this.keeper;
     keeper.position.set(DEN.x, y, DEN.z);
     // he faces down the valley, toward whoever comes up the trail
     keeper.rotation.y = 0.35;
@@ -73,9 +77,9 @@ export class Den {
     const ember = vec3(0.95, 0.77, 0.43);
     const rhodo = vec3(0.85, 0.55, 0.69);
     glass.colorNode = vec3(0.72, 0.8, 0.82);
-    glass.emissiveNode = ember.mul(this.glow.mul(0.75));
+    glass.emissiveNode = ember.mul(this.glow.mul(0.22));
     const pink = glass.clone();
-    pink.emissiveNode = rhodo.mul(this.glow.mul(0.75));
+    pink.emissiveNode = rhodo.mul(this.glow.mul(0.22));
     const geo = new THREE.SphereGeometry(0.11, 10, 8).scale(1, 1.25, 1);
     for (const [material, count] of [[glass, 75], [pink, JARS - 75]] as const) {
       const jars = new THREE.InstancedMesh(geo, material, count);
@@ -100,11 +104,32 @@ export class Den {
     this.group.add(hoardLight);
   }
 
+  /**
+   * Replace the stand-in with the keeper as the author's reference sheet shows him: three portraits of the same
+   * seated figure (hunched, turned to look, hands open), cross-faded as his pose changes.
+   */
+  setPortraits(maps: Record<KeeperPose, THREE.Texture>) {
+    // seated he is still taller than she is standing
+    const height = 3.1;
+    const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, alphaTest: 0.5, side: THREE.DoubleSide });
+    const { turned, open } = this.portraitMix;
+    const [h, t, o] = [texture(maps.hunched), texture(maps.turned), texture(maps.open)];
+    material.colorNode = mix(mix(h.rgb, t.rgb, turned), o.rgb, open);
+    material.opacityNode = mix(mix(h.a, t.a, turned), o.a, open);
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(height, height).translate(0, height / 2 - 0.06, 0), material);
+    card.position.copy(this.keeper.position);
+    card.castShadow = true;
+    card.name = 'keeper-portrait';
+    this.portrait = card;
+    this.group.add(card);
+    this.keeper.visible = false;
+  }
+
   setPose(pose: KeeperPose) {
     this.pose = pose;
   }
 
-  update(dt: number) {
+  update(dt: number, viewer?: THREE.Vector3) {
     this.time += dt;
     const ease = (current: number, target: number) => current + (target - current) * (1 - Math.exp(-dt * 1.6));
     this.amount.turned = ease(this.amount.turned, this.pose === 'hunched' ? 0 : 1);
@@ -117,6 +142,9 @@ export class Den {
       arm.rotation.x = -0.5 - this.amount.open * 0.7;
       arm.rotation.z = s * (0.12 + this.amount.open * 0.85);
     });
+    this.portraitMix.turned.value = this.amount.turned;
+    this.portraitMix.open.value = this.amount.open;
+    if (this.portrait && viewer) this.portrait.rotation.y = Math.atan2(viewer.x - this.portrait.position.x, viewer.z - this.portrait.position.z);
     const light = this.group.getObjectByName('hoard-light') as THREE.PointLight;
     light.intensity = 3 * this.glow.value;
   }

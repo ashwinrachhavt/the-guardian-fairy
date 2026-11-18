@@ -27,6 +27,8 @@ type EndingRequest = { from: 'blessing' | 'memory'; memories: readonly Memory[];
 /** set once the films have played in the story; the menus then offer them again */
 const FILMS_SEEN_KEY = 'sage.films.seen';
 const replayable = (): readonly Film[] => (typeof window !== 'undefined' && (window.localStorage.getItem(FILMS_SEEN_KEY) === '1' || new URLSearchParams(window.location.search).get('films') === 'all') ? FILMS : []);
+/** where a bearing sits on the compass line, as a percentage across it */
+const compassLeft = (degrees: number) => 50 + Math.max(-48, Math.min(48, (degrees / 90) * 48));
 type PageRequest = { page: number; found: number; resolve: () => void };
 
 export function GameCanvas() {
@@ -40,6 +42,8 @@ export function GameCanvas() {
   const [line, setLine] = useState<Line | null>(null);
   const [notePage, setNotePage] = useState<PageRequest | null>(null);
   const [bearing, setBearing] = useState<number | null>(null);
+  /** where the next step is, when guidance is on */
+  const [way, setWay] = useState<{ bearingDegrees: number; metres: number } | null>(null);
   const [carried, setCarried] = useState<string | null>(null);
   const [objective, setObjective] = useState<string | null>(null);
   const [ending, setEnding] = useState<EndingRequest | null>(null);
@@ -50,7 +54,7 @@ export function GameCanvas() {
   /** the live story, once it has begun */
   const storyRef = useRef<(() => StoryState) | null>(null);
   /** the valley map (M): the story and where Sage stood when it was opened */
-  const [map, setMap] = useState<{ story: StoryState; sage: { x: number; z: number; heading: number }; revealAll: boolean } | null>(null);
+  const [map, setMap] = useState<{ story: StoryState; sage: { x: number; z: number; heading: number }; revealAll: boolean; next: { x: number; z: number } | null } | null>(null);
   /** the name of the place she has just walked into, shown for a few seconds */
   const [placeName, setPlaceName] = useState<string | null>(null);
   /** she is out in the valley (the map and its hint are for there) */
@@ -76,6 +80,7 @@ export function GameCanvas() {
           if (s.kind === 'cinematic') setCinematic(s.active);
           else if (s.kind === 'prompt') setPrompt(s.text);
           else if (s.kind === 'guide') setBearing(s.bearingDegrees);
+          else if (s.kind === 'waypoint') setWay(s.mark);
           else setStatus(s);
         });
         if (disposed) return handle.dispose();
@@ -83,6 +88,7 @@ export function GameCanvas() {
         const saved = loadSettings(window.localStorage);
         handle.api.setVolume(saved.volume);
         handle.api.setSensitivity(saved.sensitivity);
+        handle.api.setGuidance(saved.guidance);
         setSettings(saved);
         if (handle.debug) {
           window.__sage = handle.debug;
@@ -190,7 +196,7 @@ export function GameCanvas() {
         const story = storyRef.current?.();
         if (!sage || !story) return;
         apiRef.current?.setPaused(true);
-        setMap({ story, sage, revealAll: new URLSearchParams(window.location.search).get('map') === 'all' });
+        setMap({ story, sage, next: settings?.guidance === false ? null : (apiRef.current?.waypoint() ?? null), revealAll: new URLSearchParams(window.location.search).get('map') === 'all' });
         return;
       }
       if (e.code !== 'Escape') return;
@@ -201,7 +207,7 @@ export function GameCanvas() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [busy, status.kind, map, paused]);
+  }, [busy, status.kind, map, paused, settings?.guidance]);
 
   useEffect(() => {
     // a place name fades in when she walks into a site (PRODUCT_SPEC §5.3); the den is named only once she knows of it
@@ -238,7 +244,7 @@ export function GameCanvas() {
       </div>
       <div className={`${styles.bar} ${styles.barTop} ${cinematic ? styles.barOn : ''}`} />
       <div className={`${styles.bar} ${styles.barBottom} ${cinematic ? styles.barOn : ''}`} />
-      {ready && !hideHud && !quiet && objective && (
+      {ready && !hideHud && !quiet && objective && settings?.guidance !== false && (
         <p key={objective} className={styles.objective} role="status">
           {objective}
         </p>
@@ -255,7 +261,7 @@ export function GameCanvas() {
           {placeName}
         </p>
       )}
-      {map && <ValleyMap story={map.story} sage={map.sage} revealAll={map.revealAll} onTravel={travel} onClose={closeMap} />}
+      {map && <ValleyMap story={map.story} sage={map.sage} next={map.next} revealAll={map.revealAll} onTravel={travel} onClose={closeMap} />}
       {line && (
         <p key={line.id} className={styles.line} role="status">
           {line.text}
@@ -284,9 +290,16 @@ export function GameCanvas() {
           }}
         />
       )}
-      {ready && !hideHud && !quiet && bearing !== null && (
+      {ready && !hideHud && !quiet && (bearing !== null || way !== null) && (
         <div className={styles.compass} aria-hidden>
-          <span className={styles.bird} style={{ left: `${50 + Math.max(-48, Math.min(48, (bearing / 90) * 48))}%`, opacity: Math.abs(bearing) > 100 ? 0.45 : 1 }} />
+          {bearing !== null && <span className={styles.bird} style={{ left: `${compassLeft(bearing)}%`, opacity: Math.abs(bearing) > 100 ? 0.45 : 1 }} />}
+          {way && (
+            <span className={styles.way} style={{ left: `${compassLeft(way.bearingDegrees)}%` }}>
+              {/* the arrow leans toward the side to turn to; behind her it points down */}
+              <span className={styles.wayArrow} style={{ transform: `rotate(${Math.abs(way.bearingDegrees) > 100 ? 180 : Math.max(-60, Math.min(60, way.bearingDegrees))}deg)` }} />
+              <span className={styles.wayMetres}>{way.metres} m</span>
+            </span>
+          )}
         </div>
       )}
       {ending && (
@@ -325,6 +338,7 @@ export function GameCanvas() {
             saveSettings(window.localStorage, next);
             apiRef.current?.setVolume(next.volume);
             apiRef.current?.setSensitivity(next.sensitivity);
+            apiRef.current?.setGuidance(next.guidance);
           }}
           onResume={() => {
             apiRef.current?.setPaused(false);

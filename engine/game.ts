@@ -14,7 +14,7 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, inPlayArea, SITES, SPOTS, TRAIL } from './world/valley/layout';
+import { creekDistance, creekX, inPlayArea, SITES, SPOTS, TRAIL, VALLEY } from './world/valley/layout';
 import { WATER_ABOVE_BED } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
@@ -44,6 +44,8 @@ export type GameStatus =
   | { kind: 'prompt'; text: string | null }
   /** where the chickadee is, in degrees right of the view direction (negative = left), or null when it is absent */
   | { kind: 'guide'; bearingDegrees: number | null }
+  /** where the next step is, relative to the view, or null when there is none or guidance is off */
+  | { kind: 'waypoint'; mark: { bearingDegrees: number; metres: number } | null }
   | { kind: 'error'; message: string };
 
 export type GameHandle = {
@@ -71,6 +73,8 @@ export type DebugApi = {
   /** points on the trail where something solid stands too high to walk over (should be empty) */
   trailObstacles(): { x: number; z: number; rise: number }[];
   keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
+  /** where the story's next step is, if guidance is showing one */
+  waypoint(): { x: number; z: number } | null;
   /** Granny's spirit at a point for a while (dawn) */
   grannyAppear(at: { x: number; z: number }, seconds: number): void;
   /** the chickadee's two-note song */
@@ -143,7 +147,8 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       const p = resolveInRoom(x - ORIGIN.x, z - ORIGIN.z, r);
       return { x: p.x + ORIGIN.x, z: p.z + ORIGIN.z };
     },
-    contains: (x, z) => (place === 'bookstore' ? Math.abs(x - ORIGIN.x) < ROOM.halfX && Math.abs(z - ORIGIN.z) < ROOM.halfZ : inPlayArea(x, z)),
+    // the mist stops her going up the valley past it; if she is somehow beyond it already, she is free to walk out
+    contains: (x, z) => (place === 'bookstore' ? Math.abs(x - ORIGIN.x) < ROOM.halfX && Math.abs(z - ORIGIN.z) < ROOM.halfZ : inPlayArea(x, z) && (z >= mistFront + 1.5 || player.position.z < mistFront + 1)),
   };
   const bookstore = buildBookstore();
   // only one place is drawn at a time
@@ -228,6 +233,13 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   wisp.add(wispGlow);
   wisp.visible = false;
   const den = new Den((x, z) => valley.heightfield.heightAt(x, z));
+  // his portraits arrive after the world is up; until then (or if a file is missing) the stand-in sits there
+  void Promise.all((['hunched', 'turned', 'open'] as const).map((pose) => assets.loadTexture(`/assets/character/keeper/${pose}.webp`, { color: true, repeat: 1 })))
+    .then(([hunched, turned, open]) => {
+      for (const map of [hunched!, turned!, open!]) map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
+      den.setPortraits({ hunched: hunched!, turned: turned!, open: open! });
+    })
+    .catch(() => {});
   const lantern = new THREE.PointLight(0xf2c46d, 0, 15);
   let lanternOn = false;
   let lanternTarget: { x: number; z: number } | null = null;
@@ -238,8 +250,15 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const spirit = new GrannySpirit();
   /** the held camera that looks up at her, while she is there */
   let spiritView: { kind: 'pose'; position: THREE.Vector3; target: THREE.Vector3 } | null = null;
+  /** no mist wall until the story sets one */
+  const NO_MIST = -1e6;
+  let mistFront = NO_MIST;
+  let mistTouched: () => void = () => {};
+  let mistTouchedAt = -Infinity;
   const beacon = new THREE.PointLight(0xf2c46d, 0, 14);
   let beaconAt: THREE.Vector3 | null = null;
+  let guidanceOn = true;
+  let waypointSent = '';
   let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
@@ -395,8 +414,30 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     showKeeper: (visible) => {
       den.group.visible = visible;
     },
-    setBeacon: (at) => {
+    setMistFront: (z, seconds) => {
+      const to = z ?? NO_MIST;
+      // the first wall is simply there; after that it parts up the valley
+      if (seconds <= 0 || mistFront === NO_MIST || to > mistFront) {
+        mistFront = to;
+        return;
+      }
+      const from = mistFront;
+      // taking the wall away walks it off the head of the valley, so it is seen to go
+      const end = to === NO_MIST ? VALLEY.zMin - 60 : to;
+      void tweens.run(seconds, (k) => {
+        mistFront = from + (end - from) * k;
+        if (k >= 1) mistFront = to;
+      });
+    },
+    onMistTouched: (handler) => {
+      mistTouched = handler;
+    },
+    setWaypoint: (at) => {
       beaconAt = at ? new THREE.Vector3(at.x, valley.heightfield.heightAt(at.x, at.z), at.z) : null;
+    },
+    waypoint: () => (beaconAt && place === 'forest' ? { x: beaconAt.x, z: beaconAt.z } : null),
+    setGuidance: (on) => {
+      guidanceOn = on;
     },
     releaseMemories: (seconds) => {
       motes.release(den.jarPositions, seconds);
@@ -511,7 +552,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     markers.update(dt);
     chickadee.update(dt, player.position);
     animals.update(dt);
-    den.update(dt);
+    den.update(dt, engine.camera.position);
     bookstore.update(dt, { x: player.position.x, y: player.position.y, z: player.position.z, heading: player.heading });
     // lantern: warm light at her side, brighter as she nears the next sign
     const near = lanternTarget ? Math.max(0, 1 - Math.hypot(player.position.x - lanternTarget.x, player.position.z - lanternTarget.z) / 14) : 0;
@@ -524,10 +565,16 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       fireflyClock = 1.2;
       motes.drift(() => player.position, 7, 7);
     }
+    lighting.mistFront.value = place === 'forest' ? mistFront : NO_MIST;
+    if (place === 'forest' && player.position.z < mistFront + 4 && player.position.z >= mistFront && engine.elapsed - mistTouchedAt > 25) {
+      mistTouchedAt = engine.elapsed;
+      mistTouched();
+    }
     // the beacon: embers keep rising from the spot, bright enough to find across the grey of the Hollow
-    beacon.intensity += ((beaconAt ? 5 + Math.sin(engine.elapsed * 2.2) * 1.2 : 0) - beacon.intensity) * (1 - Math.exp(-dt * 2));
+    const showWay = beaconAt !== null && guidanceOn && place === 'forest';
+    beacon.intensity += ((showWay ? 5 + Math.sin(engine.elapsed * 2.2) * 1.2 : 0) - beacon.intensity) * (1 - Math.exp(-dt * 2));
     beaconEmbers -= dt;
-    if (beaconAt) {
+    if (showWay && beaconAt) {
       const at = beaconAt;
       beacon.position.set(at.x, at.y + 0.9, at.z);
       if (beaconEmbers <= 0) {
@@ -564,6 +611,20 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     if (String(bearing) !== guideSent) {
       guideSent = String(bearing);
       onStatus({ kind: 'guide', bearingDegrees: bearing });
+    }
+    // the waypoint, as the HUD shows it: degrees right of the view and metres away, in coarse steps
+    let way = 'null';
+    if (showWay && beaconAt) {
+      const wx = beaconAt.x - engine.camera.position.x;
+      const wz = beaconAt.z - engine.camera.position.z;
+      const degrees = Math.round((Math.atan2(wx * viewForward.z - wz * viewForward.x, wx * viewForward.x + wz * viewForward.z) * -180) / Math.PI / 5) * 5;
+      const metres = Math.hypot(beaconAt.x - player.position.x, beaconAt.z - player.position.z);
+      way = `${degrees}:${metres < 30 ? Math.round(metres) : Math.round(metres / 5) * 5}`;
+    }
+    if (way !== waypointSent) {
+      waypointSent = way;
+      const [degrees, metres] = way.split(':').map(Number);
+      onStatus({ kind: 'waypoint', mark: way === 'null' ? null : { bearingDegrees: degrees!, metres: metres! } });
     }
     updateZones();
     if (controlEnabled && promptZone && input.hit('KeyE')) interacted(promptZone.id);
@@ -620,6 +681,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       },
       feeBee: () => ambience.feeBee(),
       keeperPose: (pose) => den.setPose(pose),
+      waypoint: () => api.waypoint(),
       grannyAppear: (at, seconds) => api.grannyAppear(at, seconds),
       setOutfit: wear,
       shots: Object.keys(SHOTS),

@@ -1,0 +1,113 @@
+/**
+ * Plays the valley the way a first-time player would with guidance on: no teleports. Sage walks to wherever the
+ * waypoint points, presses E when a prompt appears, and answers each page the game opens. It reports how long each
+ * chapter took on foot and stops with the place and the story state if she makes no progress.
+ *
+ *   BASE_URL=http://localhost:3110 pnpm tsx scripts/first-time.ts
+ */
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { MEADOW_ANIMALS, TRAIL } from '../engine/world/valley/layout';
+import type { StoryState } from '../game/story/state';
+import { BASE_URL, launch, ROOT } from './lib/browser';
+
+const dir = join(ROOT, 'artifacts', 'first-time');
+mkdirSync(dir, { recursive: true });
+const { browser, newPage, console: log } = await launch();
+const page = await newPage();
+const story = () => page.evaluate(() => window.__story?.()) as Promise<StoryState | undefined>;
+const here = () => page.evaluate(() => window.__sage!.state().position.map((v) => Math.round(v * 10) / 10) as number[]);
+const visible = (text: string) => page.getByText(text, { exact: false }).first().isVisible().catch(() => false);
+const started = Date.now();
+const clock = () => `${((Date.now() - started) / 1000).toFixed(0)} s`;
+
+/** walk toward a point for a while; true when she got within reach of it */
+async function walkToward(x: number, z: number, seconds: number, reach = 1.6): Promise<boolean> {
+  void page.evaluate(([px, pz]) => void window.__sage!.walkTo(px, pz), [x, z] as const);
+  const until = Date.now() + seconds * 1000;
+  let last = await here();
+  let still = 0;
+  while (Date.now() < until) {
+    await page.waitForTimeout(500);
+    const now = await here();
+    if (Math.hypot(now[0]! - x, now[2]! - z) < reach) return true;
+    still = Math.hypot(now[0]! - last[0]!, now[2]! - last[2]!) < 0.15 ? still + 1 : 0;
+    last = now;
+    // held by a rock or a trunk: step aside as a person would, then carry on
+    if (still >= 4) {
+      await page.evaluate(() => window.__sage!.walk(1.2, { moveX: Math.random() < 0.5 ? 1 : -1, moveY: 0.3 }));
+      await page.waitForTimeout(1300);
+      void page.evaluate(([px, pz]) => void window.__sage!.walkTo(px, pz), [x, z] as const);
+      still = 0;
+    }
+  }
+  return false;
+}
+
+try {
+  await page.goto(`${BASE_URL}/?debug=1&test=1&story=1&ai=off&new=1&start=forest`);
+  await page.waitForFunction(() => (window.__sage?.stats().frames ?? 0) > 60 && !!window.__story, undefined, { timeout: 90_000 });
+  let chapter = '';
+  let chapterStart = Date.now();
+  let idle = 0;
+  let before = JSON.stringify(await story());
+  for (let step = 0; step < 400; step++) {
+    const s = await story();
+    if (!s) throw new Error('no story');
+    if (s.chapter !== chapter) {
+      if (chapter) console.log(`ok  ${chapter} finished on foot in ${((Date.now() - chapterStart) / 1000).toFixed(0)} s`);
+      chapter = s.chapter;
+      chapterStart = Date.now();
+      await page.screenshot({ path: join(dir, `${step.toString().padStart(3, '0')}-${chapter}.png`) });
+    }
+    if (s.chapter === 'end') break;
+
+    // whatever page the game has opened comes first
+    if (await visible('Let Sage remember for me')) await page.getByRole('button', { name: 'Let Sage remember for me' }).click({ timeout: 3000 }).catch(() => {});
+    else if (await page.getByLabel('Your memory').isVisible().catch(() => false)) {
+      await page.getByLabel('Your memory').fill('She read to me long after she forgot my name.');
+      await page.getByRole('button', { name: 'Offer this memory' }).click({ timeout: 3000 }).catch(() => {});
+    } else if (await page.getByRole('dialog', { name: "A page of Granny's note" }).isVisible().catch(() => false)) await page.keyboard.press('Space');
+    else if (await page.getByRole('dialog', { name: 'The ending' }).isVisible().catch(() => false)) {
+      await page.waitForTimeout(1500);
+      await page.keyboard.press('Space');
+    } else if (await page.evaluate(() => window.__sage!.shotActive())) await page.waitForTimeout(1000);
+    else {
+      // the meadow is the one place the waypoint does not solve for her: she follows the prompts and the voices
+      let target = await page.evaluate(() => window.__sage!.waypoint());
+      if (s.chapter === 'meadow' && s.voices) {
+        const carried = s.voices.carried;
+        const unsettled = (Object.keys(MEADOW_ANIMALS) as (keyof typeof MEADOW_ANIMALS)[]).filter((a) => s.voices!.holding[a] !== a);
+        const animal = carried ?? unsettled[0];
+        if (animal) target = MEADOW_ANIMALS[animal as keyof typeof MEADOW_ANIMALS];
+      }
+      if (target) {
+        // far from it she keeps to the trail, as a person would; close to it she walks straight there
+        const [x, , z] = await here();
+        const far = Math.hypot(target.x - x!, target.z - z!) > 16;
+        const ahead = TRAIL.filter(([, tz]) => (target.z < z! ? tz < z! - 3 && tz > target.z - 4 : tz > z! + 3 && tz < target.z + 4)).sort((a, b) => Math.abs(a[1] - z!) - Math.abs(b[1] - z!))[0];
+        if (far && ahead) await walkToward(ahead[0], ahead[1], 6);
+        else await walkToward(target.x, target.z, 6, s.chapter === 'meadow' ? 2.6 : 1.6);
+      }
+      else await page.waitForTimeout(1500);
+      if (await page.locator('kbd', { hasText: 'E' }).first().isVisible().catch(() => false)) {
+        await page.keyboard.press('e');
+        await page.waitForTimeout(1200);
+      }
+    }
+
+    const after = JSON.stringify(await story()) + JSON.stringify((await here()).map(Math.round));
+    idle = after === before ? idle + 1 : 0;
+    before = after;
+    if (idle >= 45) {
+      await page.screenshot({ path: join(dir, 'stuck.png') });
+      throw new Error(`stuck at ${clock()}: she is at ${JSON.stringify(await here())} and the story is ${JSON.stringify(await story())}`);
+    }
+  }
+  const end = await story();
+  if (end?.chapter !== 'end') throw new Error(`ran out of steps in ${end?.chapter} at ${clock()}: ${JSON.stringify(end)}`);
+  console.log(`first-time walk finished in ${clock()}; screenshots in ${dir}`);
+} finally {
+  if (log.length) console.log(log.slice(0, 6).join('\n'));
+  await browser.close();
+}
