@@ -24,3 +24,15 @@ Read from the Higgsfield account with `show_generations` (type video). Ten jobs,
 - **B09 is a bedroom**, and B08 opens the book with no note slipping out. The bible has her fall asleep at the kitchen table beside the note (N6, N8), and the dawn leaf is found on that note (D7).
 - **B02 is an exterior of a Subaru.** The bible's N3 is inside the car from the back seat.
 - These B shots are a new, longer cut of the night film. If it replaces N1 to N8, SHOT_BIBLE §5 should be rewritten to this list so the game and the films agree.
+
+## Update 2026-11-18
+
+Three kitchen shots were regenerated on shared keyframes (K1 `84e341a8…`, K2 `5232137f…`, K3 `066ada9f…`) and replace the old takes in the game. The old files are in `assets-src/films/superseded/2026-11-17/`.
+
+| Shot | What happens | Job id | Frames |
+|---|---|---|---|
+| B05 | Unlit match in hand, eyes go to the book and back | `9fd827aa-b214-4b58-8664-a113c64eaa27` | K1 to K1 |
+| B06 | She strikes the match, lights the candle, the lamp dims | `76d00989-9aee-4795-8756-5717868ba3d5` | K1 to K2 |
+| B07 | She watches the flame and blows it out; the room turns blue | `0fbadc60-9305-4b67-b02c-7985859c0a71` | K2 to K3 |
+
+The photograph shelf and the lamp now hold through all three. Still open: B08 (older take) has the lamp bright and no photograph shelf in view, right after B07 ends in a blue, dimmed room; B01's sign and B02's badge.

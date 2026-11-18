@@ -2,6 +2,7 @@
  * Turns story state into the world's behaviour (TECH_SPEC §3). It owns the order and timing of each beat and talks
  * to the engine only through EngineApi, to the player through StoryUi, and to the server through StoryServices.
  */
+import { filmsAt, type FilmSlot } from '@/content/films';
 import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/forest';
 import { OBJECTIVES } from '@/content/objectives';
 import { TRIALS } from '@/content/trials';
@@ -33,8 +34,8 @@ export type StoryUi = {
   setCarried(voice: Animal | null): void;
   /** fade the whole screen to black (true) or back (false) */
   fade(black: boolean): Promise<void>;
-  /** plays the approved films in order; resolves at once when there are none */
-  playFilms(): Promise<void>;
+  /** plays the films for one point in the story, in order; resolves at once when there are none */
+  playFilms(at: FilmSlot): Promise<void>;
   /** Dawn's screens: Granny's blessing (calls onBlessed when she has spoken), the hidden memory, dedication, credits */
   playEnding(from: 'blessing' | 'memory', onBlessed: () => void): Promise<void>;
 };
@@ -361,7 +362,13 @@ export class Director {
     this.dispatch({ type: 'MEADOW_HEALED' });
     this.ui.announce(TRIALS.passed[2]);
     await api.wait(3);
-    // three trials passed: the forest names her, and we watch it change her
+    // three trials passed: the forest gathers around her (a film, when the author has made one), names her, and we
+    // watch it change her
+    if (filmsAt('naming').length) {
+      await this.ui.fade(true);
+      await this.ui.playFilms('naming');
+      void this.ui.fade(false);
+    }
     this.ui.say(TRIALS.chosen, 10);
     api.motif('whole');
     await api.transform(11);
@@ -384,7 +391,7 @@ export class Director {
     try {
       await api.wait(1.2);
       await ui.fade(true);
-      await ui.playFilms();
+      await ui.playFilms('opening');
       api.enterPlace('forest');
       await api.blendLight('morning', 0);
       await api.changeWorld({ hollow: 0, glass: 0, flowFront: HEALED }, 0);

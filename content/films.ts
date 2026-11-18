@@ -7,7 +7,9 @@
  */
 import { FILM_AUDIO, FILM_FILES } from './films.manifest';
 
-export type FilmId = 'night' | 'dream' | 'drive';
+export type FilmId = 'night' | 'dream' | 'drive' | 'named';
+/** where in the story a film plays: between the bookstore and the trailhead, or in the meadow when the forest names her */
+export type FilmSlot = 'opening' | 'naming';
 /**
  * How a shot arrives: a hard cut when the camera angle changes inside a scene, a soft cut (a very short dissolve)
  * between two shots from the same angle, where a hard cut would read as a jump, or a full dissolve where time or
@@ -16,23 +18,27 @@ export type FilmId = 'night' | 'dream' | 'drive';
 export type Join = 'cut' | 'soft' | 'dissolve';
 /** one shot in a film: its file, how it joins the shot before it, and seconds trimmed off its head and tail */
 export type Clip = { shot: string; src: string; join: Join; trimStart: number; trimEnd: number; line: string | null; voice: string | null };
-export type Film = { id: FilmId; title: string; clips: Clip[] };
+export type Film = { id: FilmId; title: string; at: FilmSlot; clips: Clip[] };
 
 /** every shot a generator or the engine can supply, in playing order (titles from the shot bible) */
-export const FILM_SHOTS: readonly { id: FilmId; title: string; shots: readonly string[] }[] = [
+export const FILM_SHOTS: readonly { id: FilmId; title: string; at: FilmSlot; shots: readonly string[] }[] = [
   // B01 to B09 with their lettered bridge shots are the author's cut of the birthday night (2026-11-17); the N shots
   // are the shot bible's older list
-  { id: 'night', title: 'Closing Time', shots: ['B01', 'B02', 'B03', 'B03A', 'B04', 'B04A', 'B05', 'B06', 'B07', 'B08', 'B08A', 'B09', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8'] },
-  { id: 'dream', title: 'The Forest Calls', shots: ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'] },
-  { id: 'drive', title: 'Going Home', shots: ['R1', 'R2'] },
+  { id: 'night', title: 'Closing Time', at: 'opening', shots: ['B01', 'B02', 'B03', 'B03A', 'B04', 'B04A', 'B05', 'B06', 'B07', 'B08', 'B08A', 'B09', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8'] },
+  { id: 'dream', title: 'The Forest Calls', at: 'opening', shots: ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'] },
+  { id: 'drive', title: 'Going Home', at: 'opening', shots: ['R1', 'R2'] },
+  // the forest gathers around her after the third trial (prompts/forest-comes-to-her.md); the title is the author's
+  // own phrase for the moment
+  { id: 'named', title: 'The Forest Comes to Her', at: 'naming', shots: ['F1', 'F2', 'F3', 'F4'] },
 ];
 
 /**
  * The cut list. A shot not named here dissolves in untrimmed, which is the safe join between two generated clips.
  * Night film: the street, the drive and the walk in are separate moments (dissolves). From the cake to the candle
  * going out is one scene in one room, mostly from one camera position, so those joins are soft cuts; only the move
- * in to Granny's photograph and back out is a hard cut. The generator's still first frames are trimmed off so the
- * action carries across. Opening the book and the bedroom are later (dissolves).
+ * in to Granny's photograph and back out is a hard cut. Where a shot does not share a keyframe with its neighbour,
+ * the generator's still first frames are trimmed off so the action carries across. Opening the book and the bedroom
+ * are later (dissolves).
  */
 const CUTS: Readonly<Record<string, Partial<Pick<Clip, 'join' | 'trimStart' | 'trimEnd'>>>> = {
   B01: { trimEnd: 0.2 },
@@ -43,14 +49,21 @@ const CUTS: Readonly<Record<string, Partial<Pick<Clip, 'join' | 'trimStart' | 't
   // close-up of the photograph is what she is looking at
   B04: { join: 'soft', trimStart: 0.4, trimEnd: 2.5 },
   B04A: { join: 'cut', trimStart: 0.3, trimEnd: 0.3 },
-  B05: { join: 'cut', trimStart: 0.4 },
-  B06: { join: 'soft', trimStart: 0.2 },
-  // B06 ends with the lamp dimmed and B07 was generated with it bright: a full dissolve lets the room come back up
-  // instead of popping
-  B07: { join: 'dissolve', trimStart: 0.3 },
+  // B05, B06 and B07 (regenerated 2026-11-18) share keyframes: B05 starts and ends on K1, B06 runs K1 to K2 (candle
+  // lit, lamp dimmed), B07 runs K2 to K3 (candle out). Each ends on the frame the next begins on, so they join
+  // untrimmed with a soft cut that only hides the encoder's difference between two copies of one frame.
+  B05: { join: 'cut', trimStart: 0.2 },
+  B06: { join: 'soft' },
+  B07: { join: 'soft' },
+  // B07 ends in a blue, lamp-dimmed room and B08 is an older shot with the lamp bright, from the other side of the
+  // table: the long dissolve reads as time passing
   B08: { join: 'dissolve' },
   B08A: { join: 'cut', trimStart: 0.3 },
   B09: { join: 'dissolve' },
+  // one moment in the meadow seen from four angles: hard cuts, with the generator's still first frames trimmed
+  F2: { join: 'cut', trimStart: 0.2 },
+  F3: { join: 'cut', trimStart: 0.2 },
+  F4: { join: 'cut', trimStart: 0.2 },
 };
 
 /**
@@ -74,11 +87,15 @@ export const FILM_LINES = {
 
 /** the films that can play, given which shot files exist (shot id → URL) and which narration files exist */
 export function filmsFrom(files: Readonly<Record<string, string>>, voices: Readonly<Record<string, string>> = {}): Film[] {
-  return FILM_SHOTS.map(({ id, title, shots }) => ({
+  return FILM_SHOTS.map(({ id, title, at, shots }) => ({
     id,
     title,
+    at,
     clips: shots.flatMap((shot): Clip[] => (files[shot] ? [{ shot, src: files[shot], join: 'dissolve', trimStart: 0, trimEnd: 0, line: FILM_LINES.lines[shot] ?? null, voice: voices[shot] ?? null, ...CUTS[shot] }] : [])),
   })).filter((film) => film.clips.length > 0);
 }
 
 export const FILMS: readonly Film[] = filmsFrom(FILM_FILES, FILM_AUDIO);
+
+/** the films that play at one point in the story */
+export const filmsAt = (slot: FilmSlot, films: readonly Film[] = FILMS): readonly Film[] => films.filter((film) => film.at === slot);

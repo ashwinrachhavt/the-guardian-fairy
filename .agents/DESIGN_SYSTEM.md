@@ -6,7 +6,7 @@ Core document, loaded every session. It is the visual and audio contract: every 
 
 ## 1. North star
 
-**Painterly realism in a Smokies cove** [V1]: the warmth and density of Michi-Neko, rendered with Island's craft (real light, real sound, a moving day). The forest should feel *believable first, magical second*. Magic is restrained, warm and organic, never neon.
+**A storybook-ideal Smokies cove** [V1, V1a]: the warmth and density of Michi-Neko, rendered with Island's craft (real light, real sound, a moving day). The forest is the real cove, *heightened*: its own plants and shapes in an ideal, luminous version, with fuller blooms, richer colour, glowing water and light drifting in the air. She should still know it as home. Magic is warm and organic, never neon and never cartoon.
 
 Three words for every review: **warm, dense, tender.**
 
@@ -223,3 +223,4 @@ Each spot is shot at its chapter time of day.
 - 2026-11-17 (night): the fairy outfit follows the author's guardian reference sheet: layered gauze dress, mantle, torn sleeves, rhododendron in her hair (`engine/player/guardian.ts`).
 - 2026-11-17 (night): author asked for Granny as a vast forest spirit (reference: a towering figure of light over a small person). `engine/actors/GrannySpirit.ts`; S14 updated.
 - 2026-11-17 (night): the author kept film shot B04, which shows a framed photograph of Granny. Her face may appear in a photograph in the films; the spirit at dawn stays without features (S14).
+- 2026-11-18: the author changed the north star from "believable first, magical second" to a storybook-ideal Smokies (V1a): heightened and luminous, still real plants, still only pink and ember magic. The rejected list is unchanged.

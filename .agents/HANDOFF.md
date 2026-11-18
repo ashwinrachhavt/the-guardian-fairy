@@ -1,7 +1,25 @@
 # Handoff
 
-**Last updated:** 2026-11-17 (P10 window, part 2: map, solid rocks, atmosphere).
+**Last updated:** 2026-11-18 (reconciliation with the author; films updated).
 **State:** on branch `feat/p10-valley-map`, pushed 2026-11-17 (not merged). Preview: https://the-guardian-fairy-luldz09h2-ashwinrachhaunar-9455.vercel.app (Vercel login needed). Production is still the older build. `pnpm check` passes (80 tests, 1 release-gate test skipped) and `pnpm playthrough` passes (27 checks, run with `BASE_URL=http://localhost:3110`: port 3100 was held by Docker on the author's machine, so `.claude/launch.json` has a second entry `game-3110`).
+
+## 2026-11-18: reconciliation with the author (what was wanted against what is built)
+
+**The author's verdict:** the bookstore's missions are liked. The forest, as they played it (production, 36 commits behind this branch), was a grey open world with no prompts and nothing to do. Decisions, all "yes" from the author, are in DECISIONS E16 to E19 and V1a:
+- Forest play first. Bookstore, night film and Drive frozen as they are. Dream film, skip-stones and whistle dropped. Bigfoot stays a card unless time is left. Freeze Nov 22 holds.
+- Missions in the world, like the bookstore: word-stones carried to stepping stones at the river (replaces the verse card); objects brought to the glass trees (replaces the riddle cards).
+- The arrival grows from about 30 s (56 m to the `river-approach` zone) to about two minutes with small things to do, and the Hollowing reveal gets an authored camera move. The mist wall stays; each opening becomes a moment.
+- The look is a storybook-ideal Smokies (DESIGN_SYSTEM §1). There is no colour-grade stage yet: `engine/core/Engine.ts` has tone mapping, bloom 0.18 and a vignette only.
+- PRODUCT_SPEC has a banner for these changes; its sections are not rewritten yet.
+
+**Done today:**
+- Films: the author's regenerated B05, B06 and B07 (keyframes K1, K2, K3) replace the old takes, which are kept in `assets-src/films/superseded/2026-11-17/`. They join untrimmed with soft cuts (`content/films.ts`). "Closing Time" played through all eleven shots in the browser with no errors, about 47 s. B07 ends blue and dim and B08 (older) opens with the lamp bright: a long dissolve covers it.
+- A fourth film slot: `Film.at` is `'opening'` or `'naming'`; shots F1 to F4 play in the meadow after the third trial, before the forest's line and the transformation (`Director.healMeadow`), and only appear in the Films menu once seen. With no F files nothing changes. **Not verified in play:** no F clips exist yet. The film title "The Forest Comes to Her" is the author's phrase used as a placeholder.
+- `prompts/forest-comes-to-her.md`: still and video prompts for F1 to F4. **Next for the film:** capture the four meadow plates in-engine (`F1-plate.png` to `F4-plate.png` in `assets-src/films/stills/`); the author makes the stills and clips.
+- gstack upgraded to 1.101.0.0.
+- Keep previews silent: the author hears browser playback on their AirPods.
+
+**Exact next step:** build E17 for the river (carry code is `takeBook` / `shelveBook` in `engine/game.ts`), then E18's arrival, then the grove objects, then the grade pass for V1a. Nothing from today is committed.
 
 ## Done 2026-11-17 evening (author request: a map, real physics on rocks, a more magical forest)
 - **Valley map (M):** `ui/ValleyMap.tsx` draws the valley from `game/valleyMap.ts` (pure, tested), which reads the same layout the world is built from. Places are named as the story reaches them (`knownPlaces`), the rest is under mist; healed rings are in colour, the Hollow silver, glass trees pale. Scroll zooms, drag pans, choosing a reached place offers "Go there" (fade, `api.teleport`). `?map=all` reveals everything (for the author). A place name fades in on entering a site.

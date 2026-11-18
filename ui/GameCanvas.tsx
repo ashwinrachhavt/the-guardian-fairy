@@ -10,7 +10,7 @@ import { NotePage } from './NotePage';
 import { Ending } from './Ending';
 import { Title } from './Title';
 import { FilmPlayer } from './FilmPlayer';
-import { FILMS, type Film } from '@/content/films';
+import { filmsAt, type Film, type FilmSlot } from '@/content/films';
 import { Pause } from './Pause';
 import { ValleyMap } from './ValleyMap';
 import { RiddleCard, VersePuzzle } from './Trial';
@@ -26,9 +26,14 @@ type Line = { text: string; id: number };
 /** how each carried voice is named on screen: by its sound, never by its owner (that is the puzzle) */
 const CARRIED_WORDS: Record<string, string> = { frog: 'a croaking voice', raven: 'a cawing voice', hummingbird: 'a humming voice', deer: 'a bellowing voice' };
 type EndingRequest = { from: 'blessing' | 'memory'; memories: readonly Memory[]; onBlessed: () => void; resolve: () => void };
-/** set once the films have played in the story; the menus then offer them again */
-const FILMS_SEEN_KEY = 'sage.films.seen';
-const replayable = (): readonly Film[] => (typeof window !== 'undefined' && (window.localStorage.getItem(FILMS_SEEN_KEY) === '1' || new URLSearchParams(window.location.search).get('films') === 'all') ? FILMS : []);
+/** set once a slot's films have played in the story; the menus then offer them again, and not before */
+const FILMS_SEEN_KEY: Readonly<Record<FilmSlot, string>> = { opening: 'sage.films.seen', naming: 'sage.films.seen.naming' };
+const FILM_SLOTS: readonly FilmSlot[] = ['opening', 'naming'];
+const replayable = (): readonly Film[] => {
+  if (typeof window === 'undefined') return [];
+  const all = new URLSearchParams(window.location.search).get('films') === 'all';
+  return FILM_SLOTS.flatMap((slot) => (all || window.localStorage.getItem(FILMS_SEEN_KEY[slot]) === '1' ? filmsAt(slot) : []));
+};
 /** where a bearing sits on the compass line, as a percentage across it */
 const compassLeft = (degrees: number) => 50 + Math.max(-48, Math.min(48, (degrees / 90) * 48));
 type PageRequest = { page: number; found: number; resolve: () => void };
@@ -129,14 +134,14 @@ export function GameCanvas() {
                     setBlack(on);
                     window.setTimeout(resolve, 900);
                   }),
-                playFilms: () =>
-                  FILMS.length
+                playFilms: (at) =>
+                  filmsAt(at).length
                     ? new Promise<void>((resolve) =>
                         setFilms({
-                          list: FILMS,
+                          list: filmsAt(at),
                           done: () => {
                             // once seen, the films can be watched again from the menus
-                            window.localStorage.setItem(FILMS_SEEN_KEY, '1');
+                            window.localStorage.setItem(FILMS_SEEN_KEY[at], '1');
                             resolve();
                           },
                         }),

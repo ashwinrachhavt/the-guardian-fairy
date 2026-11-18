@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEN_ECHO_FALLBACK, DEN_OPENER, SAGE_RIVER_MEMORY } from '@/content/forest';
-import { FILM_LINES, filmsFrom } from '@/content/films';
+import { FILM_LINES, filmsAt, filmsFrom } from '@/content/films';
 import { OBJECTIVES } from '@/content/objectives';
 import { RIDDLE_TEXT, RIVER_VERSE, TRIALS } from '@/content/trials';
 import { NOTE_PAGES } from '@/content/note';
@@ -16,6 +16,13 @@ describe('films', () => {
     expect(films.map((f) => f.id)).toEqual(['night', 'drive']);
     expect(films[0]!.clips.map((c) => c.src)).toEqual(['/n4.mp4', '/n8.mp4']);
     expect(filmsFrom({})).toEqual([]);
+  });
+
+  it('keeps the film of the forest coming to her out of the opening run, for the meadow', () => {
+    const films = filmsFrom({ B01: '/b01.mp4', R1: '/r1.mp4', F1: '/f1.mp4', F4: '/f4.mp4' });
+    expect(filmsAt('opening', films).map((f) => f.id)).toEqual(['night', 'drive']);
+    expect(filmsAt('naming', films).map((f) => f.clips.map((c) => c.shot))).toEqual([['F1', 'F4']]);
+    expect(filmsAt('naming', filmsFrom({ B01: '/b01.mp4' }))).toEqual([]);
   });
 
   it('cuts inside the candle scene, dissolves where time passes, and puts bridge shots after their number', () => {

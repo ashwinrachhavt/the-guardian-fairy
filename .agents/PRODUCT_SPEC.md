@@ -3,6 +3,8 @@
 > A girl inherits the responsibility of remembering a world that is forgetting itself.
 
 **Owner:** the author. **Status:** approved 2026-11-16. **Ship:** freeze Nov 22, gift Nov 24, 2026.
+**Changed 2026-11-18, not yet folded into the sections below (DECISIONS E16 to E19, V1a win where they differ):** forest play comes first and the opening is frozen as it is; the Dream film is dropped from the game; the river and grove trials become world missions with carried objects, not screen cards; the arrival is about two minutes before the Hollowing is revealed and each level opens as a moment; a fourth film plays in the meadow before the transformation; the look is a storybook-ideal Smokies.
+
 Core document, loaded every session. Decision IDs in brackets (e.g. [S5]) point to `specs/DECISIONS.md`, the source of truth when anything here is unclear.
 
 ---
