@@ -1,7 +1,7 @@
 # Handoff
 
 **Last updated:** 2026-11-17 (P10 window, part 2: map, solid rocks, atmosphere).
-**State:** on branch `feat/p10-valley-map` (not merged, not pushed). `pnpm check` passes (80 tests, 1 release-gate test skipped) and `pnpm playthrough` passes (27 checks, run with `BASE_URL=http://localhost:3110`: port 3100 was held by Docker on the author's machine, so `.claude/launch.json` has a second entry `game-3110`).
+**State:** on branch `feat/p10-valley-map`, pushed 2026-11-17 (not merged). Preview: https://the-guardian-fairy-luldz09h2-ashwinrachhaunar-9455.vercel.app (Vercel login needed). Production is still the older build. `pnpm check` passes (80 tests, 1 release-gate test skipped) and `pnpm playthrough` passes (27 checks, run with `BASE_URL=http://localhost:3110`: port 3100 was held by Docker on the author's machine, so `.claude/launch.json` has a second entry `game-3110`).
 
 ## Done 2026-11-17 evening (author request: a map, real physics on rocks, a more magical forest)
 - **Valley map (M):** `ui/ValleyMap.tsx` draws the valley from `game/valleyMap.ts` (pure, tested), which reads the same layout the world is built from. Places are named as the story reaches them (`knownPlaces`), the rest is under mist; healed rings are in colour, the Hollow silver, glass trees pale. Scroll zooms, drag pans, choosing a reached place offers "Go there" (fade, `api.teleport`). `?map=all` reveals everything (for the author). A place name fades in on entering a site.
