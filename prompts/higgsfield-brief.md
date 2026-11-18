@@ -23,7 +23,7 @@ You are producing short film clips for a birthday-gift game, "Sage: The Guardian
 4. For each clip tell me the shot ID, model, settings and seed, and give me the download link.
 
 **Checks: reject and retry a take that shows any of these**
-- A face, hands or body on Granny. She is never seen in these shots.
+- Granny alive in a scene, or a face, hands or body on a figure of petals. She is seen only as a still framed photograph (shot B04), and it never moves.
 - Readable text anywhere, a watermark, a logo.
 - Wings, sparkles, or any glow that is not soft rhododendron pink or ember gold.
 - Sage different from her sheet: long curly brown hair with caramel highlights to mid-back, thin dark round glasses, the outfit for the scene.

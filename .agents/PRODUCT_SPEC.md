@@ -46,7 +46,7 @@ The author writes a separate ~5,000-word short story, delivered alongside the ga
 
 **Boundaries:**
 - No Cherokee names or lore [S15].
-- No realistic Granny face.
+- Granny is seen as she was only in **a photograph** (the framed portrait in the kitchen film) [S14]. As a presence in the forest she has no face: she is petals and light.
 - The illness is never named.
 
 ## 4. Experience flow

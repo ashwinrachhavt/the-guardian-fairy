@@ -19,7 +19,7 @@ Read from the Higgsfield account with `show_generations` (type video). Ten jobs,
 
 ## Points for the author
 
-- **B04 shows a framed photograph of the grandmother.** DECISIONS S14 and SHOT_BIBLE §1 say Granny is never shown with a face. Either the frame must stay unreadable in the take, or that rule changes.
+- **B04 shows a framed photograph of the grandmother.** The author kept it and changed the rule (2026-11-17): Granny's face may appear in a still photograph in the films. The photo was generated without the author's Granny sheet, so it may not match her; a regeneration should attach that sheet.
 - **B07 has her blow the candle out.** The shot bible's N8 has the candle burning low while she sleeps, and D7 has it burnt out at dawn. With B07 kept, N8 needs the candle already out.
 - **B09 is a bedroom**, and B08 opens the book with no note slipping out. The bible has her fall asleep at the kitchen table beside the note (N6, N8), and the dawn leaf is found on that note (D7).
 - **B02 is an exterior of a Subaru.** The bible's N3 is inside the car from the back seat.

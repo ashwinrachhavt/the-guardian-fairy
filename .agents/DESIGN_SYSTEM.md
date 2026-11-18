@@ -20,7 +20,7 @@ Three words for every review: **warm, dense, tender.**
 - floating objects
 - pure black shadows
 - generic fantasy pine forest
-- realistic Granny face
+- a realistic Granny face on the forest spirit (her face is seen only in a photograph, in the films)
 - wings
 
 ## 2. World states (the Hollowing language)
@@ -222,3 +222,4 @@ Each spot is shot at its chapter time of day.
 - 2026-11-17 (evening): author asked for a map, solid rocks and a more magical forest: the valley map (M), standable rocks/logs/stumps, motes in the air that follow the Hollowing (ember pollen and petals where alive, pale ash where hollow, fireflies at night), and an ember seam at the edge of every healing.
 - 2026-11-17 (night): the fairy outfit follows the author's guardian reference sheet: layered gauze dress, mantle, torn sleeves, rhododendron in her hair (`engine/player/guardian.ts`).
 - 2026-11-17 (night): author asked for Granny as a vast forest spirit (reference: a towering figure of light over a small person). `engine/actors/GrannySpirit.ts`; S14 updated.
+- 2026-11-17 (night): the author kept film shot B04, which shows a framed photograph of Granny. Her face may appear in a photograph in the films; the spirit at dawn stays without features (S14).
