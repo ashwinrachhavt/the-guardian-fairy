@@ -64,6 +64,8 @@
 - **Bookstore polish (helper, reviewed from its tour captures `artifacts/bookstore/2026-11-18T07-27-58/`):** the shop camera eases toward what she is about to act on and stays out of her hair near walls (`CameraRig.focus`, `minArm`, `crowdLift`, `swingFromWalls`); the carried book is held at her side with its spine to the camera; five synthesized cues for book, sign and switches (`engine/audio/shopCues.ts`, nobody has listened to them); `shopDusk` is brighter (now reads as flat pale daylight more than evening). Not checked: real mouse play, Safari, low tier.
 - Sage now wears the pink bookstore cardigan in the shop and the green one on the trail (`enterPlace`); she had been in the forest outfit indoors, which did not match the films.
 
+- **Meadow animals rebuilt (helper, reviewed from `artifacts/animals-before-after.jpg`):** smooth procedural deer, frog on a stone, raven on a stump and hovering hummingbird (`engine/actors/*Rig.ts`, `animalGeometry.ts`), each with idle motion and happy, confused and call reactions. Clearly better than the capsules and each reads as its animal, but still toy-like, not realistic: the deer is boxy, the raven's wings are flat planks. Motion was only seen in stills. Playthrough passes with them (2026-11-18).
+
 ## Gaps from this window
 - No critic pass and no `pnpm shots` before/after run for these visual changes; proof is browser screenshots only.
 - Not measured with `pnpm perf`; the atmosphere adds one draw call (1,100 sprites at high tier).
