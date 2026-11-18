@@ -35,3 +35,50 @@ Eleven shots, 48.7 s, played by the game from `content/films.ts`. Reviewed from 
 ## For the narration (Deepgram)
 
 Record one file per line above, named by its shot (`B01.mp3`, `B04A.mp3`), and put them in `assets-src/films/audio/`. `pnpm films:sync` brings them in and the player starts each with its shot. Each shot is on screen for about four seconds, so keep each line under that; the long B04A line is the one to watch. The lines on screen then act as subtitles.
+
+## Prompts to regenerate B05, B06 and B07 (paste into the ChatGPT chat that has Higgsfield)
+
+The idea: make three matching stills in the B04 kitchen (K1 unlit match, K2 candle lit and lamp dimmed, K3 candle out), each edited from the one before so the room cannot drift. Then each shot runs from one still to the next, so every join is the same frame on both sides.
+
+### 1. The three stills
+
+```text
+Use the Higgsfield connector, unlimited only (use_unlim: true); stop and tell me if anything would cost credits.
+Make still K1 with an unlimited image model that takes reference images, 16:9, same resolution as the B04 start still.
+References: image job af1013f1-4c59-4cc6-a75a-bc6d935495a4 (the B04 kitchen frame: this is the exact room, camera, framing, shelf with the framed photograph, lamp, quilt chair, table, book, cake and window) and image job ed9f5bbe-5175-4c52-ab2d-5326c017cdf1 (Sage's pink-cardigan sheet: her exact face, hair colour and clothes).
+Edit, do not redesign: keep every object, the camera position and the framing of the kitchen frame exactly, including the framed photograph on its shelf and the lamp where it is. Change only Sage's pose: she stands at the table where she stood, looking down at the single unlit candle, holding one unlit wooden match in her right hand a little above the table, her left hand resting on the table. Lips closed. One cake, one unlit candle, the closed old book with the pressed pink flower. No matchbox, no new objects, no text.
+Show me K1 and wait.
+```
+
+```text
+Make still K2 by editing K1 (use K1's job id as the reference). Keep the room, camera, framing, the framed photograph on its shelf and every object exactly as in K1. Change only this: the candle is now lit with a small steady flame; her right hand has lowered the spent match to just above the table; the table lamp is dimmed to a faint glow so the candle is the main warm light on her face, hands, the cake and the book; the window stays cool blue. She looks at the flame with a small closed-lip smile. No new objects, no text.
+Show me K2 and wait.
+```
+
+```text
+Make still K3 by editing K2 (use K2's job id as the reference). Keep the room, camera, framing, the framed photograph on its shelf, the dimmed lamp and every object exactly as in K2. Change only this: the candle is out, with one thin thread of smoke rising from the wick; the room is a little darker and bluer; she has straightened up and looks at the candle, lips closed, calm and sad, no tears. No new objects, no text.
+Show me K3 and wait.
+```
+
+### 2. The three shots
+
+Settings for all three: seedance_2_0, mode std, 16:9, 720p (or the highest the allowance covers), duration 5, generate_audio false, use_unlim true.
+
+```text
+Shot B05. start_image K1, end_image K1.
+Camera locked off. One continuous shot. Her eyes drift from the unlit candle down to the old book, rest there with private sadness, then return to the candle. A small breath. Her hand with the unlit match stays almost still. She ends in exactly the starting pose. No flame, no talking, lips closed, no new objects, nothing else moves.
+```
+
+```text
+Shot B06. start_image K1, end_image K2.
+Camera locked off. One continuous shot. She strikes the match: a small soft flare. She brings it to the wick and the single candle catches. As the flame steadies, the table lamp dims slowly to a faint glow, so candlelight becomes the main light. She lowers the match and looks at the flame with a small closed-lip smile, ending exactly on the end frame. No matchbox appears, no extra flames, no talking, no new objects, the framed photograph does not change.
+```
+
+```text
+Shot B07. start_image K2, end_image K3.
+Camera locked off. One continuous shot. She watches the flame for two seconds. She leans in a few inches and softly blows; her lips part only to blow, no speech. The flame bends and goes out, and a thin thread of smoke rises. She straightens and stays still, ending exactly on the end frame. The lamp stays dimmed throughout. No relighting, no new objects, the framed photograph does not change.
+```
+
+### 3. Handing them back
+
+Download the three keepers, save them over the old ones as `assets-src/films/B05.mp4`, `B06.mp4` and `B07.mp4`, and tell Claude Code "check the films". Because B06 ends on K2 and B07 starts on K2, that join can then be a hard cut, and the dissolve covering the lamp pop comes out.
