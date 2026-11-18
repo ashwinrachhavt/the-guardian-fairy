@@ -10,7 +10,7 @@ import { NotePage } from './NotePage';
 import { Ending } from './Ending';
 import { Title } from './Title';
 import { FilmPlayer } from './FilmPlayer';
-import { FILMS } from '@/content/films';
+import { FILMS, type Film } from '@/content/films';
 import { Pause } from './Pause';
 import { ValleyMap } from './ValleyMap';
 import { PLACE_TEXT } from '@/content/places';
@@ -24,6 +24,9 @@ type Line = { text: string; id: number };
 /** how each carried voice is named on screen: by its sound, never by its owner (that is the puzzle) */
 const CARRIED_WORDS: Record<string, string> = { frog: 'a croaking voice', raven: 'a cawing voice', hummingbird: 'a humming voice', deer: 'a bellowing voice' };
 type EndingRequest = { from: 'blessing' | 'memory'; onBlessed: () => void; resolve: () => void };
+/** set once the films have played in the story; the menus then offer them again */
+const FILMS_SEEN_KEY = 'sage.films.seen';
+const replayable = (): readonly Film[] => (typeof window !== 'undefined' && (window.localStorage.getItem(FILMS_SEEN_KEY) === '1' || new URLSearchParams(window.location.search).get('films') === 'all') ? FILMS : []);
 type PageRequest = { page: number; found: number; resolve: () => void };
 
 export function GameCanvas() {
@@ -52,7 +55,8 @@ export function GameCanvas() {
   const [placeName, setPlaceName] = useState<string | null>(null);
   /** she is out in the valley (the map and its hint are for there) */
   const [inValley, setInValley] = useState(false);
-  const [films, setFilms] = useState<(() => void) | null>(null);
+  /** films on screen now: the story's own run after the bookstore, or one chosen for replay */
+  const [films, setFilms] = useState<{ list: readonly Film[]; done: () => void } | null>(null);
   /** the title screen: null while playing; `save` is the story to continue, if any */
   const [title, setTitle] = useState<{ save: StoryState | null; start: (fresh: boolean) => void } | null>(null);
 
@@ -105,7 +109,19 @@ export function GameCanvas() {
                     setBlack(on);
                     window.setTimeout(resolve, 900);
                   }),
-                playFilms: () => (FILMS.length ? new Promise<void>((resolve) => setFilms(() => resolve)) : Promise.resolve()),
+                playFilms: () =>
+                  FILMS.length
+                    ? new Promise<void>((resolve) =>
+                        setFilms({
+                          list: FILMS,
+                          done: () => {
+                            // once seen, the films can be watched again from the menus
+                            window.localStorage.setItem(FILMS_SEEN_KEY, '1');
+                            resolve();
+                          },
+                        }),
+                      )
+                    : Promise.resolve(),
                 say: (text, seconds) => {
                   setLine({ text, id: Date.now() });
                   window.clearTimeout(lineTimer);
@@ -292,8 +308,9 @@ export function GameCanvas() {
       <div className={`${styles.black} ${black ? styles.blackOn : ''}`} aria-hidden />
       {films && (
         <FilmPlayer
+          films={films.list}
           onDone={() => {
-            films();
+            films.done();
             setFilms(null);
           }}
         />
@@ -313,9 +330,11 @@ export function GameCanvas() {
             setPaused(false);
           }}
           onTitle={() => window.location.reload()}
+          films={replayable()}
+          onWatch={(film) => setFilms({ list: [film], done: () => {} })}
         />
       )}
-      {ready && title && <Title save={title.save} onStart={title.start} />}
+      {ready && title && <Title save={title.save} onStart={title.start} films={replayable()} onWatch={(film) => setFilms({ list: [film], done: () => {} })} />}
       {debugLine && <div className={styles.debug}>{debugLine}</div>}
     </div>
   );

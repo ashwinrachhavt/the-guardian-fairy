@@ -1,11 +1,12 @@
 'use client';
 
 import { useState } from 'react';
+import type { Film } from '@/content/films';
 import type { Settings } from '@/game/settings';
 import styles from './Pause.module.css';
 
 /** The pause screen (Esc): resume, the few settings that matter, and the way back to the title. */
-export function Pause({ settings, activeTier, onChange, onResume, onTitle }: { settings: Settings; activeTier: string; onChange: (next: Settings) => void; onResume: () => void; onTitle: () => void }) {
+export function Pause({ settings, activeTier, onChange, onResume, onTitle, films, onWatch }: { settings: Settings; activeTier: string; onChange: (next: Settings) => void; onResume: () => void; onTitle: () => void; films: readonly Film[]; onWatch: (film: Film) => void }) {
   const [tier, setTier] = useState(settings.tier);
   return (
     <div className={styles.veil} role="dialog" aria-modal="true" aria-label="Paused">
@@ -45,6 +46,11 @@ export function Pause({ settings, activeTier, onChange, onResume, onTitle }: { s
           <button type="button" className={styles.main} onClick={onResume} autoFocus>
             Resume
           </button>
+          {films.map((film) => (
+            <button key={film.id} type="button" className={styles.quiet} onClick={() => onWatch(film)}>
+              Watch “{film.title}” again
+            </button>
+          ))}
           <button type="button" className={styles.quiet} onClick={onTitle}>
             Back to the title
           </button>

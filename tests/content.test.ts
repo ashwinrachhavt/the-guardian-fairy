@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import { DEN_ECHO_FALLBACK, SAGE_RIVER_MEMORY } from '@/content/forest';
+import { filmsFrom } from '@/content/films';
 import { NOTE_PAGES } from '@/content/note';
 import { DEDICATION, GRANNY_BLESSING, HIDDEN_MEMORY } from '@/content/ending';
 import { LIGHTS_OUT_THOUGHT, SHELVING_THOUGHTS } from '@/content/bookstore';
 import { PLACE_TEXT, VALLEY_TEXT, CHAPTER_TEXT } from '@/content/places';
 import { NOTE_PAGE_COUNT, RETURN_COUNT } from '@/game/story/state';
+
+describe('films', () => {
+  it('plays the shots that exist, in order, and drops a film with none', () => {
+    const films = filmsFrom({ N8: '/n8.mp4', N4: '/n4.mp4', R1: '/r1.mp4' });
+    expect(films.map((f) => f.id)).toEqual(['night', 'drive']);
+    expect(films[0]!.clips).toEqual(['/n4.mp4', '/n8.mp4']);
+    expect(filmsFrom({})).toEqual([]);
+  });
+});
 
 describe('content', () => {
   it('has one note page per page the story can find', () => {

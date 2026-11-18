@@ -2,13 +2,14 @@
 
 import { useState } from 'react';
 import { CREDITS, DEDICATION, LAST_LINE } from '@/content/ending';
+import type { Film } from '@/content/films';
 import type { StoryState } from '@/game/story/state';
 import styles from './Title.module.css';
 
-type Panel = 'menu' | 'memories' | 'credits' | 'dedication';
+type Panel = 'menu' | 'memories' | 'films' | 'credits' | 'dedication';
 
 /** The title screen over the live forest (PRODUCT_SPEC §4, E9): continue or begin, and what she has kept. */
-export function Title({ save, onStart }: { save: StoryState | null; onStart: (fresh: boolean) => void }) {
+export function Title({ save, onStart, films, onWatch }: { save: StoryState | null; onStart: (fresh: boolean) => void; films: readonly Film[]; onWatch: (film: Film) => void }) {
   const [panel, setPanel] = useState<Panel>('menu');
   const [confirming, setConfirming] = useState(false);
   const finished = save?.chapter === 'end';
@@ -30,6 +31,7 @@ export function Title({ save, onStart }: { save: StoryState | null; onStart: (fr
             </p>
           )}
           {save && save.memories.length > 0 && <button type="button" onClick={() => setPanel('memories')}>Your memories</button>}
+          {films.length > 0 && <button type="button" onClick={() => setPanel('films')}>Films</button>}
           {finished && <button type="button" onClick={() => setPanel('dedication')}>Dedication</button>}
           <button type="button" onClick={() => setPanel('credits')}>Credits</button>
         </nav>
@@ -44,6 +46,15 @@ export function Title({ save, onStart }: { save: StoryState | null; onStart: (fr
                 <p className={styles.reply}>{m.reply}</p>
               </article>
             ))}
+          {panel === 'films' && (
+            <nav className={styles.menu} aria-label="Films">
+              {films.map((film) => (
+                <button key={film.id} type="button" onClick={() => onWatch(film)}>
+                  {film.title}
+                </button>
+              ))}
+            </nav>
+          )}
           {panel === 'dedication' && <p className={styles.dedication}>{DEDICATION.text}</p>}
           {panel === 'credits' && (
             <dl className={styles.credits}>
