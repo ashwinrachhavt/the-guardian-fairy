@@ -35,6 +35,12 @@ export const SAGE_RIVER_MEMORY = {
   text: 'Granny and I, shoes off, standing in the cold creek behind her house. She said the water never forgets the way home.',
 };
 
+/** the den's "Help me begin": an opener she can keep writing from (DRAFT: the author may replace it) */
+export const DEN_OPENER = {
+  status: 'draft' as const,
+  text: 'The person who loved me even when they forgot was',
+};
+
 export const FOREST_SYSTEM_PROMPT = `You are the voice of an old forest in the Smoky Mountains, speaking as "we".
 You are healing because a young woman named Sage is giving you memories.
 Healing stage: {stage} (0 = almost silent and broken, 1 = whole and warm).
