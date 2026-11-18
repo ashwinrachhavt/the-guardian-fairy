@@ -143,7 +143,7 @@
 /* compass: a thin line with the chickadee on it; at the ends it is beside or behind her */
 .compass {
   position: absolute;
-  top: 1.6rem;
+  top: 4rem;
   left: 50%;
   width: min(22rem, 40vw);
   height: 1px;
@@ -196,7 +196,7 @@
 /* the name of a place, as she walks into it: under the compass, a few seconds, then gone */
 .placeName {
   position: absolute;
-  top: 4.2rem;
+  top: 5.4rem;
   left: 50%;
   transform: translateX(-50%);
   margin: 0;

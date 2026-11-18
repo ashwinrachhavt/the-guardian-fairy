@@ -3,6 +3,7 @@
  * to the engine only through EngineApi, to the player through StoryUi, and to the server through StoryServices.
  */
 import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/forest';
+import { OBJECTIVES } from '@/content/objectives';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '@/engine/world/valley/layout';
 import { allRestored, ANIMALS, interact, promptFor, type Animal } from './puzzle/voices';
 import type { EngineApi, Zone } from './EngineApi';
@@ -85,13 +86,44 @@ export class Director {
     if (next === this.state) return false;
     this.state = next;
     this.services.save(next);
+    this.showObjective();
     return true;
+  }
+
+  /** what to do next in the valley, from the story alone (the bookstore words its own steps) */
+  private showObjective() {
+    const { chapter, riverBeat, pagesFound, voices, keeperBeat } = this.state;
+    if (chapter === 'bookstore') return;
+    const line =
+      chapter === 'river'
+        ? riverBeat === 'arriving'
+          ? OBJECTIVES.arriving
+          : riverBeat === 'hollowRevealed'
+            ? OBJECTIVES.toTheWater
+            : null
+        : chapter === 'grove'
+          ? OBJECTIVES.pages(pagesFound.length, NOTE_PAGE_COUNT)
+          : chapter === 'meadow'
+            ? voices?.carried
+              ? OBJECTIVES.carrying
+              : OBJECTIVES.listen
+            : chapter === 'keeper'
+              ? keeperBeat === 'tracking'
+                ? OBJECTIVES.tracking
+                : keeperBeat === 'atDen'
+                  ? OBJECTIVES.toTheKeeper
+                  : null
+              : chapter === 'dawn'
+                ? OBJECTIVES.dawn
+                : null;
+    this.ui.setObjective(line);
   }
 
   /** put the world in the state a save describes, with no transitions */
   private async restore() {
     const { api } = this;
     const { riverBeat, chapter } = this.state;
+    this.showObjective();
     if (chapter === 'bookstore') {
       api.enterPlace('bookstore');
       await restoreEvening(this.evening);

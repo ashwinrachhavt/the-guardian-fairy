@@ -1,0 +1,16 @@
+/**
+ * The one line at the top of the screen that says what to do next in the valley, so she is never left wondering.
+ * Written by Claude (2026-11-17) after the author stood at the trailhead with no idea what to do. Drafts: the
+ * author approves or rewrites each one.
+ */
+export const OBJECTIVES = {
+  status: 'draft' as const,
+  arriving: 'Follow the trail into the forest',
+  toTheWater: 'Go down to the water’s edge',
+  pages: (found: number, total: number) => `Find the pages from Granny’s book · ${found} of ${total}`,
+  listen: 'Listen to the animals in the meadow',
+  carrying: 'Carry the voice to the one who lost it',
+  tracking: 'Follow the signs up the valley',
+  toTheKeeper: 'Go to the keeper',
+  dawn: 'Walk down to the creek',
+};

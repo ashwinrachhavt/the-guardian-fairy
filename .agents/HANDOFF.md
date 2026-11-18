@@ -30,6 +30,8 @@
 
 - **N4 motion test (author's yes, 4 credits):** Seedance 2.0 fast, 480p, 4 s, from `N4-wide.png`, job `ca3051b4…`, saved as `assets-src/films/tests/N4-test-480p.mp4` (not named by shot id, so it is not in the game). `pnpm tsx scripts/film-frames.ts <file> [count]` pulls stills for review. Result: she strikes the match, lights the candle and lowers her hand; room and Sage hold. Against SHOT_BIBLE §4 it fails on camera (the push-in is far more than 0.5 m and crops the book), her mouth opens around 1.5 s, a matchbox appears, and the lamp stays the main light. A final take needs "camera locked" wording and 720p. 2 credits left.
 
+- **Objectives in the valley:** the author stood at the trailhead on production (the old build, in the Hollow) with no idea what to do. `Director.showObjective()` now sets the top line for every forest beat from `content/objectives.ts` (drafts). The compass and place name moved below it. Checked on a `hollowRevealed` save: "Go down to the water's edge", and she resumes at the river bend. **To do:** add `OBJECTIVES.status` to the release gate in `tests/content.test.ts` (held back while the keepsake helper was editing that file).
+
 ## Gaps from this window
 - No critic pass and no `pnpm shots` before/after run for these visual changes; proof is browser screenshots only.
 - Not measured with `pnpm perf`; the atmosphere adds one draw call (1,100 sprites at high tier).
