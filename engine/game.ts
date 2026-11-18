@@ -29,6 +29,7 @@ import { Markers } from './fx/Markers';
 import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
 import { Den } from './actors/Den';
+import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
 import { buildBookstore } from './interiors/Bookstore';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
 import type { EngineApi, Zone } from '@/game/EngineApi';
@@ -70,6 +71,8 @@ export type DebugApi = {
   /** points on the trail where something solid stands too high to walk over (should be empty) */
   trailObstacles(): { x: number; z: number; rise: number }[];
   keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
+  /** Granny's spirit at a point for a while (dawn) */
+  grannyAppear(at: { x: number; z: number }, seconds: number): void;
   /** the chickadee's two-note song */
   feeBee(): void;
   setOutfit(name: Outfit): void;
@@ -232,9 +235,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   let fireflyClock = 0;
   const tracks = new THREE.Group();
   const granny = new THREE.PointLight(0xd98bb0, 0, 14);
+  const spirit = new GrannySpirit();
+  /** the held camera that looks up at her, while she is there */
+  let spiritView: { kind: 'pose'; position: THREE.Vector3; target: THREE.Vector3 } | null = null;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, words.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny);
+  engine.scene.add(atmosphere.sprite, motes.group, words.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group);
   let guideSent = '';
   let zones: Zone[] = [];
   /** debug walkTo: where Sage is walking on her own, if anywhere */
@@ -393,8 +399,29 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       den.glow.value = lit ? 1 : 0;
     },
     grannyAppear: (at, seconds) => {
-      granny.position.set(at.x, valley.heightfield.heightAt(at.x, at.z) + 1.3, at.z);
+      const y = valley.heightfield.heightAt(at.x, at.z);
+      granny.position.set(at.x, y + 1.3, at.z);
       grannyUntil = engine.elapsed + seconds;
+      if (spirit.group.visible) return;
+      // she rises well beyond the place Sage walks to, so she towers over the water
+      const feet = player.position.clone();
+      const away = new THREE.Vector3(at.x - feet.x, 0, at.z - feet.z);
+      if (away.lengthSq() < 0.01) away.set(0, 0, -1);
+      away.normalize();
+      const stand = new THREE.Vector3(at.x + away.x * 10, 0, at.z + away.z * 10);
+      stand.y = valley.heightfield.heightAt(stand.x, stand.z) - 0.5;
+      spirit.appear(stand, feet);
+      // a low camera behind Sage looks up at her: Sage small in the corner of the frame, Granny filling the rest
+      const side = new THREE.Vector3(-away.z, 0, away.x);
+      const from = rig.restingPose(feet, rig.yaw);
+      const to = { position: feet.clone().addScaledVector(away, -6).addScaledVector(side, 2.6).setY(feet.y + 0.9), target: stand.clone().setY(stand.y + SPIRIT_HEIGHT * 0.56) };
+      const view = { kind: 'pose' as const, position: from.position.clone(), target: from.target.clone() };
+      spiritView = view;
+      rig.mode = view;
+      void tweens.run(5, (k) => {
+        view.position.lerpVectors(from.position, to.position, k);
+        view.target.lerpVectors(from.target, to.target, k);
+      });
     },
     setMarkers: (list) => markers.set(list),
     removeMarker: (id) => markers.remove(id),
@@ -490,6 +517,16 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     }
     // Granny: petals keep rising where she stands, with a soft light
     const here = engine.elapsed < grannyUntil;
+    if (!here && spirit.group.visible) spirit.leave();
+    spirit.update(dt);
+    if (spiritView && !spirit.group.visible) {
+      // she has gone: the camera comes back to Sage
+      if (rig.mode === spiritView) {
+        rig.mode = { kind: 'follow' };
+        rig.snapBehind(player.headingAsYaw);
+      }
+      spiritView = null;
+    }
     granny.intensity += ((here ? 4 : 0) - granny.intensity) * (1 - Math.exp(-dt * 1.5));
     grannyPetals -= dt;
     if (here && grannyPetals <= 0) {
@@ -563,6 +600,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       },
       feeBee: () => ambience.feeBee(),
       keeperPose: (pose) => den.setPose(pose),
+      grannyAppear: (at, seconds) => api.grannyAppear(at, seconds),
       setOutfit: wear,
       shots: Object.keys(SHOTS),
       playShot: (id) => {

@@ -102,7 +102,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 
 **Chickadee:** a small grey, black and white bird that hops and flits. It always lands within view of the camera when guiding.
 
-**Granny at dawn:** a human-height swirl of petals and warm light. She suggests a figure without detail: no face, no hands.
+**Granny at dawn:** a towering spirit of the forest, about 13 m tall, made of thousands of small lights in `rhodo-400`, `ember-300` and warm white: a bowed head in a cloud of curls, shoulders, a robe of light that thins into the mist, one hand raised with a light in it, the other cupping a great rhododendron bloom. Petals still rise at her feet. No features on her face. The camera drops low behind Sage and looks up, so Sage is small in a corner of the frame.
 
 ## 7. Environment craft
 
@@ -221,3 +221,4 @@ Each spot is shot at its chapter time of day.
 - 2026-11-17 (P10): author asked for longer hair: mid-back curls, and dark thin glasses, after the Tripo references.
 - 2026-11-17 (evening): author asked for a map, solid rocks and a more magical forest: the valley map (M), standable rocks/logs/stumps, motes in the air that follow the Hollowing (ember pollen and petals where alive, pale ash where hollow, fireflies at night), and an ember seam at the edge of every healing.
 - 2026-11-17 (night): the fairy outfit follows the author's guardian reference sheet: layered gauze dress, mantle, torn sleeves, rhododendron in her hair (`engine/player/guardian.ts`).
+- 2026-11-17 (night): author asked for Granny as a vast forest spirit (reference: a towering figure of light over a small person). `engine/actors/GrannySpirit.ts`; S14 updated.

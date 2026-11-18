@@ -34,7 +34,7 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | S11 | Covenant: Sage keeps her memory but shares it; the forest now holds it too and she becomes its guardian. She is not erased, but she is bound. | A |
 | S12 | Granny's signature details: flower = **Catawba rhododendron** (blooms at every healing); phrase = **"Listen with your whole heart."**; bird = **Carolina chickadee** (Granny's messenger, the player's guide). | A |
 | S13 | Granny's folk tale about the keeper who trusted the timber men is told through the **note pages** found in Chapter 2. | A |
-| S14 | Granny appears at dawn as **a figure of drifting rhododendron petals and morning light**, never a realistic face. Her words are text only, written by the author. | A |
+| S14 | Granny appears at dawn as **a vast forest spirit of light**: many times Sage's height, made of drifting lights in rhododendron pink and ember gold, standing over the water with Sage small before her (author, 2026-11-17, replacing the human-height petal figure). Still never a realistic face: no features are drawn. Her words are text only, written by the author. | A |
 | S15 | No Cherokee names, symbols or legends. The forest is unnamed ("the old forest"). The mythology stays our own. | A |
 
 ## 3. Experience structure

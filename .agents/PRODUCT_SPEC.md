@@ -133,7 +133,7 @@ Generated with free credits and played full-screen with letterboxing, subtitles 
 ### 5.8 Dawn (epilogue)
 
 1. Sage walks out to the creek at sunrise. The whole valley is healed and singing.
-2. Petals gather into **Granny's figure of light** [S14]. Her words appear as text, written by the author. She blesses Sage.
+2. Petals gather, and **Granny rises over the water as a vast forest spirit of light**, many times Sage's height [S14]. Her words appear as text, written by the author. She blesses Sage.
 3. The chickadee lands on Sage's hand.
 4. The river returns a **hidden memory written by the author** [E10]. It writes itself onto the journal page, then turns into the **dedication**.
 5. Credits roll over the dawn valley, with the Granny motif played in full.
