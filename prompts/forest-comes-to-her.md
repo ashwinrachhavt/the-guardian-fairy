@@ -15,7 +15,7 @@ Written 2026-11-18 at the author's request, in the same form as the B shots. `SH
 
 ## Order of work
 
-1. **Plates.** Each shot starts from a frame of our own meadow, rendered by the game, so the film and the play belong to the same place. Claude captures the four plates (`F1-plate.png` to `F4-plate.png`) into `assets-src/films/stills/`.
+1. **Plates.** Each shot starts from a frame of our own meadow, rendered by the game, so the film and the play belong to the same place. The four plates are in `assets-src/films/stills/naming/` (`F1-plate.png` to `F4-plate.png`, captured 2026-11-18 with `scripts/film-plates.ts naming`). Each has a small dev badge in the bottom-left corner: crop it or tell the image model to ignore it. The game's meadow floor is still mostly leaf litter with sparse grass, so every STILL prompt asks for long soft grass: keep the trees, the trail and the clearing's shape from the plate, and let the still fill the ground.
 2. **Keyframe stills.** Run the STILL prompt for each shot with the plate and the sage-green sheet attached (GPT Image 2.6 or Nano Banana Pro, 16:9, 2k). Approve the four stills before any video. F1 and F4 also need an end still.
 3. **Video.** Seedance 2.0, image-to-video, 16:9, 5 s, 720p, audio off, standard mode, with `start_image` and, where given, `end_image`. One take per shot, then up to two retries.
 4. **Deliver.** Save each approved clip as `assets-src/films/F1.mp4` to `F4.mp4`. The game picks them up on the next `pnpm films:sync`.
@@ -107,13 +107,13 @@ Straight down from above. Petals and light settle into a ring around her and the
 **STILL (start), attach F4-plate and the sage-green sheet:**
 
 ```
-Cinematic film still, 16:9, 24mm lens, directly overhead top-down view from about 8 metres above a small forest meadow in golden late-afternoon light. Use the attached overhead view exactly: same clearing shape, same thickets at the edges. Long soft grass fills the frame, with the tops of rhododendron thickets and fern clumps around the edges and long tree shadows lying across the grass from the lower left. At the exact centre stands Sage, seen from directly above: very curly brown hair with caramel highlights, the shoulders of a sage-green knit cardigan, her arms slightly out from her sides with palms open. A few pink rhododendron petals and motes of ember-gold light are scattered loosely in the air around her. Storybook-ideal and luminous, painterly realism, gentle film grain. No text, no other people, no animals, no wings.
+Cinematic film still, 16:9, 24mm lens, directly overhead top-down view from about 18 metres above a small forest meadow in golden late-afternoon light. Use the attached overhead view exactly: same clearing shape, same thickets at the edges. Long soft grass fills the frame, with the tops of rhododendron thickets and fern clumps around the edges and long tree shadows lying across the grass from the lower left. At the exact centre stands Sage, seen from directly above: very curly brown hair with caramel highlights, the shoulders of a sage-green knit cardigan, her arms slightly out from her sides with palms open. A few pink rhododendron petals and motes of ember-gold light are scattered loosely in the air around her. Storybook-ideal and luminous, painterly realism, gentle film grain. No text, no other people, no animals, no wings.
 ```
 
 **STILL (end), made from the start still:**
 
 ```
-The same image, same overhead camera, same woman in the same place, pose and clothes. Change only this: the petals and the motes of ember-gold light have gathered into one soft, loose ring on the air around her, about three metres across, like a slow eddy seen from above; and the rhododendron thickets at the edges of the frame are now in full pink bloom, the blooms thickest nearest to her. Nothing else changes. The ring is made of petals and small soft lights only, not a drawn circle, not a symbol, no shapes or letters.
+The same image, same overhead camera, same woman in the same place, pose and clothes. Change only this: the petals and the motes of ember-gold light have gathered into one soft, loose ring on the air around her, about four metres across, like a slow eddy seen from above; and the rhododendron thickets at the edges of the frame are now in full pink bloom, the blooms thickest nearest to her. Nothing else changes. The ring is made of petals and small soft lights only, not a drawn circle, not a symbol, no shapes or letters.
 ```
 
 **VIDEO (start_image = start still, end_image = end still):**
