@@ -11,6 +11,7 @@ export const FILM_FILES: Readonly<Record<string, string>> = {
   B07: '/assets/films/B07.mp4',
   B08: '/assets/films/B08.mp4',
   B09: '/assets/films/B09.mp4',
+  D00: '/assets/films/D00.mp4',
   R1: '/assets/films/R1.mp4',
 };
 

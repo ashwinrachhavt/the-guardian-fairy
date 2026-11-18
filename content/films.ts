@@ -24,8 +24,10 @@ export type Film = { id: FilmId; title: string; at: FilmSlot; clips: Clip[] };
 export const FILM_SHOTS: readonly { id: FilmId; title: string; at: FilmSlot; shots: readonly string[] }[] = [
   // B01 to B09 with their lettered bridge shots are the author's cut of the birthday night (2026-11-17); the N shots
   // are the shot bible's older list
-  { id: 'night', title: 'Closing Time', at: 'opening', shots: ['B01', 'B02', 'B03', 'B03A', 'B04', 'B04A', 'B05', 'B06', 'B07', 'B08', 'B08A', 'B09', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8'] },
-  { id: 'dream', title: 'The Forest Calls', at: 'opening', shots: ['D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'] },
+  { id: 'night', title: 'Closing Time', at: 'opening', shots: ['B01', 'B02', 'B03', 'B03A', 'B04', 'B04A', 'B05', 'B06', 'B07', 'B08', 'B08A', 'B09', 'D00', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N8'] },
+  // D01 to D08 are the author's dream storyboard (2026-11-18); D00, falling asleep, closes the night film above so it
+  // runs on from B09 with no title card between. The single-digit D shots are the shot bible's older list
+  { id: 'dream', title: 'The Forest Calls', at: 'opening', shots: ['D01', 'D02', 'D03', 'D04', 'D05', 'D06', 'D07', 'D08', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'] },
   { id: 'drive', title: 'Going Home', at: 'opening', shots: ['R1', 'R2'] },
   // the forest gathers around her after the third trial (prompts/forest-comes-to-her.md); the title is the author's
   // own phrase for the moment
@@ -60,6 +62,9 @@ const CUTS: Readonly<Record<string, Partial<Pick<Clip, 'join' | 'trimStart' | 't
   B08: { join: 'dissolve' },
   B08A: { join: 'cut', trimStart: 0.3 },
   B09: { join: 'dissolve' },
+  // D00 was generated from B09 but opens by setting the book down a second time; by 1.3 s the book is on the
+  // nightstand and she is seated as B09 leaves her, turning to the pillow
+  D00: { join: 'soft', trimStart: 1.3 },
   // one moment in the meadow seen from four angles: hard cuts, with the generator's still first frames trimmed
   F2: { join: 'cut', trimStart: 0.2 },
   F3: { join: 'cut', trimStart: 0.2 },

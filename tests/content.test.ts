@@ -18,6 +18,12 @@ describe('films', () => {
     expect(filmsFrom({})).toEqual([]);
   });
 
+  it('ends the night film on her falling asleep, and keeps the dream for the dream', () => {
+    const films = filmsFrom({ B09: '/b09.mp4', D00: '/d00.mp4', D01: '/d01.mp4', D08: '/d08.mp4' });
+    expect(films.map((f) => [f.id, f.clips.map((c) => c.shot)])).toEqual([['night', ['B09', 'D00']], ['dream', ['D01', 'D08']]]);
+    expect(films[0]!.clips[1]).toMatchObject({ join: 'soft', trimStart: 1.3 });
+  });
+
   it('keeps the film of the forest coming to her out of the opening run, for the meadow', () => {
     const films = filmsFrom({ B01: '/b01.mp4', R1: '/r1.mp4', F1: '/f1.mp4', F4: '/f4.mp4' });
     expect(filmsAt('opening', films).map((f) => f.id)).toEqual(['night', 'drive']);

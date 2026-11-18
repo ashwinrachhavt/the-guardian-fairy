@@ -36,3 +36,5 @@ Three kitchen shots were regenerated on shared keyframes (K1 `84e341a8…`, K2 `
 | B07 | She watches the flame and blows it out; the room turns blue | `0fbadc60-9305-4b67-b02c-7985859c0a71` | K2 to K3 |
 
 The photograph shelf and the lamp now hold through all three. Still open: B08 (older take) has the lamp bright and no photograph shelf in view, right after B07 ends in a blue, dimmed room; B01's sign and B02's badge.
+
+**D00 (2026-11-18 evening):** Sage lies down and falls asleep, job `65b06905-7a77-4357-adca-d8743a9c35be`, made by the author with ChatGPT from B09's last frame. It opens with her holding the open book and setting it down, which B09 has already shown, so the game starts it 1.3 s in. She sleeps in her cardigan, jeans and shoes, glasses on.
