@@ -49,7 +49,7 @@
   - Meadow, *Naming*: the voice puzzle as before.
   - After the third: the forest's line, then `EngineApi.transform(11)`: orbiting camera, letterbox, petals and embers, clothes woven on piece by piece (`Player.revealGuardian`). `TRANSFORMED` is now only valid from the keeper chapter on. She stays in her own clothes until then.
   - Three buds on the HUD (`game/trials.ts` `trialsPassed`), and a banner as each trial starts and is passed.
-  - All text is **draft** in `content/trials.ts` (verse, five riddles, trial names, the forest's line) and in the release gate.
+  - All text is **draft** in `content/trials.ts` (verse, five riddles, trial names, the forest's line) and in the release gate. The author said (2026-11-17): keep them as placeholders for now; they will polish or rewrite them later. Leave them `draft` until then.
   - Both `pnpm playthrough` (29 checks) and `scripts/first-time.ts` (on foot) pass with the trials. Not checked: the verse and riddle screens on a small window, and the transformation from every camera angle (the stand-in deer is in frame in the meadow).
 
 ## Gaps from this window
