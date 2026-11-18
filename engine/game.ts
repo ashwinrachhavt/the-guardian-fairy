@@ -387,9 +387,18 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         chickadee.hide();
       }
     },
-    takeBook: (index) => bookstore.takeBook(index),
-    shelveBook: (index, instant) => bookstore.shelve(index, instant),
-    closeUp: (task, instant) => bookstore.closeUp(task, instant),
+    takeBook: (index) => {
+      bookstore.takeBook(index);
+      ambience.shop('pickup');
+    },
+    shelveBook: (index, instant) => {
+      bookstore.shelve(index, instant);
+      if (!instant) ambience.shop('slide');
+    },
+    closeUp: (task, instant) => {
+      bookstore.closeUp(task, instant);
+      if (!instant) ambience.shop(task === 'sign' ? 'sign' : task === 'lights' ? 'lights' : 'switch');
+    },
     highlight: (target) => bookstore.highlight(target),
     showGrannyBook: (visible) => bookstore.setGrannyBook(visible),
     chickadeeAtWindow: () => {
