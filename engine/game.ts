@@ -484,13 +484,16 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       const away = new THREE.Vector3(at.x - feet.x, 0, at.z - feet.z);
       if (away.lengthSq() < 0.01) away.set(0, 0, -1);
       away.normalize();
-      const stand = new THREE.Vector3(at.x + away.x * 10, 0, at.z + away.z * 10);
+      // she stands to one side of the falls, against the dark of the cliff and the trees: in front of the white
+      // water her light is lost
+      const side = new THREE.Vector3(-away.z, 0, away.x);
+      const stand = new THREE.Vector3(at.x + away.x * 7 - side.x * 12, 0, at.z + away.z * 7 - side.z * 12);
       stand.y = valley.heightfield.heightAt(stand.x, stand.z) - 0.5;
       spirit.appear(stand, feet);
-      // a low camera behind Sage looks up at her: Sage small in the corner of the frame, Granny filling the rest
-      const side = new THREE.Vector3(-away.z, 0, away.x);
+      // a low camera behind Sage and on her other side (clear ground, no ferns in the lens) looks up at her: Sage small in one corner of the frame,
+      // Granny filling the rest
       const from = rig.restingPose(feet, rig.yaw);
-      const to = { position: feet.clone().addScaledVector(away, -6).addScaledVector(side, 2.6).setY(feet.y + 0.9), target: stand.clone().setY(stand.y + SPIRIT_HEIGHT * 0.56) };
+      const to = { position: feet.clone().addScaledVector(away, -6).addScaledVector(side, 2.6).setY(feet.y + 0.9), target: stand.clone().setY(stand.y + SPIRIT_HEIGHT * 0.52) };
       const view = { kind: 'pose' as const, position: from.position.clone(), target: from.target.clone() };
       spiritView = view;
       rig.mode = view;
