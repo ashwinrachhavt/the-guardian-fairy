@@ -58,6 +58,14 @@ try {
   await shot('0b-donation-box');
   await page.keyboard.press('e');
   await expectStory('finding Granny\'s book begins the forest', { chapter: 'river', riverBeat: 'arriving', outfit: 'forest' });
+  // the films play here; the run skips each one (their own playback is checked from the Films menu)
+  for (let film = 0; film < 4; film++) {
+    const skip = page.getByRole('button', { name: 'Skip' });
+    // the first film comes up after the fade to black; the next ones follow at once
+    if (!(await skip.waitFor({ timeout: film === 0 ? 8000 : 2000 }).then(() => true, () => false))) break;
+    await skip.click();
+    await page.waitForTimeout(400);
+  }
   await page.waitForFunction(() => window.__sage?.shotActive() === true, undefined, { timeout: 15_000 });
   await page.waitForFunction(() => window.__sage?.shotActive() === false, undefined, { timeout: 30_000 });
   console.log('ok  the arrival shot plays and hands over');

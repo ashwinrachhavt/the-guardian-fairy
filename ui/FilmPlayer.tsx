@@ -36,7 +36,7 @@ export function FilmPlayer({ films, onDone }: { films: readonly Film[]; onDone: 
     <div className={styles.screen} role="dialog" aria-modal="true" aria-label={film.title}>
       <video key={film.clips[at.clip]} className={styles.video} src={film.clips[at.clip]} autoPlay playsInline onEnded={nextClip} onError={nextClip} />
       {/* the next shot loads while this one plays, so the cut between them is clean */}
-      {upcoming && <link rel="preload" as="video" href={upcoming} />}
+      {upcoming && <video key={upcoming} className={styles.next} src={upcoming} preload="auto" muted playsInline aria-hidden />}
       {titleShown && (
         <p key={film.id} className={styles.title}>
           {film.title}

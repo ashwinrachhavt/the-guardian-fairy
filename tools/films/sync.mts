@@ -17,7 +17,7 @@ if (!existsSync(source)) {
   process.exit(0);
 }
 mkdirSync(target, { recursive: true });
-const shot = /^([NDR]\d+)\.(mp4|webm)$/i;
+const shot = /^([BNDR]\d+)\.(mp4|webm)$/i;
 const files: Record<string, string> = {};
 const unnamed: string[] = [];
 let bytes = 0;
