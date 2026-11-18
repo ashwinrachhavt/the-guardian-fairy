@@ -4,12 +4,36 @@
  * he turns to look, and at the end he opens his hands.
  */
 import * as THREE from 'three/webgpu';
-import { mix, texture, uniform, vec3 } from 'three/tsl';
+import { attribute, dot, float, hash, instanceIndex, mix, normalView, positionView, pow, saturate, sin, smoothstep, texture, time, uniform, vec3 } from 'three/tsl';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../core/random';
 import { DEN } from '../world/valley/layout';
+import type { Vec3Node } from '../core/tsl';
 
 export type KeeperPose = 'hunched' | 'turned' | 'open';
 const JARS = 110;
+/** vertex tag read by the jar shader */
+const GLASS = 0;
+const CORE = 1;
+const LID = 2;
+
+/** one jar centred on its own origin: a small light inside, a glass body with a neck, a wax lid; core drawn first so the glass sits over it */
+function jarGeometry(): THREE.BufferGeometry {
+  const body = new THREE.LatheGeometry(
+    [[0, 0], [0.06, 0], [0.085, 0.02], [0.093, 0.065], [0.09, 0.12], [0.07, 0.16], [0.045, 0.18], [0.043, 0.205]].map(([r, y]) => new THREE.Vector2(r, y)),
+    14,
+  );
+  const lid = new THREE.LatheGeometry([[0.043, 0.2], [0.056, 0.205], [0.056, 0.235], [0.03, 0.245], [0, 0.245]].map(([r, y]) => new THREE.Vector2(r, y)), 14);
+  const core = new THREE.SphereGeometry(0.036, 10, 8).scale(1, 1.15, 1).translate(0, 0.075, 0);
+  const parts: THREE.BufferGeometry[] = [];
+  for (const [geo, tag] of [[core, CORE], [body, GLASS], [lid, LID]] as const) {
+    const g = geo.toNonIndexed();
+    g.setAttribute('part', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(tag), 1));
+    parts.push(g);
+  }
+  const merged = mergeGeometries(parts);
+  return merged.translate(0, -0.12, 0);
+}
 
 export class Den {
   readonly group = new THREE.Group();
@@ -73,26 +97,29 @@ export class Den {
 
     // the hoard: jars and shards around him, more of them close in
     const rand = mulberry32(17);
-    const glass = new THREE.MeshStandardNodeMaterial({ roughness: 0.15, transparent: true, opacity: 0.9 });
+    const geo = jarGeometry();
     const ember = vec3(0.95, 0.77, 0.43);
     const rhodo = vec3(0.85, 0.55, 0.69);
-    glass.colorNode = vec3(0.72, 0.8, 0.82);
-    glass.emissiveNode = ember.mul(this.glow.mul(0.22));
-    const pink = glass.clone();
-    pink.emissiveNode = rhodo.mul(this.glow.mul(0.22));
-    const geo = new THREE.SphereGeometry(0.11, 10, 8).scale(1, 1.25, 1);
-    for (const [material, count] of [[glass, 75], [pink, JARS - 75]] as const) {
-      const jars = new THREE.InstancedMesh(geo, material, count);
+    for (const [light, count] of [[ember, 75], [rhodo, JARS - 75]] as const) {
+      const jars = new THREE.InstancedMesh(geo, this.jarMaterial(light), count);
       const m = new THREE.Matrix4();
+      const q = new THREE.Quaternion();
+      const euler = new THREE.Euler();
       for (let i = 0; i < count; i++) {
         const a = rand() * Math.PI * 2;
         const r = 1.6 + rand() * rand() * 6.5;
         const x = DEN.x + Math.cos(a) * r;
         const z = DEN.z + Math.sin(a) * r * 0.8 + 1.5;
         const stack = rand() < 0.25 ? 0.26 : 0;
-        const s = 0.7 + rand() * 0.9;
-        const p = new THREE.Vector3(x, groundAt(x, z) + 0.12 * s + stack, z);
-        m.compose(p, new THREE.Quaternion(), new THREE.Vector3(s, s, s));
+        const s = 0.7 + rand() * 1.1;
+        // a few lie on their sides, the rest stand with a little lean
+        const lying = rand() < 0.14;
+        if (lying) euler.set(0, rand() * Math.PI * 2, (rand() < 0.5 ? 1 : -1) * (Math.PI / 2 + (rand() - 0.5) * 0.3), 'YXZ');
+        else euler.set((rand() - 0.5) * 0.25, rand() * Math.PI * 2, (rand() - 0.5) * 0.25, 'YXZ');
+        q.setFromEuler(euler);
+        const rest = lying ? 0.093 : 0.12;
+        const p = new THREE.Vector3(x, groundAt(x, z) + rest * s + stack, z);
+        m.compose(p, q, new THREE.Vector3(s, s, s));
         jars.setMatrixAt(i, m);
         this.jarPositions.push(p);
       }
@@ -102,6 +129,24 @@ export class Den {
     hoardLight.position.set(DEN.x, y + 1.2, DEN.z + 2);
     hoardLight.name = 'hoard-light';
     this.group.add(hoardLight);
+  }
+
+  /** dark clear glass with a rim highlight, a wax lid and a small core of light that follows `glow` */
+  private jarMaterial(light: Vec3Node): THREE.MeshStandardNodeMaterial {
+    const part = attribute('part', 'float');
+    const isCore = smoothstep(0.5, 1.5, part).mul(smoothstep(1.5, 0.5, part));
+    const isLid = smoothstep(1.5, 2, part);
+    const facing = saturate(dot(normalView, positionView.normalize().negate()));
+    const rim = pow(facing.oneMinus(), 3);
+    // each jar breathes a little out of step with its neighbours
+    const breath = sin(time.mul(0.7).add(hash(instanceIndex).mul(6.283))).mul(0.15).add(0.85);
+    const lit = this.glow.mul(breath);
+    const m = new THREE.MeshStandardNodeMaterial({ transparent: true, depthWrite: false, roughness: 0.08, metalness: 0 });
+    m.colorNode = mix(mix(vec3(0.02, 0.035, 0.04), light.mul(0.12), isCore), vec3(0.1, 0.06, 0.035), isLid);
+    m.emissiveNode = light.mul(isCore.mul(lit).mul(facing.mul(facing).mul(1.0).add(0.2))).add(light.mul(rim.mul(lit).mul(0.1))).add(vec3(0.05, 0.07, 0.09).mul(rim).mul(isCore.oneMinus()).mul(0.5));
+    m.roughnessNode = mix(float(0.08), float(0.75), isLid);
+    m.opacityNode = mix(float(0.3).add(rim.mul(0.5)), float(1), saturate(isCore.add(isLid)));
+    return m;
   }
 
   /**
