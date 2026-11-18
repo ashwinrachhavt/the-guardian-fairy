@@ -238,9 +238,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const spirit = new GrannySpirit();
   /** the held camera that looks up at her, while she is there */
   let spiritView: { kind: 'pose'; position: THREE.Vector3; target: THREE.Vector3 } | null = null;
+  const beacon = new THREE.PointLight(0xf2c46d, 0, 14);
+  let beaconAt: THREE.Vector3 | null = null;
+  let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, words.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group);
+  engine.scene.add(atmosphere.sprite, motes.group, words.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
   let guideSent = '';
   let zones: Zone[] = [];
   /** debug walkTo: where Sage is walking on her own, if anywhere */
@@ -389,6 +392,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       }
     },
     keeperPose: (pose) => den.setPose(pose),
+    showKeeper: (visible) => {
+      den.group.visible = visible;
+    },
+    setBeacon: (at) => {
+      beaconAt = at ? new THREE.Vector3(at.x, valley.heightfield.heightAt(at.x, at.z), at.z) : null;
+    },
     releaseMemories: (seconds) => {
       motes.release(den.jarPositions, seconds);
       return tweens.run(seconds * 0.6, (k) => {
@@ -514,6 +523,17 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     if (firefliesOn && fireflyClock <= 0) {
       fireflyClock = 1.2;
       motes.drift(() => player.position, 7, 7);
+    }
+    // the beacon: embers keep rising from the spot, bright enough to find across the grey of the Hollow
+    beacon.intensity += ((beaconAt ? 5 + Math.sin(engine.elapsed * 2.2) * 1.2 : 0) - beacon.intensity) * (1 - Math.exp(-dt * 2));
+    beaconEmbers -= dt;
+    if (beaconAt) {
+      const at = beaconAt;
+      beacon.position.set(at.x, at.y + 0.9, at.z);
+      if (beaconEmbers <= 0) {
+        beaconEmbers = 0.45;
+        motes.swirl(() => at, 7, 3.4, 'ember');
+      }
     }
     // Granny: petals keep rising where she stands, with a soft light
     const here = engine.elapsed < grannyUntil;

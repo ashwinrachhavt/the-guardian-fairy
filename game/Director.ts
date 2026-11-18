@@ -40,7 +40,10 @@ export type StoryServices = {
 
 const RIVER = { x: creekX(SITES.riverBend.z), z: SITES.riverBend.z };
 const APPROACH: Zone = { id: 'river-approach', x: RIVER.x, z: RIVER.z, radius: 17 };
-const BANK: Zone = { id: 'river-bank', x: RIVER.x + 3.4, z: RIVER.z, radius: 4.2, prompt: 'Kneel by the water' };
+/** anywhere along the water at the bend, either bank: she should not have to find one exact spot */
+const BANK: Zone = { id: 'river-bank', x: creekX(RIVER.z + 4), z: RIVER.z + 4, radius: 9, prompt: 'Kneel by the water' };
+/** where the embers rise to call her to the water: open bank, in view from where the trail meets the bend */
+const BANK_BEACON = { x: creekX(RIVER.z + 8) + 3, z: RIVER.z + 8 };
 /** how long her words take from the page to the creek bed */
 const WORDS_SECONDS = 8;
 const PAGE_ZONE = (page: number): Zone => ({ id: `page-${page}`, ...NOTE_PAGE_SPOTS[page]!, radius: 2.3, prompt: 'Pick up the page' });
@@ -117,6 +120,9 @@ export class Director {
                 ? OBJECTIVES.dawn
                 : null;
     this.ui.setObjective(line);
+    this.api.setBeacon(chapter === 'river' && riverBeat === 'hollowRevealed' ? BANK_BEACON : null);
+    // he is not in the valley's open view until she has tracked him: before that there is only the cliff
+    this.api.showKeeper(chapter === 'keeper' || chapter === 'dawn' || chapter === 'end');
   }
 
   /** put the world in the state a save describes, with no transitions */

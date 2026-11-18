@@ -34,6 +34,8 @@
 
 - **Keepsake page (E13 item 3), built by a helper and reviewed:** `game/keepsake.ts` (pure, tested), `ui/Keepsake.tsx` (a parchment page of her memories and the forest's replies, "Save as PDF" through the print dialog, print rules that print only the page on A4). Opens from "Your memories" on the title and from "Keep your memories" on the credits. The dedication shows on it only once approved. Six new draft lines in `content/keepsake.ts`. `scripts/keepsake-shot.ts` writes `artifacts/keepsake/` (screen, print, PDF). Not checked: Safari and Windows printing, a memory long enough for a second page, the credits button on screen.
 
+- **Author playtest on the preview (2026-11-17 evening):** at the river bend in the Hollow they did not find the kneel spot, walked the whole valley to Bigfoot, and nothing happened. Fixes: the kneel zone is now 9 m around the bend (the prompt shows as soon as a save resumes there), an ember beacon rises on the open bank (`EngineApi.setBeacon`), the objective reads "Kneel by the still water", and the keeper and his hoard are hidden until Chapter 4 (`EngineApi.showKeeper`). Still true: nothing physically stops her walking the whole valley out of order, and the still creek in the Hollow reads as a pale path, not water. The author's verdict: "a long way from finishing".
+
 ## Gaps from this window
 - No critic pass and no `pnpm shots` before/after run for these visual changes; proof is browser screenshots only.
 - Not measured with `pnpm perf`; the atmosphere adds one draw call (1,100 sprites at high tier).

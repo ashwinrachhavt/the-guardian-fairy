@@ -60,6 +60,10 @@ export type EngineApi = {
   /** footprints on the ground at each point */
   setTracks(points: { x: number; z: number; yaw: number }[]): void;
   keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
+  /** the keeper and his hoard are only there once the story has led her to them */
+  showKeeper(visible: boolean): void;
+  /** a warm light with rising embers at the place the story wants her to go next, or null for none */
+  setBeacon(at: { x: number; z: number } | null): void;
   /** the held memories leave their jars over `seconds` */
   releaseMemories(seconds: number): Promise<void>;
   /** light the hoard (true) or leave the jars dark (false, after the release) */

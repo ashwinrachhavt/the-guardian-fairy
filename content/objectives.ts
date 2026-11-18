@@ -6,7 +6,7 @@
 export const OBJECTIVES = {
   status: 'draft' as const,
   arriving: 'Follow the trail into the forest',
-  toTheWater: 'Go down to the water’s edge',
+  toTheWater: 'Kneel by the still water',
   pages: (found: number, total: number) => `Find the pages from Granny’s book · ${found} of ${total}`,
   listen: 'Listen to the animals in the meadow',
   carrying: 'Carry the voice to the one who lost it',
