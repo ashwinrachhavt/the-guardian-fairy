@@ -14,9 +14,10 @@ await page.evaluate(() => {
   const [x, , z] = sage.state().position as [number, number, number];
   sage.grannyAppear({ x: x + 1.5, z: z - 6 }, 600);
 });
-for (const [name, seconds] of [['gathering', 3], ['whole', 7]] as const) {
+for (const [name, seconds] of [['gathering', 1.5], ['whole', 8.5]] as const) {
   await page.waitForTimeout(seconds * 1000);
   await page.screenshot({ path: join(dir, `${name}.png`) });
+  if (name === 'whole') await page.screenshot({ path: join(dir, 'detail.png'), clip: { x: 560, y: 160, width: 800, height: 700 } });
 }
 console.log(session.console.slice(0, 8).join('\n') || 'no console errors');
 console.log(`shots in ${dir}`);

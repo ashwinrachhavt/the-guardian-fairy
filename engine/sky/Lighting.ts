@@ -3,6 +3,7 @@ import * as THREE from 'three/webgpu';
 import { SkyMesh } from 'three/addons/objects/SkyMesh.js';
 import { densityFogFactor, exp, fog, max, mix, positionWorld, smoothstep, uniform } from 'three/tsl';
 import type { TimeOfDay } from '../core/params';
+import { SunriseSky } from './SunriseSky';
 import { LIGHT_PRESETS, type LightPreset } from './timeOfDay';
 
 const SHADOW_HALF = 28;
@@ -12,6 +13,7 @@ export class Lighting {
   readonly sun = new THREE.DirectionalLight(0xffffff, 2);
   readonly hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
   readonly sky = new SkyMesh();
+  private readonly sunrise = new SunriseSky();
   private readonly fogColor = uniform(new THREE.Color());
   private readonly fogDensity = uniform(0.01);
   /** world z of the wall of mist across the valley (she walks toward −z); far below the valley = no wall */
@@ -31,7 +33,7 @@ export class Lighting {
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     this.sky.scale.setScalar(1500);
-    scene.add(this.sun, this.sun.target, this.hemi, this.sky);
+    scene.add(this.sun, this.sun.target, this.hemi, this.sky, this.sunrise.mesh);
     // mist pools low in the valley: full density near the floor, a third of it 10 m up (the floor rises toward the falls)
     const floorY = positionWorld.z.negate().add(200).mul(0.045);
     const height = max(positionWorld.y.sub(floorY), 0);
@@ -80,6 +82,8 @@ export class Lighting {
     this.sky.rayleigh.value = p.rayleigh;
     renderer.toneMappingExposure = p.exposure;
     this.sky.visible = p.backdrop === 'sky';
+    this.sunrise.mesh.visible = p.backdrop === 'sunrise';
+    this.sunrise.aim(this.sunDir);
     this.background.setHex(p.fogColor);
   }
 
