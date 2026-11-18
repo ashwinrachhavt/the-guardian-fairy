@@ -43,7 +43,14 @@
   - Reaching the den while still tracking counts the remaining signs as found.
   - Fixed: pink streaks at healing edges (half-open blooms were scaled toward the world origin), and occlusion grain on bright mist.
 - **Bigfoot from the author's sheet:** three portraits of the same seated figure (hunched, turned, hands open) generated on Higgsfield from the sheet (1.5 credits), prepared by `tools/char/keeper-portraits.mts`, shown by `Den.setPortraits` as a 3.1 m card that turns to face the camera and cross-fades with his pose. `scripts/keeper-shot.ts` captures all three. He is a flat card: fine from the front at night, wrong from the side. A true 3D model quotes 20 credits on Higgsfield (0.5 left). The memory jars still read as white eggs.
-- **Author's new direction, not built (needs their decisions):** the forest should test Sage with smart word puzzles before it names her the one, the transformation should be seen, and each trial passed should feel like progress. Today she transforms right after the river memory with no trial.
+- **The forest's three trials (author's direction and choices, 2026-11-17; S9 rewritten):**
+  - River, *Listening*: `ui/Trial.tsx` `VersePuzzle`: the river's verse with five gaps and eight drifting words; wrong words are marked, and after two tries one is set right. Then the journal. `VERSE_MENDED`, `StoryState.verseMended`.
+  - Grove, *Knowing*: `RiddleCard`: one riddle per page, four answers, a wrong one falls away. The page is only found once it is answered.
+  - Meadow, *Naming*: the voice puzzle as before.
+  - After the third: the forest's line, then `EngineApi.transform(11)`: orbiting camera, letterbox, petals and embers, clothes woven on piece by piece (`Player.revealGuardian`). `TRANSFORMED` is now only valid from the keeper chapter on. She stays in her own clothes until then.
+  - Three buds on the HUD (`game/trials.ts` `trialsPassed`), and a banner as each trial starts and is passed.
+  - All text is **draft** in `content/trials.ts` (verse, five riddles, trial names, the forest's line) and in the release gate.
+  - Both `pnpm playthrough` (29 checks) and `scripts/first-time.ts` (on foot) pass with the trials. Not checked: the verse and riddle screens on a small window, and the transformation from every camera angle (the stand-in deer is in frame in the meadow).
 
 ## Gaps from this window
 - No critic pass and no `pnpm shots` before/after run for these visual changes; proof is browser screenshots only.

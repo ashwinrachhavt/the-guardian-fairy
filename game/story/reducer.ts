@@ -3,14 +3,14 @@ import { allRestored, initialVoices, interact } from '../puzzle/voices';
 import { CLOSING_TASKS, CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
 
 /** which beat each event may leave, and where it leads */
-type RiverEvent = Extract<StoryEvent, { type: 'ILLUSION_BROKEN' | 'JOURNAL_OPENED' | 'JOURNAL_CLOSED' | 'RIVER_MEMORY_OFFERED' | 'RIVER_HEALED' | 'TRANSFORMED' }>;
+type RiverEvent = Extract<StoryEvent, { type: 'ILLUSION_BROKEN' | 'JOURNAL_OPENED' | 'JOURNAL_CLOSED' | 'RIVER_MEMORY_OFFERED' | 'RIVER_HEALED' }>;
 const RIVER_STEPS: Record<RiverEvent['type'], { from: RiverBeat; to: RiverBeat }> = {
   ILLUSION_BROKEN: { from: 'arriving', to: 'hollowRevealed' },
   JOURNAL_OPENED: { from: 'hollowRevealed', to: 'offering' },
   JOURNAL_CLOSED: { from: 'offering', to: 'hollowRevealed' },
   RIVER_MEMORY_OFFERED: { from: 'offering', to: 'healing' },
+  // 'transformed' is the beat's old name, kept so saves still load: it means the river is healed
   RIVER_HEALED: { from: 'healing', to: 'transformed' },
-  TRANSFORMED: { from: 'transformed', to: 'transformed' },
 };
 
 export function reduce(state: StoryState, event: StoryEvent): StoryState {
@@ -48,6 +48,9 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
   if (event.type === 'MEADOW_HEALED') {
     return state.chapter === 'meadow' && state.voices && allRestored(state.voices) ? { ...state, chapter: 'keeper' } : state;
   }
+  // the forest changes her once the three trials are behind her: after the meadow, never before
+  if (event.type === 'TRANSFORMED') return (state.chapter === 'keeper' || state.chapter === 'dawn' || state.chapter === 'end') && state.outfit !== 'fairy' ? { ...state, outfit: 'fairy' } : state;
+  if (event.type === 'VERSE_MENDED') return state.chapter === 'river' && state.riverBeat === 'hollowRevealed' && !state.verseMended ? { ...state, verseMended: true } : state;
   if (state.chapter === 'keeper') return keeper(state, event);
   if (event.type === 'GRANNY_BLESSED') return state.chapter === 'dawn' && !state.blessed ? { ...state, blessed: true } : state;
   if (event.type === 'STORY_ENDED') return state.chapter === 'dawn' && state.blessed ? { ...state, chapter: 'end' } : state;
@@ -57,8 +60,8 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
   switch (event.type) {
     case 'RIVER_MEMORY_OFFERED':
       return { ...state, riverBeat: step.to, memories: [...state.memories, event.memory] };
-    case 'TRANSFORMED':
-      return state.outfit === 'fairy' ? state : { ...state, outfit: 'fairy', chapter: 'grove' };
+    case 'RIVER_HEALED':
+      return { ...state, riverBeat: step.to, chapter: 'grove' };
     default:
       return { ...state, riverBeat: step.to };
   }

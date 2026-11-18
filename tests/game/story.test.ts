@@ -44,9 +44,9 @@ describe('story reducer, the bookstore', () => {
 });
 
 describe('story reducer, Chapter 1', () => {
-  it('walks arriving → revealed → offering → healing → transformed, ending in the fairy outfit and the grove chapter', () => {
+  it('walks arriving → revealed → offering → healing, ending in the grove chapter still in her own clothes', () => {
     const s = play([...toOffering, { type: 'RIVER_MEMORY_OFFERED', memory }, { type: 'RIVER_HEALED' }, { type: 'TRANSFORMED' }]);
-    expect(s).toMatchObject({ chapter: 'grove', riverBeat: 'transformed', outfit: 'fairy' });
+    expect(s).toMatchObject({ chapter: 'grove', riverBeat: 'transformed', outfit: 'forest' });
     expect(s.memories).toEqual([memory]);
   });
 
@@ -153,5 +153,21 @@ describe('save', () => {
     expect(loadStory(s).riverBeat).toBe('hollowRevealed');
     saveStory(s, play([...toOffering, { type: 'RIVER_MEMORY_OFFERED', memory }]));
     expect(loadStory(s).riverBeat).toBe('transformed');
+  });
+});
+
+describe('the transformation', () => {
+  const base = initialState('forest');
+  it('waits for the three trials: not at the river, only once the meadow is behind her', () => {
+    expect(reduce({ ...base, chapter: 'grove' }, { type: 'TRANSFORMED' }).outfit).toBe('forest');
+    expect(reduce({ ...base, chapter: 'meadow' }, { type: 'TRANSFORMED' }).outfit).toBe('forest');
+    expect(reduce({ ...base, chapter: 'keeper' }, { type: 'TRANSFORMED' }).outfit).toBe('fairy');
+  });
+  it('mends the verse once, and only at the still river', () => {
+    const still = { ...base, riverBeat: 'hollowRevealed' as const };
+    const mended = reduce(still, { type: 'VERSE_MENDED' });
+    expect(mended.verseMended).toBe(true);
+    expect(reduce(mended, { type: 'VERSE_MENDED' })).toBe(mended);
+    expect(reduce(base, { type: 'VERSE_MENDED' })).toBe(base);
   });
 });

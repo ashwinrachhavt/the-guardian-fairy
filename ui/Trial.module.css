@@ -1,0 +1,33 @@
+.veil { position: absolute; inset: 0; z-index: 4; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgb(20 26 18 / 0.45), rgb(10 14 9 / 0.85)); animation: in 400ms var(--ease-out); }
+.sheet {
+  width: min(46rem, 92vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.2rem;
+  padding: 2.4rem 2.8rem 1.8rem;
+  color: var(--moss-900);
+  background: radial-gradient(ellipse at 30% 20%, rgb(255 251 238 / 0.9), transparent 60%), radial-gradient(ellipse at center, transparent 55%, rgb(120 96 60 / 0.22)), var(--parchment-50);
+  border-radius: 6px;
+  box-shadow: 0 30px 90px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(75 55 38 / 0.35), inset 0 0 0 7px var(--parchment-50), inset 0 0 0 8px rgb(75 55 38 / 0.28);
+  transition: box-shadow 900ms var(--ease-out);
+}
+/* solved: the page takes on the ember of her own light */
+.mended { box-shadow: 0 0 80px rgb(242 196 109 / 0.55), inset 0 0 0 1px rgb(75 55 38 / 0.35), inset 0 0 0 7px var(--parchment-50), inset 0 0 0 8px rgb(201 143 42 / 0.6); }
+.ask { margin: 0; font-style: italic; font-size: 1.15rem; opacity: 0.7; text-align: center; }
+.verse { font-family: var(--font-display), Georgia, serif; font-size: clamp(1.35rem, 2.4vw, 1.9rem); line-height: 1.9; text-align: center; }
+.verse p { margin: 0; }
+.question { margin: 0.4rem 0; font-family: var(--font-display), Georgia, serif; font-size: clamp(1.4rem, 2.5vw, 2rem); line-height: 1.5; text-align: center; max-width: 34rem; }
+.gap { display: inline-block; min-width: 5.2rem; margin: 0 0.3rem; padding: 0 0.5rem; font: inherit; color: var(--moss-900); background: none; border: none; border-bottom: 2px dashed rgb(75 55 38 / 0.5); cursor: pointer; transition: border-color 300ms var(--ease-out), color 300ms var(--ease-out); }
+.filled { font-family: var(--font-hand), cursive; font-size: 1.15em; border-bottom-style: solid; border-bottom-color: var(--moss-600); }
+.wrong { color: #8a3b2e; border-bottom-color: #b3543f; }
+.pool { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; margin-top: 0.4rem; }
+.word { font-family: var(--font-hand), cursive; font-size: 1.5rem; color: var(--moss-900); background: rgb(167 183 154 / 0.35); border: 1px solid rgb(74 93 58 / 0.45); border-radius: 999px; padding: 0.2rem 1.2rem; cursor: pointer; transition: opacity 400ms var(--ease-out), background 300ms var(--ease-out), transform 300ms var(--ease-out); }
+.riddle .word { font-family: var(--font-body), Georgia, serif; font-size: 1.3rem; padding: 0.45rem 1.4rem; }
+.word:hover:not(:disabled), .word:focus-visible { background: rgb(242 196 109 / 0.6); outline: none; }
+.word:disabled { opacity: 0.22; cursor: default; }
+.right:disabled { opacity: 1; background: var(--ember-300); }
+.note { min-height: 1.5rem; margin: 0; font-style: italic; font-size: 1.05rem; color: #7a3f30; }
+.leave { font: inherit; font-size: 1rem; font-style: italic; color: inherit; background: none; border: none; opacity: 0.55; cursor: pointer; }
+.leave:hover, .leave:focus-visible { opacity: 1; outline: none; }
+@keyframes in { from { opacity: 0; } }

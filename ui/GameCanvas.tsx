@@ -13,6 +13,8 @@ import { FilmPlayer } from './FilmPlayer';
 import { FILMS, type Film } from '@/content/films';
 import { Pause } from './Pause';
 import { ValleyMap } from './ValleyMap';
+import { RiddleCard, VersePuzzle } from './Trial';
+import { trialsPassed } from '@/game/trials';
 import { PLACE_TEXT } from '@/content/places';
 import { knownPlaces, placeAt } from '@/game/valleyMap';
 import { loadSettings, saveSettings, type Settings } from '@/game/settings';
@@ -41,6 +43,10 @@ export function GameCanvas() {
   const [journal, setJournal] = useState<JournalRequest | null>(null);
   const [line, setLine] = useState<Line | null>(null);
   const [notePage, setNotePage] = useState<PageRequest | null>(null);
+  /** a trial on screen: the river's verse, or the riddle of one glass tree */
+  const [trial, setTrial] = useState<{ kind: 'verse'; resolve: (ok: boolean) => void } | { kind: 'riddle'; page: number; resolve: (ok: boolean) => void } | null>(null);
+  /** how many of the forest's three trials are passed: the buds that have opened */
+  const [blooms, setBlooms] = useState(0);
   const [bearing, setBearing] = useState<number | null>(null);
   /** where the next step is, when guidance is on */
   const [way, setWay] = useState<{ bearingDegrees: number; metres: number } | null>(null);
@@ -70,6 +76,7 @@ export function GameCanvas() {
     let disposed = false;
     let dispose: (() => void) | null = null;
     let lineTimer = 0;
+    let announceTimer = 0;
     const query = new URLSearchParams(window.location.search);
     // captures and perf runs (?test=1) look at the bare world unless they ask for the story
     const storyOn = query.get('test') !== '1' || query.get('story') === '1';
@@ -110,6 +117,13 @@ export function GameCanvas() {
                 setObjective: (text) => setObjective(text),
                 playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, memories: storyRef.current?.().memories ?? [], onBlessed, resolve })),
                 showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
+                mendVerse: () => new Promise((resolve) => setTrial({ kind: 'verse', resolve })),
+                askRiddle: (page) => new Promise((resolve) => setTrial({ kind: 'riddle', page, resolve })),
+                announce: (text) => {
+                  setPlaceName(text);
+                  window.clearTimeout(announceTimer);
+                  announceTimer = window.setTimeout(() => setPlaceName(null), 4200);
+                },
                 fade: (on) =>
                   new Promise((resolve) => {
                     setBlack(on);
@@ -185,7 +199,7 @@ export function GameCanvas() {
     }, 700);
   };
 
-  const busy = journal !== null || notePage !== null || ending !== null || title !== null || films !== null || cinematic;
+  const busy = journal !== null || trial !== null || notePage !== null || ending !== null || title !== null || films !== null || cinematic;
   useEffect(() => {
     // Esc pauses and resumes, but never interrupts a page she is reading or writing
     const onKey = (e: KeyboardEvent) => {
@@ -217,6 +231,7 @@ export function GameCanvas() {
       const sage = apiRef.current?.whereIsSage();
       const story = storyRef.current?.();
       setInValley(Boolean(sage && story));
+      if (story) setBlooms(trialsPassed(story));
       const here = sage && story ? placeAt(sage.x, sage.z) : null;
       const name = here && story && (here.id !== 'den' || knownPlaces(story).has('den')) ? PLACE_TEXT[here.id].name : null;
       if (name === last) return;
@@ -234,7 +249,7 @@ export function GameCanvas() {
 
   const ready = status.kind === 'ready';
   const hideHud = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hud') === '0';
-  const quiet = paused || map !== null || cinematic || journal !== null || notePage !== null || ending !== null || title !== null || black;
+  const quiet = paused || map !== null || cinematic || trial !== null || journal !== null || notePage !== null || ending !== null || title !== null || black;
   return (
     <div className={styles.stage} ref={stageRef}>
       <div className={`${styles.overlay} ${ready ? styles.hidden : ''}`} aria-hidden={ready}>
@@ -279,6 +294,30 @@ export function GameCanvas() {
             else close();
           }}
         />
+      )}
+      {trial?.kind === 'verse' && (
+        <VersePuzzle
+          onDone={(ok) => {
+            trial.resolve(ok);
+            setTrial(null);
+          }}
+        />
+      )}
+      {trial?.kind === 'riddle' && (
+        <RiddleCard
+          page={trial.page}
+          onDone={(ok) => {
+            trial.resolve(ok);
+            setTrial(null);
+          }}
+        />
+      )}
+      {ready && !hideHud && !quiet && inValley && (
+        <div className={styles.blooms} role="img" aria-label={`${blooms} of 3 trials passed`}>
+          {[0, 1, 2].map((i) => (
+            <span key={i} className={i < blooms ? styles.bloomOpen : styles.bloomShut} />
+          ))}
+        </div>
       )}
       {notePage && (
         <NotePage

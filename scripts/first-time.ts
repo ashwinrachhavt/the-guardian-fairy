@@ -8,6 +8,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { MEADOW_ANIMALS, TRAIL } from '../engine/world/valley/layout';
+import { GROVE_RIDDLES, RIVER_VERSE } from '../content/trials';
 import type { StoryState } from '../game/story/state';
 import { BASE_URL, launch, ROOT } from './lib/browser';
 
@@ -63,11 +64,25 @@ try {
     if (s.chapter === 'end') break;
 
     // whatever page the game has opened comes first
-    if (await visible('Let Sage remember for me')) await page.getByRole('button', { name: 'Let Sage remember for me' }).click({ timeout: 3000 }).catch(() => {});
+    if (await page.getByRole('dialog', { name: "The river's verse" }).isVisible().catch(() => false)) {
+      for (const word of RIVER_VERSE.answers) await page.getByRole('button', { name: word, exact: true }).click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(2200);
+    } else if (await page.getByRole('dialog', { name: 'A riddle' }).isVisible().catch(() => false)) {
+      // she does not know which tree is which: she reads the riddle and answers it
+      const ask = (await page.locator('[role=dialog] p').nth(1).textContent()) ?? '';
+      const riddle = GROVE_RIDDLES.find((r) => r.ask === ask);
+      if (riddle) await page.getByRole('button', { name: riddle.answer, exact: true }).click({ timeout: 3000 }).catch(() => {});
+      await page.waitForTimeout(1600);
+    } else if (await visible('Let Sage remember for me')) await page.getByRole('button', { name: 'Let Sage remember for me' }).click({ timeout: 3000 }).catch(() => {});
     else if (await page.getByLabel('Your memory').isVisible().catch(() => false)) {
       await page.getByLabel('Your memory').fill('She read to me long after she forgot my name.');
       await page.getByRole('button', { name: 'Offer this memory' }).click({ timeout: 3000 }).catch(() => {});
-    } else if (await page.getByRole('dialog', { name: "A page of Granny's note" }).isVisible().catch(() => false)) await page.keyboard.press('Space');
+    } else if (await page.getByRole('dialog', { name: "A page of Granny's note" }).isVisible().catch(() => false)) {
+      // she reads the page before she puts it away
+      await page.waitForTimeout(1200);
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(600);
+    }
     else if (await page.getByRole('dialog', { name: 'The ending' }).isVisible().catch(() => false)) {
       await page.waitForTimeout(1500);
       await page.keyboard.press('Space');

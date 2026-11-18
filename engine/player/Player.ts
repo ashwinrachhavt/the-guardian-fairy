@@ -129,6 +129,15 @@ export class Player {
     this.body.needsUpdate = true;
   }
 
+  /** how many of the guardian's pieces are showing (0 = none): they arrive one by one as the forest changes her */
+  revealGuardian(count: number) {
+    this.guardian.forEach((piece, i) => (piece.visible = i < count));
+  }
+
+  get guardianPieces(): number {
+    return this.guardian.length;
+  }
+
   get position(): THREE.Vector3 {
     return this.root.position;
   }

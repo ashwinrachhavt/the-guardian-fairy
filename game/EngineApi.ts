@@ -28,6 +28,11 @@ export type EngineApi = {
   lightTo(target: { x: number; z: number }, seconds: number): void;
   /** her own words, in her handwriting, rise from in front of her and sink into the creek near `target` */
   wordsTo(text: string, target: { x: number; z: number }, seconds: number): void;
+  /**
+   * The forest changes her: the camera circles Sage, petals and embers rise around her, and the guardian's clothes
+   * weave onto her piece by piece. Letterboxed, controls held. Resolves when the camera is back behind her.
+   */
+  transform(seconds: number): Promise<void>;
   /** petals spiralling up around Sage */
   petalSwirl(seconds: number): void;
   feeBee(): void;

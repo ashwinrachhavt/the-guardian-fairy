@@ -102,14 +102,14 @@ Generated with free credits and played full-screen with letterboxing, subtitles 
 2. Approaching the creek, the illusion flickers. The water is still and glassy, makes no sound, and shows no reflection of her. The light drains to grey overcast. **The Hollowing is revealed.**
 3. Interacting at the bank opens **the Journal**. The forest asks, in AI text with a fallback: *"The river has forgotten its song. Perhaps you could remind it of something it once knew."* She picks a sense (*the sound of water*, *being carried somewhere*, *a warm moment beside a river*) and **writes a memory** (free text, optional; a prepared Sage memory is used if she skips). The journal shows *"Your memories will be kept."*
 4. Her **actual words lift off the page** as light, drift down and dissolve into the riverbed. Flow starts upstream and travels down. Sound returns layer by layer, rhododendrons bloom along the bank, and the forest replies in 1–3 sentences (AI with a fallback).
-5. **Transformation:** the light from her words returns and spirals around her in petals, and she steps out in her fairy clothes [S9]. The chickadee arrives and the story's guide is now active.
+5. The chickadee arrives and the story's guide is now active. **The first of the forest's three trials is passed** [S9]: before she could offer her memory she had to mend the river's verse (set its lost words back in order). A bud opens on the HUD for each trial passed.
 
 ### 5.5 Chapter 2: The Glass Grove (overcast → breaking light)
 
 1. Hemlocks and poplars here are turning to glass: refractive, pale and ringing faintly.
 2. **Five note pages** from Granny's book are scattered through the grove, under roots, on a stump and in a hollow log. The chickadee hints at them.
 3. Each page found **thaws the nearest trees** (glass → bark and leaves, a ripple of color) and shows a page of **Granny's folk tale** about the keeper who trusted the timber men. The author writes this text [B4].
-4. With all five pages found, the sun breaks through and the grove is restored. The player now knows who the keeper was.
+4. Each glass tree asks **a riddle** before it gives up its page (the second trial). With all five pages found, the sun breaks through and the grove is restored. The player now knows who the keeper was.
 
 ### 5.6 Chapter 3: Meadow Hollow (golden afternoon)
 
@@ -120,7 +120,7 @@ Generated with free credits and played full-screen with letterboxing, subtitles 
    - the hummingbird bellows (deer call)
 2. Interacting with an animal plays the voice it has now. Voice wisps float in the air. The player picks up a wisp and carries it to the animal it belongs to. Each correct match brings a short happy animation and that animal's real call.
 3. Wrong matches get a funny confused reaction with no penalty. After two misses a gentle hint highlights the right animal.
-4. When all four are restored, the meadow fills with sound and the light turns golden.
+4. When all four are restored (the third trial), the meadow fills with sound and the light turns golden. The forest names her the one, and **she transforms on screen**: the camera circles her, petals and embers rise, and the guardian's clothes weave onto her piece by piece [S9].
 
 ### 5.7 Chapter 4: The Keeper (dusk → night)
 

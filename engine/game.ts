@@ -341,6 +341,32 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       const along = new THREE.Vector3(creekX(target.z + 1) - cx, 0, 1).normalize();
       void words.release(text, page, right, water, along, 6, seconds);
     },
+    transform: async (seconds) => {
+      const wasEnabled = controlEnabled;
+      controlEnabled = false;
+      onStatus({ kind: 'cinematic', active: true });
+      const centre = () => player.position.clone().setY(player.position.y + 1.05);
+      rig.mode = { kind: 'orbit', center: centre(), distance: 4.3, speed: (Math.PI * 1.25) / seconds };
+      rig.pitch = 0.08;
+      motes.swirl(() => player.position, 150, seconds * 0.9, 'rhodo');
+      motes.swirl(() => player.position, 80, seconds * 0.9, 'ember');
+      let dressed = false;
+      // the clothes come from the ground up over the middle of the turn: skirts, train, mantle, sleeves, flowers
+      await tweens.run(seconds, (k) => {
+        const woven = THREE.MathUtils.clamp((k - 0.25) / 0.5, 0, 1);
+        if (woven > 0 && !dressed) {
+          dressed = true;
+          outfit = 'fairy';
+          player.wear(outfitTextures.fairy, false);
+        }
+        if (dressed) player.revealGuardian(Math.round(woven * player.guardianPieces));
+      }, (t) => t);
+      wear('fairy');
+      rig.mode = { kind: 'follow' };
+      rig.snapBehind(player.headingAsYaw);
+      onStatus({ kind: 'cinematic', active: false });
+      controlEnabled = wasEnabled;
+    },
     petalSwirl: (seconds) => motes.swirl(() => player.position, 90, seconds, 'rhodo'),
     feeBee: () => ambience.feeBee(),
     motif: (stage) => ambience.motif(stage),

@@ -25,6 +25,8 @@ export type StoryState = {
   closing: ClosingTask[];
   /** the beat inside the current chapter; only Chapter 1 is modelled so far */
   riverBeat: RiverBeat;
+  /** the first trial: she has set the river's verse right (it is not asked twice) */
+  verseMended: boolean;
   outfit: 'forest' | 'fairy';
   /** Chapter 2: which of Granny's note pages have been found (0..4) */
   pagesFound: number[];
@@ -46,6 +48,7 @@ export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): Story
   booksShelved: [],
   closing: [],
   riverBeat: 'arriving',
+  verseMended: false,
   outfit: 'forest',
   pagesFound: [],
   voices: null,
@@ -66,6 +69,7 @@ export type StoryEvent =
   | { type: 'CLOSING_DONE'; task: ClosingTask }
   | { type: 'GRANNY_BOOK_FOUND' }
   | { type: 'ILLUSION_BROKEN' }
+  | { type: 'VERSE_MENDED' }
   | { type: 'JOURNAL_OPENED' }
   | { type: 'JOURNAL_CLOSED' }
   | { type: 'RIVER_MEMORY_OFFERED'; memory: Memory }

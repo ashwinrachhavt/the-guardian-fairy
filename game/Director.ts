@@ -4,6 +4,7 @@
  */
 import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/forest';
 import { OBJECTIVES } from '@/content/objectives';
+import { TRIALS } from '@/content/trials';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '@/engine/world/valley/layout';
 import { allRestored, ANIMALS, interact, promptFor, type Animal } from './puzzle/voices';
 import type { EngineApi, Zone } from './EngineApi';
@@ -22,6 +23,12 @@ export type StoryUi = {
   setObjective(text: string | null): void;
   /** shows one of Granny's pages (0..4); `found` is how many she has now; resolves when she puts it away */
   showPage(page: number, found: number): Promise<void>;
+  /** the first trial: the river's verse with its words to set back; resolves true when it is mended, false if she leaves it */
+  mendVerse(): Promise<boolean>;
+  /** the second trial: the riddle the glass tree by page 0..4 asks; true when answered, false if she leaves it */
+  askRiddle(page: number): Promise<boolean>;
+  /** a line in large letters at the top for a few seconds (a trial beginning or passed) */
+  announce(text: string): void;
   /** the voice Sage carries, shown as words and a picture so it never depends on hearing; null clears it */
   setCarried(voice: Animal | null): void;
   /** fade the whole screen to black (true) or back (false) */
@@ -181,12 +188,13 @@ export class Director {
       api.setZones([BANK]);
       return;
     }
-    // the river is healed; a reload during the healing lands here and finishes the transformation quietly
+    // the river is healed; a reload during the healing lands here and finishes it quietly
     await api.blendLight(this.state.chapter === 'grove' || this.state.chapter === 'river' ? 'morning' : 'golden', 0);
     await api.changeWorld({ hollow: 1, glass: 1, flowFront: HEALED, heal: { river: RIVER_HEAL_RADIUS } }, 0);
     this.dispatch({ type: 'RIVER_HEALED' });
+    // she wears the guardian's clothes only once the three trials are behind her
     this.dispatch({ type: 'TRANSFORMED' });
-    api.wear('fairy');
+    if (this.state.outfit === 'fairy') api.wear('fairy');
     const pages = Object.fromEntries(this.state.pagesFound.map((p) => [`page${p}`, PAGE_HEAL_RADIUS]));
     if (this.state.chapter === 'grove') {
       await api.changeWorld({ heal: pages }, 0);
@@ -351,6 +359,15 @@ export class Director {
     api.motif('partial');
     await Promise.all([api.changeWorld({ heal: { meadow: MEADOW_HEAL_RADIUS } }, 7), api.blendLight('golden', 5)]);
     this.dispatch({ type: 'MEADOW_HEALED' });
+    this.ui.announce(TRIALS.passed[2]);
+    await api.wait(3);
+    // three trials passed: the forest names her, and we watch it change her
+    this.ui.say(TRIALS.chosen, 10);
+    api.motif('whole');
+    await api.transform(11);
+    this.dispatch({ type: 'TRANSFORMED' });
+    api.feeBee();
+    await api.wait(1.5);
     // the day goes; whatever took the memories is still up the valley
     await api.blendLight('dusk', 6);
     await api.blendLight('night', 8);
@@ -389,11 +406,14 @@ export class Director {
   }
 
   private async pickUp(page: number) {
-    if (this.busy || !this.dispatch({ type: 'PAGE_FOUND', page })) return;
+    if (this.busy || this.state.chapter !== 'grove' || this.state.pagesFound.includes(page)) return;
     const { api, ui } = this;
     this.busy = true;
     api.setControl(false);
     try {
+      // the second trial: the glass tree gives up its page only to one who knows the forest
+      if (this.state.pagesFound.length === 0) ui.announce(TRIALS.names[1]);
+      if (!(await ui.askRiddle(page)) || !this.dispatch({ type: 'PAGE_FOUND', page })) return;
       api.removeMarker(`page-${page}`);
       this.enterGrove();
       // glass gives way around the page while she reads
@@ -413,6 +433,7 @@ export class Director {
     api.motif('partial');
     await Promise.all([api.changeWorld({ glass: 0, heal: { grove: GROVE_HEAL_RADIUS } }, 7), api.blendLight('golden', 7), api.regard({ x: SITES.glassGrove.x, z: SITES.glassGrove.z, height: 6 }, 7)]);
     this.dispatch({ type: 'GROVE_HEALED' });
+    this.ui.announce(TRIALS.passed[1]);
     this.enterMeadow();
   }
 
@@ -444,11 +465,19 @@ export class Director {
     if (id.startsWith('page-')) return this.pickUp(Number(id.slice(5)));
     if (id.startsWith('animal-')) return this.meet(id.slice(7) as Animal);
     if (id === DEN_ZONE.id) return this.sitWithKeeper();
-    if (id !== BANK.id || this.busy || !this.dispatch({ type: 'JOURNAL_OPENED' })) return;
+    if (id !== BANK.id || this.busy || this.state.chapter !== 'river' || this.state.riverBeat !== 'hollowRevealed') return;
     const { api, ui, services } = this;
     this.busy = true;
     api.setControl(false);
     try {
+      // the first trial: she listens well enough to give the river back its own words, then offers her own
+      if (!this.state.verseMended) {
+        ui.announce(TRIALS.names[0]);
+        if (!(await ui.mendVerse())) return;
+        this.dispatch({ type: 'VERSE_MENDED' });
+        await api.wait(0.6);
+      }
+      if (!this.dispatch({ type: 'JOURNAL_OPENED' })) return;
       const entry = await ui.openJournal('river');
       if (!entry) {
         this.dispatch({ type: 'JOURNAL_CLOSED' });
@@ -481,12 +510,8 @@ export class Director {
     api.feeBee();
     api.motif('partial');
     this.dispatch({ type: 'RIVER_HEALED' });
-    // the light she gave comes back for her
-    api.petalSwirl(4);
-    await api.wait(1.8);
-    api.wear('fairy');
-    await api.wait(2.4);
-    this.dispatch({ type: 'TRANSFORMED' });
+    ui.announce(TRIALS.passed[0]);
+    await api.wait(2.5);
     this.enterGrove();
   }
 }

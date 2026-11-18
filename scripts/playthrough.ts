@@ -8,6 +8,7 @@ import { CART_STAND, CLOSING_SPOTS, DONATION_BOX, ORIGIN, RETURNS } from '../eng
 import { CLOSING_PROMPTS } from '../content/bookstore';
 import { CLOSING_TASKS } from '../game/story/state';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '../engine/world/valley/layout';
+import { GROVE_RIDDLES, RIVER_VERSE } from '../content/trials';
 import { launch, BASE_URL, ROOT } from './lib/browser';
 
 const dir = join(ROOT, 'artifacts', 'playthrough');
@@ -73,8 +74,13 @@ try {
   await page.getByText('Kneel by the water').waitFor({ timeout: 5000 });
   console.log('ok  the bank shows its prompt');
   await page.keyboard.press('e');
-  await page.getByRole('dialog', { name: "Sage's journal" }).waitFor({ timeout: 5000 });
-  await expectStory('E opens the journal', { riverBeat: 'offering' });
+  // the first trial: the river's verse, one wrong try and then the right words
+  await page.getByRole('dialog', { name: "The river's verse" }).waitFor({ timeout: 5000 });
+  await shot('2b-verse');
+  for (const word of [...RIVER_VERSE.answers]) await page.getByRole('button', { name: word, exact: true }).click();
+  await expectStory('mending the verse passes the first step of the river trial', { verseMended: true });
+  await page.getByRole('dialog', { name: "Sage's journal" }).waitFor({ timeout: 8000 });
+  await expectStory('the journal opens once the verse is mended', { riverBeat: 'offering' });
 
   await page.getByRole('button', { name: 'Not yet' }).click();
   await expectStory('closing without offering changes nothing', { riverBeat: 'hollowRevealed' });
@@ -87,7 +93,7 @@ try {
   await expectStory('offering starts the healing', { riverBeat: 'healing' });
   await page.waitForTimeout(8000);
   await shot('4-healing');
-  await expectStory('the river heals and Sage is transformed', { chapter: 'grove', outfit: 'fairy' }, 40_000);
+  await expectStory('the river heals and she walks on in her own clothes', { chapter: 'grove', outfit: 'forest' }, 40_000);
   await page.waitForTimeout(1500);
   await shot('5-transformed');
 
@@ -101,7 +107,14 @@ try {
     await page.getByText('Pick up the page').waitFor({ timeout: 8000 });
     if (i === 0) await shot('5b-grove-glass-with-page');
     await page.keyboard.press('e');
-    await page.getByRole('dialog', { name: "A page of Granny's note" }).waitFor({ timeout: 5000 });
+    // the second trial: the glass tree's riddle, with one wrong leaf first on the first tree
+    await page.getByRole('dialog', { name: 'A riddle' }).waitFor({ timeout: 5000 });
+    if (i === 0) {
+      await shot('5b2-riddle');
+      await page.getByRole('button', { name: GROVE_RIDDLES[0]!.others[0], exact: true }).click();
+    }
+    await page.getByRole('button', { name: GROVE_RIDDLES[i]!.answer, exact: true }).click();
+    await page.getByRole('dialog', { name: "A page of Granny's note" }).waitFor({ timeout: 6000 });
     if (i === 0) await shot('5c-note-page');
     await page.waitForTimeout(700);
     await page.keyboard.press('Space');
@@ -133,6 +146,9 @@ try {
   console.log('ok  the raven refuses the croak and she keeps it');
   for (const a of ['frog', 'raven', 'hummingbird', 'deer'] as const) await meet(a, `Offer the voice to the ${a}`);
   await expectStory('every animal has its voice and the keeper chapter begins', { chapter: 'keeper' }, 30_000);
+  await page.waitForTimeout(6000);
+  await shot('6c-transforming');
+  await expectStory('three trials passed: the forest changes her', { chapter: 'keeper', outfit: 'fairy' }, 40_000);
   await page.waitForTimeout(1500);
   await shot('6b-meadow-healed');
 
