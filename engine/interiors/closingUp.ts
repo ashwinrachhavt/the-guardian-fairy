@@ -18,6 +18,7 @@ const RETURN_CASES = [0, 3, 1] as const;
 const READING_LAMP = 0;
 const CEILING_LAMPS = [2, 3];
 const SHELVE_SECONDS = 0.9;
+const HELD_SCALE = 1.3;
 const EMBER = 0xf2c46d;
 
 function signTexture(word: string): THREE.CanvasTexture {
@@ -130,7 +131,8 @@ export function buildClosingProps(group: THREE.Group, lamps: ShopLamp[]) {
       }
       if (task === 'lights') toggle.position.y = sw.y - 0.015;
     },
-    highlight(next: ShopTarget | null) {
+    /** lights the next thing and returns where it is, in room coordinates, for the camera to keep in view */
+    highlight(next: ShopTarget | null): { x: number; z: number } | null {
       target = next;
       const at = (() => {
         if (!next) return null;
@@ -154,6 +156,7 @@ export function buildClosingProps(group: THREE.Group, lamps: ShopLamp[]) {
         // just in front of the back panel, behind where the spine will sit
         gapGlow.translateZ(-0.09);
       }
+      return at ? { x: at.x, z: at.z } : null;
     },
     update(dt: number, time: number, hand: Hand) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.4);
@@ -167,11 +170,16 @@ export function buildClosingProps(group: THREE.Group, lamps: ShopLamp[]) {
         sign.rotation.x = Math.sin(signTurn.t * Math.PI * 3) * 0.12 * (1 - signTurn.t);
       } else sign.rotation.y = signTurn.to;
       for (const r of returned) {
+        // a carried book grows a little so its cover colour reads from the follow camera
+        const size = r.mesh.scale.x + ((r.held ? HELD_SCALE : 1) - r.mesh.scale.x) * (1 - Math.exp(-dt * 8));
+        r.mesh.scale.setScalar(size);
         if (r.held) {
-          // held against her front at waist height, spine out to the side
-          local.set(hand.x - ORIGIN.x + Math.sin(hand.heading) * 0.3, hand.y - ORIGIN.y + 1.0, hand.z - ORIGIN.z + Math.cos(hand.heading) * 0.3);
+          // carried out to her right and a little ahead, at hip height, spine toward the camera behind her
+          const fx = Math.sin(hand.heading);
+          const fz = Math.cos(hand.heading);
+          local.set(hand.x - ORIGIN.x + fx * 0.22 - fz * 0.34, hand.y - ORIGIN.y + 1.05, hand.z - ORIGIN.z + fz * 0.22 + fx * 0.34);
           r.mesh.position.lerp(local, 1 - Math.exp(-dt * 14));
-          r.mesh.rotation.set(0, hand.heading + Math.PI / 2, 0.15);
+          r.mesh.rotation.set(0, hand.heading + Math.PI, 0.2);
           continue;
         }
         if (!r.moving || r.t >= 1) continue;

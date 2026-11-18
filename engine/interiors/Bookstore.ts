@@ -66,7 +66,8 @@ export type Bookstore = {
   /** slide a returned book into its gap on the shelf */
   shelve(index: number, instant?: boolean): void;
   closeUp(task: ClosingTask, instant?: boolean): void;
-  highlight(target: ShopTarget | null): void;
+  /** returns where the target is (room coordinates), or null */
+  highlight(target: ShopTarget | null): { x: number; z: number } | null;
   /** show or hide Granny's book on top of the donation box */
   setGrannyBook(visible: boolean): void;
   update(dt: number, hand: Hand): void;

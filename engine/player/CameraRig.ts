@@ -37,12 +37,27 @@ const up = new THREE.Vector3();
 const scratch = new THREE.Vector3();
 const pivot = new THREE.Vector3();
 /** extra collision rays round the camera (right, up; m) so a trunk just beside the line of sight can't fill the frame */
+/** the arm is crowded when a wall leaves her less than this (m); the camera then swings to the roomier side */
+const CROWDED_ARM = 1.6;
+const SWING_RADIANS = 0.9;
+const MAX_LIFT = 0.9;
 const WHISKERS: readonly (readonly [number, number])[] = [[0.3, 0], [-0.3, 0], [0, 0.2], [0, -0.2]];
 
 export class CameraRig {
   mode: CameraMode = { kind: 'follow' };
   yaw = 0;
   pitch = REST_PITCH;
+  /** the shortest the spring arm may get (m); small rooms raise it so the camera never sits in her hair */
+  minArm = 0.6;
+  /** m of height added per metre the arm is shortened, so a crowded camera looks down over her head */
+  crowdLift = 0;
+  /** highest the camera may rise (world y) */
+  ceiling = Infinity;
+  /** swing the camera sideways when a wall leaves it no room behind her */
+  swingFromWalls = false;
+  /** what she is about to act on: while the player is not steering, the camera eases to keep it in frame */
+  focus: { x: number; z: number } | null = null;
+  private lift = 0;
   distance = CAMERA_TUNING.distance;
   private currentDistance = CAMERA_TUNING.distance;
   private readonly smoothPivot = new THREE.Vector3();
@@ -102,7 +117,7 @@ export class CameraRig {
       this.snapNext = false;
     }
     // ease round behind the direction of travel once the player stops steering the camera
-    if (this.secondsSinceLook > CAMERA_TUNING.recenterAfterSeconds && playerSpeed > 0.5) {
+    if (!this.focus && this.secondsSinceLook > CAMERA_TUNING.recenterAfterSeconds && playerSpeed > 0.5) {
       const d = Math.atan2(Math.sin(playerHeading - this.yaw), Math.cos(playerHeading - this.yaw));
       // only when she walks roughly away from the camera: recentring on a strafe makes her run in circles
       if (Math.abs(d) < CAMERA_TUNING.recenterMaxAngle) this.yaw += d * (1 - Math.exp(-dt * 0.6 * Math.min(playerSpeed, 4)));
@@ -114,26 +129,68 @@ export class CameraRig {
     this.smoothPivot.z += (target.z - this.smoothPivot.z) * kH;
     this.smoothPivot.y += (target.y - this.smoothPivot.y) * kV;
 
+    if (this.secondsSinceLook > 0.8) this.steer(dt, playerPos, wanted);
+
     const cp = Math.cos(this.pitch);
     back.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp).normalize();
     right.set(Math.cos(this.yaw), 0, Math.sin(this.yaw));
     pivot.copy(this.smoothPivot).addScaledVector(right, CAMERA_TUNING.shoulder);
 
     let free = this.groundLimitedDistance(wanted);
-    free = Math.min(free, Math.max(0.6, this.world.raycast(pivot, back, wanted) - 0.3));
+    free = Math.min(free, Math.max(this.minArm, this.world.raycast(pivot, back, wanted) - 0.3));
     up.crossVectors(right, back).normalize();
     for (const [sx, sy] of WHISKERS) {
       const end = scratch.copy(back).multiplyScalar(wanted).addScaledVector(right, sx).addScaledVector(up, sy);
       const len = end.length();
       const hit = this.world.raycast(pivot, end.normalize(), len);
-      if (hit < len) free = Math.min(free, Math.max(0.6, (hit / len) * wanted - 0.25));
+      if (hit < len) free = Math.min(free, Math.max(this.minArm, (hit / len) * wanted - 0.25));
     }
     // pull in fast, ease back out slowly
     const k = free < this.currentDistance ? 1 - Math.exp(-dt * 25) : 1 - Math.exp(-dt * 3);
     this.currentDistance += (free - this.currentDistance) * k;
+    // a short arm lifts the camera over her head instead of into her hair
+    const wantLift = Math.min(MAX_LIFT, Math.max(0, wanted - free) * this.crowdLift);
+    this.lift += (wantLift - this.lift) * (1 - Math.exp(-dt * 4));
     cam.position.copy(pivot).addScaledVector(back, this.currentDistance);
+    cam.position.y = Math.min(cam.position.y + this.lift, this.ceiling);
     cam.position.y = Math.max(cam.position.y, this.world.groundAt(cam.position.x, cam.position.z) + 0.3);
     cam.lookAt(scratch.copy(pivot).setY(pivot.y - 0.05));
+  }
+
+  /** room behind the pivot along a yaw, in the same terms as the spring arm */
+  private armRoom(yaw: number, wanted: number): number {
+    const cp = Math.cos(this.pitch);
+    const dir = scratch.set(-Math.sin(yaw) * cp, Math.sin(this.pitch), Math.cos(yaw) * cp).normalize();
+    const ox = Math.cos(yaw) * CAMERA_TUNING.shoulder;
+    const oz = Math.sin(yaw) * CAMERA_TUNING.shoulder;
+    pivot.set(this.smoothPivot.x + ox, this.smoothPivot.y, this.smoothPivot.z + oz);
+    return Math.min(wanted, this.world.raycast(pivot, dir, wanted) - 0.3);
+  }
+
+  /** gentle yaw nudges while the player is not looking around: away from a close wall, toward what she is about to act on */
+  private steer(dt: number, playerPos: THREE.Vector3, wanted: number) {
+    if (this.swingFromWalls && this.armRoom(this.yaw, wanted) < CROWDED_ARM) {
+      const left = this.armRoom(this.yaw + SWING_RADIANS, wanted);
+      const rightSide = this.armRoom(this.yaw - SWING_RADIANS, wanted);
+      const best = left >= rightSide ? SWING_RADIANS : -SWING_RADIANS;
+      if (Math.max(left, rightSide) > CROWDED_ARM) this.yaw += best * (1 - Math.exp(-dt * 1.5));
+      return;
+    }
+    const f = this.focus;
+    if (!f) return;
+    const dx = f.x - playerPos.x;
+    const dz = f.z - playerPos.z;
+    if (dx * dx + dz * dz > 36) return;
+    let wanting = Math.atan2(dx, -dz);
+    // up close she would stand in front of the thing, so view it from a little to one side, whichever side we are already on
+    if (dx * dx + dz * dz < 4.84) wanting += (Math.sin(this.yaw - wanting) < 0 ? -1 : 1) * 0.75;
+    const diff = Math.atan2(Math.sin(wanting - this.yaw), Math.cos(wanting - this.yaw));
+    const off = Math.abs(diff);
+    if (off < 0.2) return;
+    // do not swing the camera into a wall just to face the target
+    if (this.swingFromWalls && this.armRoom(wanting, wanted) < CROWDED_ARM) return;
+    const urgency = Math.min(1, (off - 0.2) / 0.3);
+    this.yaw += diff * (1 - Math.exp(-dt * 1.6 * urgency));
   }
 
   private groundLimitedDistance(wanted: number): number {

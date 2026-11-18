@@ -377,12 +377,22 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       if (next === 'bookstore') {
         player.place(ORIGIN.x + SHOP_SPAWN.x, ORIGIN.z + SHOP_SPAWN.z, SHOP_SPAWN.yaw, ground);
         rig.distance = 2.4;
+        // the room is small: keep the camera out of her hair, lift it over her head near walls, never through the ceiling
+        rig.minArm = 1.1;
+        rig.crowdLift = 0.7;
+        rig.ceiling = ORIGIN.y + ROOM.height - 0.25;
+        rig.swingFromWalls = true;
         rig.snapBehind(SHOP_SPAWN.yaw);
         tod = 'shop';
         applyLight(tod);
         chickadee.hide();
       } else {
         rig.distance = 3.2;
+        rig.minArm = 0.6;
+        rig.crowdLift = 0;
+        rig.ceiling = Infinity;
+        rig.swingFromWalls = false;
+        rig.focus = null;
         teleport('trailhead');
         chickadee.hide();
       }
@@ -399,7 +409,10 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       bookstore.closeUp(task, instant);
       if (!instant) ambience.shop(task === 'sign' ? 'sign' : task === 'lights' ? 'lights' : 'switch');
     },
-    highlight: (target) => bookstore.highlight(target),
+    highlight: (target) => {
+      const at = bookstore.highlight(target);
+      rig.focus = at && place === 'bookstore' ? { x: ORIGIN.x + at.x, z: ORIGIN.z + at.z } : null;
+    },
     showGrannyBook: (visible) => bookstore.setGrannyBook(visible),
     chickadeeAtWindow: () => {
       chickadee.perchAt(new THREE.Vector3(ORIGIN.x + WINDOW_SILL.x, ORIGIN.y + WINDOW_SILL.y, ORIGIN.z + WINDOW_SILL.z));
