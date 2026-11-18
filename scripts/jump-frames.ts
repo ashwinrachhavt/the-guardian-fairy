@@ -8,7 +8,9 @@ mkdirSync(dir, { recursive: true });
 const { browser, newPage } = await launch();
 const page = await newPage();
 try {
-  await openGame(page, { spot: 'trailhead', tod: 'morning', hud: '1' });
+  await openGame(page, { spot: 'trailhead', tod: 'morning', hud: '1', ...(process.env.OUTFIT ? { look: 'restored' } : {}) });
+  // OUTFIT=fairy checks the guardian's layers through the jump
+  if (process.env.OUTFIT === 'fairy') await page.evaluate(() => window.__sage!.setOutfit('fairy'));
   const [x, y, z] = await page.evaluate(() => window.__sage!.state().position);
   // side view: the camera holds still beside her
   await page.evaluate(([px, py, pz]) => window.__sage!.cameraPose([px! + 4, py! + 1.4, pz! + 0.6], [px!, py! + 1.0, pz!]), [x, y, z]);

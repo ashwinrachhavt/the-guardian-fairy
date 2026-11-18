@@ -22,6 +22,9 @@
 - **The author's ChatGPT session (pasted 2026-11-17):** R1 (the Smokies drive) is generated. ChatGPT gave Canva prompts for N2 (town at blue hour), N4-A (empty kitchen, proposed as `KITCHEN_MASTER.png`), N6-A, N7 (chickadee at the window), N8-A, D7 and D4. Differences from SHOT_BIBLE v2 for the author to settle: N2 and N7 are not in the bible; the bible builds the kitchen master in Intangible, not Canva; its D4 is a human-height petal figure, while S14 now makes Granny a vast spirit at dawn. Its progress report was from P04 and is out of date.
 - Claude in Chrome: `list_connected_browsers` returned none on 2026-11-17, so the extension was not reachable from the session.
 
+- **Higgsfield from Claude Code (author: "control higgsfield from here"):** the claude.ai connector is read-only (seven tools, no generation), so this is the only place that can generate, on credits. Quotes: GPT Image 2.6 medium 1k = 0.5 credits a still; Seedance 2.0 fast 480p 4 s = 4 credits; fast 720p 5 s = 12.5. Spent 1 credit on two kitchen master candidates, `assets-src/films/stills/KITCHEN_MASTER_a.png` and `_b.png` (job ids 90d54e73… and 5ba4b8e7…); 9 credits left. Waiting for the author to pick one before any video (SHOT_BIBLE gate 2).
+- Re-ran `pnpm playthrough` after the Granny spirit and the dress: 27 checks pass. `OUTFIT=fairy pnpm tsx scripts/jump-frames.ts` shows the dress holding through a jump.
+
 ## Gaps from this window
 - No critic pass and no `pnpm shots` before/after run for these visual changes; proof is browser screenshots only.
 - Not measured with `pnpm perf`; the atmosphere adds one draw call (1,100 sprites at high tier).
