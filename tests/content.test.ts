@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEN_ECHO_FALLBACK, DEN_OPENER, SAGE_RIVER_MEMORY } from '@/content/forest';
-import { filmsFrom } from '@/content/films';
+import { FILM_LINES, filmsFrom } from '@/content/films';
 import { OBJECTIVES } from '@/content/objectives';
 import { RIDDLE_TEXT, RIVER_VERSE, TRIALS } from '@/content/trials';
 import { NOTE_PAGES } from '@/content/note';
@@ -14,8 +14,16 @@ describe('films', () => {
   it('plays the shots that exist, in order, and drops a film with none', () => {
     const films = filmsFrom({ N8: '/n8.mp4', N4: '/n4.mp4', R1: '/r1.mp4' });
     expect(films.map((f) => f.id)).toEqual(['night', 'drive']);
-    expect(films[0]!.clips).toEqual(['/n4.mp4', '/n8.mp4']);
+    expect(films[0]!.clips.map((c) => c.src)).toEqual(['/n4.mp4', '/n8.mp4']);
     expect(filmsFrom({})).toEqual([]);
+  });
+
+  it('cuts inside the candle scene, dissolves where time passes, and puts bridge shots after their number', () => {
+    const night = filmsFrom(Object.fromEntries(['B03', 'B03A', 'B04', 'B04A', 'B05', 'B08'].map((s) => [s, `/${s}.mp4`])))[0]!;
+    expect(night.clips.map((c) => c.shot)).toEqual(['B03', 'B03A', 'B04', 'B04A', 'B05', 'B08']);
+    expect(night.clips.map((c) => c.join)).toEqual(['dissolve', 'dissolve', 'soft', 'cut', 'cut', 'dissolve']);
+    // every shot is five seconds: a trim must leave something to watch
+    for (const clip of night.clips) expect(clip.trimStart + clip.trimEnd).toBeLessThan(3.5);
   });
 });
 
@@ -30,7 +38,7 @@ describe('content', () => {
 
   // the release gate (PRODUCT_SPEC §8.7): run `RELEASE=1 pnpm test` before shipping
   it.runIf(process.env.RELEASE === '1')('ships no draft text', () => {
-    const drafts = [...NOTE_PAGES.map((p, i) => [`note page ${i + 1}`, p.status] as const), ['Sage river memory', SAGE_RIVER_MEMORY.status] as const, ['Granny blessing', GRANNY_BLESSING.status] as const, ['hidden memory', HIDDEN_MEMORY.status] as const, ['dedication', DEDICATION.status] as const, ...SHELVING_THOUGHTS.map((t, i) => [`shelving thought ${i + 1}`, t.status] as const), ['lights-out thought', LIGHTS_OUT_THOUGHT.status] as const, ['den echo fallback', DEN_ECHO_FALLBACK.status] as const, ['den help me begin', DEN_OPENER.status] as const, ['valley objectives', OBJECTIVES.status] as const, ['the trials', TRIALS.status] as const, ['the river verse', RIVER_VERSE.status] as const, ['the riddle card', RIDDLE_TEXT.status] as const, ['valley and creek names', VALLEY_TEXT.status] as const, ['chapter names on the map', CHAPTER_TEXT.status] as const, ['keepsake title', KEEPSAKE_TITLE.status] as const, ['keepsake line', KEEPSAKE_LINE.status] as const, ['keepsake open button', KEEPSAKE_OPEN.status] as const, ['keepsake offer button', KEEPSAKE_OFFER.status] as const, ['keepsake save button', KEEPSAKE_SAVE.status] as const, ['keepsake back button', KEEPSAKE_BACK.status] as const, ...Object.entries(PLACE_TEXT).map(([id, t]) => [`place name: ${id}`, t.status] as const)].filter(([, status]) => status !== 'approved');
+    const drafts = [...NOTE_PAGES.map((p, i) => [`note page ${i + 1}`, p.status] as const), ['Sage river memory', SAGE_RIVER_MEMORY.status] as const, ['Granny blessing', GRANNY_BLESSING.status] as const, ['hidden memory', HIDDEN_MEMORY.status] as const, ['dedication', DEDICATION.status] as const, ...SHELVING_THOUGHTS.map((t, i) => [`shelving thought ${i + 1}`, t.status] as const), ['lights-out thought', LIGHTS_OUT_THOUGHT.status] as const, ['den echo fallback', DEN_ECHO_FALLBACK.status] as const, ['den help me begin', DEN_OPENER.status] as const, ['valley objectives', OBJECTIVES.status] as const, ['film lines', FILM_LINES.status] as const, ['the trials', TRIALS.status] as const, ['the river verse', RIVER_VERSE.status] as const, ['the riddle card', RIDDLE_TEXT.status] as const, ['valley and creek names', VALLEY_TEXT.status] as const, ['chapter names on the map', CHAPTER_TEXT.status] as const, ['keepsake title', KEEPSAKE_TITLE.status] as const, ['keepsake line', KEEPSAKE_LINE.status] as const, ['keepsake open button', KEEPSAKE_OPEN.status] as const, ['keepsake offer button', KEEPSAKE_OFFER.status] as const, ['keepsake save button', KEEPSAKE_SAVE.status] as const, ['keepsake back button', KEEPSAKE_BACK.status] as const, ...Object.entries(PLACE_TEXT).map(([id, t]) => [`place name: ${id}`, t.status] as const)].filter(([, status]) => status !== 'approved');
     expect(drafts.map(([name]) => name)).toEqual([]);
   });
 });

@@ -17,7 +17,8 @@ if (!existsSync(source)) {
   process.exit(0);
 }
 mkdirSync(target, { recursive: true });
-const shot = /^([BNDR]\d+)\.(mp4|webm)$/i;
+// a trailing letter is a bridge shot cut in after the numbered one (B03A follows B03)
+const shot = /^([BNDR]\d+[A-Z]?)\.(mp4|webm)$/i;
 const files: Record<string, string> = {};
 const unnamed: string[] = [];
 let bytes = 0;
@@ -34,11 +35,29 @@ for (const name of readdirSync(source).sort()) {
   files[match[1]!.toUpperCase()] = `/assets/films/${out}`;
 }
 // a shot whose source was removed leaves the game too
-for (const name of readdirSync(target)) if (!Object.values(files).includes(`/assets/films/${name}`)) rmSync(join(target, name));
-const body = Object.entries(files).map(([id, url]) => `  ${id}: '${url}',`).join('\n');
+for (const name of readdirSync(target)) if (name !== 'audio' && !Object.values(files).includes(`/assets/films/${name}`)) rmSync(join(target, name));
+// narration: one audio file per shot, named like its shot, in assets-src/films/audio/
+const audioSource = join(source, 'audio');
+const audioTarget = join(target, 'audio');
+const voices: Record<string, string> = {};
+if (existsSync(audioSource)) {
+  mkdirSync(audioTarget, { recursive: true });
+  for (const name of readdirSync(audioSource).sort()) {
+    const match = /^([BNDR]\d+[A-Z]?)\.(mp3|m4a|ogg|wav)$/i.exec(name);
+    if (!match) continue;
+    const out = `${match[1]!.toUpperCase()}.${match[2]!.toLowerCase()}`;
+    copyFileSync(join(audioSource, name), join(audioTarget, out));
+    voices[match[1]!.toUpperCase()] = `/assets/films/audio/${out}`;
+  }
+}
+const table = (rows: Record<string, string>) => {
+  const body = Object.entries(rows).map(([id, url]) => `  ${id}: '${url}',`).join('\n');
+  return `{${body ? `\n${body}\n` : ''}}`;
+};
 writeFileSync(
   join(root, 'content', 'films.manifest.ts'),
-  `/** Written by \`pnpm films:sync\` from the files in assets-src/films/. Do not edit by hand. */\nexport const FILM_FILES: Readonly<Record<string, string>> = {${body ? `\n${body}\n` : ''}};\n`,
+  `/** Written by \`pnpm films:sync\` from the files in assets-src/films/. Do not edit by hand. */\nexport const FILM_FILES: Readonly<Record<string, string>> = ${table(files)};\n\n/** narration for a shot, from assets-src/films/audio/ */\nexport const FILM_AUDIO: Readonly<Record<string, string>> = ${table(voices)};\n`,
 );
 console.log(`films: ${Object.keys(files).length} shot(s) in the game (${(bytes / 1e6).toFixed(1)} MB): ${Object.keys(files).join(', ') || 'none'}`);
+console.log(`films: narration for ${Object.keys(voices).join(', ') || 'no shots yet'}`);
 if (unnamed.length) console.log(`films: not used, rename to a shot id to include:\n${unnamed.map((n) => `  ${n}`).join('\n')}`);
