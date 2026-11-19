@@ -4,7 +4,7 @@
  * valley as WorldState.flowFront advances toward +z.
  */
 import * as THREE from 'three/webgpu';
-import { attribute, bumpMap, cameraFar, cameraNear, dot, float, mix, mx_fractal_noise_float, normalView, perspectiveDepthToViewZ, positionView, positionWorld, pow, saturate, smoothstep, time, uniform, uv, vec3, viewportDepthTexture, viewportUV } from 'three/tsl';
+import { attribute, bumpMap, cameraFar, cameraNear, dot, float, mix, mx_fractal_noise_float, mx_noise_float, normalView, perspectiveDepthToViewZ, positionView, positionWorld, pow, saturate, smoothstep, time, uniform, uv, vec3, viewportDepthTexture, viewportUV } from 'three/tsl';
 import type { Heightfield } from '../Heightfield';
 import type { WorldState } from '../WorldState';
 import { hollowed } from '../../veg/materials';
@@ -17,6 +17,10 @@ export const WATER_ABOVE_BED = 0.42;
 /** the falls: water leaves the upper ledge at the lip and lands in the pool */
 export const FALLS_LIP_Z = VALLEY.fallsZ - 7;
 export const FALLS_POOL_Z = VALLEY.fallsZ + 1.5;
+
+/** how much of the sky's colour running water gives back as its own light, and how bright a glint is against it */
+const SKY_IN_WATER = 0.3;
+const GLINT = 0.7;
 
 export type Creek = { group: THREE.Group; skyTint: THREE.UniformNode<'color', THREE.Color> };
 
@@ -43,18 +47,29 @@ function waterMaterial(world: WorldState, skyTint: Creek['skyTint']): THREE.Mesh
   const meniscus = smoothstep(0.1, 0.02, depth).mul(smoothstep(0, 0.012, depth));
   // riffles: every so often the bed steepens and the water breaks white right across the creek
   const riffle = smoothstep(0.25, 0.6, mx_fractal_noise_float(vec3(along.mul(0.085), 3.7, 0), 2, 2, 0.5));
-  const foam = smoothstep(0.3, 0.55, ripples).mul(flow).mul(smoothstep(0.45, 1, edge).mul(0.7).add(0.18).add(riffle.mul(0.75))).min(1);
+  // foam is lace, not sheets: fine gaps open in it and travel with the water
+  const lace = smoothstep(-0.25, 0.3, mx_noise_float(vec3(across.mul(6.5), drift.mul(2.6), time.mul(0.5))));
+  const foam = smoothstep(0.3, 0.55, ripples).mul(lace).mul(flow).mul(smoothstep(0.45, 1, edge).mul(0.7).add(0.18).add(riffle.mul(0.75))).min(1);
   // running: green-brown creek water, darker in the troughs; still: deep, cold and nearly black
-  const running = mix(vec3(0.03, 0.055, 0.05), vec3(0.07, 0.11, 0.09), ripples.mul(0.5).add(0.5));
+  const running = mix(vec3(0.03, 0.06, 0.06), vec3(0.075, 0.135, 0.13), ripples.mul(0.5).add(0.5));
   const deep = mix(vec3(0.008, 0.016, 0.022), vec3(0.03, 0.045, 0.045), shallow);
   const body = mix(deep, running, flow);
   const sky = skyTint.mul(shimmer.mul(0.35).add(0.75));
-  const surface = mix(mix(body, sky, fresnel), vec3(0.85, 0.9, 0.9), foam);
+  // running water's reflection is light of its own (below); only still water wears the sky as its colour
+  const surface = mix(mix(body, sky, fresnel.mul(mix(float(1), float(0.35), flow))), vec3(0.85, 0.9, 0.9), foam);
   const lit = mix(surface, skyTint.mul(1.15), meniscus.mul(mix(float(0.55), float(0.3), flow)));
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
   m.colorNode = hollowed(lit as unknown as Vec3Node, world);
+  // running water carries the sky: long bands of its reflection lie along the current, with fine glints on them,
+  // and both are light of their own, so the creek reads as water under the moon and in morning shade. Still water
+  // gets none of it: the Hollow's creek stays a dark mirror.
+  const bands = smoothstep(-0.2, 0.5, mx_fractal_noise_float(vec3(across.mul(2.4), drift.mul(0.45), time.mul(0.22)), 2, 2, 0.5));
+  const glints = smoothstep(0.42, 0.68, mx_noise_float(vec3(across.mul(12), drift.mul(4.2), time.mul(1.3)))).mul(bands);
+  const alive = world.hollowAt().oneMinus();
+  m.emissiveNode = skyTint.mul(fresnel.mul(bands).mul(SKY_IN_WATER).add(glints.mul(GLINT))).mul(flow).mul(alive).mul(foam.oneMinus());
   m.normalNode = bumpMap(ripples.mul(flow).add(shimmer.mul(still).mul(0.18)), float(0.9));
-  m.roughnessNode = mix(float(0.015), float(0.14), flow);
+  // running water is rough enough that the low sun lays a soft path on it and not one burnt-out disc
+  m.roughnessNode = mix(float(0.015), float(0.3), flow);
   m.metalnessNode = float(0.1);
   // still water is a nearly opaque dark mirror; running water shows the bed at its edges
   m.opacityNode = mix(float(0.97), float(0.72), flow).add(foam.mul(0.3)).sub(smoothstep(0.7, 1, edge).mul(0.55)).mul(smoothstep(0, 0.05, depth).mul(0.6).add(0.4)).add(meniscus.mul(0.3)).min(1);

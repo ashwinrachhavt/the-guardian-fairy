@@ -3,9 +3,10 @@
  * and (in the grove) the turn to glass. One material per source material, cached.
  */
 import * as THREE from 'three/webgpu';
-import { abs, cos, dot, float, hash, instanceIndex, mix, mx_noise_float, normalView, positionLocal, positionView, positionWorld, pow, saturate, sin, smoothstep, texture, time, vec3 } from 'three/tsl';
+import { abs, cameraPosition, cos, dot, float, hash, instanceIndex, mix, mx_noise_float, normalView, positionLocal, positionView, positionWorld, pow, saturate, sin, smoothstep, texture, time, vec3 } from 'three/tsl';
 import type { WorldState } from '../world/WorldState';
 import type { Vec3Node } from '../core/tsl';
+import { SUNLIGHT } from '../sky/sunlight';
 
 export type Sway = {
   /** metres of sway at swayHeight */
@@ -57,6 +58,12 @@ function swayed(sway: Sway) {
   return positionLocal.add(vec3(sin(t.mul(1.3).add(phase)).mul(bend).mul(gust).add(flutter), 0, cos(t.mul(1.1).add(phase.mul(1.3))).mul(bend).mul(gust).mul(0.6)));
 }
 
+/** leaves and blades let light through: a little everywhere, several times more when she looks through them at the sun */
+export function glowThrough(color: ColorNode): ColorNode {
+  const towardSun = saturate(dot(positionWorld.sub(cameraPosition).normalize(), SUNLIGHT.direction));
+  return color.mul(vec3(1.12, 1.05, 0.62)).mul(SUNLIGHT.leafGlow).mul(towardSun.mul(towardSun).mul(2.6).add(1)) as unknown as ColorNode;
+}
+
 const cache = new Map<string, THREE.Material>();
 
 export function vegetationMaterial(source: THREE.Material, sway: Sway, world: WorldState, glassable: boolean): THREE.Material {
@@ -90,7 +97,7 @@ export function vegetationMaterial(source: THREE.Material, sway: Sway, world: Wo
   } else {
     m.colorNode = living;
     m.roughness = src.roughness;
-    if (leafy) m.emissiveNode = living.mul(0.1);
+    if (leafy) m.emissiveNode = glowThrough(living);
   }
   m.positionNode = swayed(sway);
   cache.set(key, m);

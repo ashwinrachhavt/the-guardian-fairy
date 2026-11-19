@@ -13,6 +13,10 @@ const BOX = new THREE.Vector3(38, 13, 38);
 const EMBER = vec3(0.95, 0.77, 0.43);
 const RHODO = vec3(0.85, 0.55, 0.69);
 const ASH = vec3(0.8, 0.87, 0.92);
+/** a firefly's light: deep ember, so it stays gold through the night's exposure and does not burn out to white */
+const FIREFLY = vec3(1.0, 0.56, 0.13);
+/** more motes than the tier's base count: the storybook air is full of drifting light (V1a) */
+const FULLNESS = 1.4;
 
 export class Atmosphere {
   readonly sprite: THREE.Sprite;
@@ -45,12 +49,12 @@ export class Atmosphere {
     const soft = uv().sub(0.5).length().mul(2).oneMinus().clamp(0, 1);
 
     material.positionNode = position;
-    material.scaleNode = mix(mix(0.07, 0.12, falls), 0.07, alive.oneMinus()).mul(hash(instanceIndex.add(5081)).mul(0.6).add(0.7)).mul(firefly.mul(0.5).add(1));
-    material.colorNode = mix(ASH, mix(EMBER, RHODO, falls), alive).mul(this.glow).mul(firefly.mul(1.5).add(1));
+    material.scaleNode = mix(mix(0.085, 0.13, falls), 0.07, alive.oneMinus()).mul(hash(instanceIndex.add(5081)).mul(0.6).add(0.7)).mul(firefly.mul(0.9).add(1));
+    material.colorNode = mix(ASH, mix(mix(EMBER, FIREFLY, firefly), RHODO, falls), alive).mul(this.glow).mul(mix(1, 0.34, firefly));
     material.opacityNode = soft.mul(soft).mul(twinkle).mul(present).mul(edge).mul(near);
 
     this.sprite = new THREE.Sprite(material);
-    this.sprite.count = count;
+    this.sprite.count = Math.round(count * FULLNESS);
     this.sprite.frustumCulled = false;
     this.sprite.name = 'atmosphere';
   }

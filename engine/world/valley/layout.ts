@@ -136,7 +136,10 @@ export function buildValleyHeightfield(resolution = 281): Heightfield {
   return Heightfield.fromFunction(resolution, VALLEY.sizeZ, valleyHeight);
 }
 
-export type PlacementKind = 'poplar' | 'birch' | 'hemlock' | 'rhodo' | 'fern' | 'moss' | 'sorrel' | 'grass' | 'rock' | 'log' | 'stump';
+export type PlacementKind =
+  | 'poplar' | 'birch' | 'hemlock' | 'rhodo' | 'fern' | 'moss' | 'sorrel' | 'grass' | 'rock' | 'log' | 'stump'
+  // the second set (2026-11-18): flowers in drifts, understory variety, and a few set pieces
+  | 'dandelion' | 'periwinkle' | 'nettle' | 'seedling' | 'sapling' | 'boulder' | 'brokenLog' | 'rottedStump' | 'branch';
 /** girth widens a trunk without making the tree taller (1 = as baked) */
 export type Placement = { kind: PlacementKind; variant: number; x: number; z: number; rotY: number; scale: number; girth?: number };
 
@@ -270,5 +273,115 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
     if (blocked(x, z, 3, 4)) continue;
     out.push({ kind: pick(['log', 'stump'] as const), variant: 0, x, z, rotY: rand() * Math.PI * 2, scale: 0.8 + rand() * 0.4 });
   }
+  scatterSecondSet(out, density, seed, blocked);
   return out;
+}
+
+/** the strip of bank on the trail's side of the creek, from below the river bend to the trailhead: the missions'
+ *  stones lie there, so nothing large or concealing is placed in it */
+const inMissionStrip = (x: number, z: number) => z > SITES.riverBend.z - 30 && x - creekX(z) > -2 && x - creekX(z) < 26;
+
+/** true within `pad` metres of anything the story needs her to reach or see */
+function nearStoryPlace(x: number, z: number, pad: number): boolean {
+  const places: { x: number; z: number }[] = [...NOTE_PAGE_SPOTS, ...Object.values(MEADOW_ANIMALS), ...CLUES, ...Object.values(SPOTS), DEN];
+  return places.some((p) => Math.hypot(x - p.x, z - p.z) < pad);
+}
+
+/**
+ * Flowers in drifts, understory variety and a few set pieces. It draws from its own random stream and only appends,
+ * so nothing placed before it moves.
+ */
+function scatterSecondSet(out: Placement[], density: number, seed: number, blocked: (x: number, z: number, trailPad: number, creekPad: number) => boolean) {
+  const rand = mulberry32(seed + 9001);
+  const turn = () => rand() * Math.PI * 2;
+  const side = () => (rand() < 0.5 ? -1 : 1);
+  const beside = (minOff: number, maxOff: number): [number, number] => {
+    const t = Math.floor(rand() * (TRAIL.length - 1));
+    const [ax, az] = TRAIL[t]!;
+    const [bx, bz] = TRAIL[t + 1]!;
+    const u = rand();
+    const len = Math.hypot(bx - ax, bz - az);
+    const off = side() * (minOff + rand() * (maxOff - minOff));
+    return [ax + (bx - ax) * u + (-(bz - az) / len) * off, az + (bz - az) * u + ((bx - ax) / len) * off];
+  };
+  const onBank = (minOff: number, maxOff: number): [number, number] => {
+    const z = VALLEY.zMin + rand() * (VALLEY.zMax - VALLEY.zMin);
+    return [creekX(z) + side() * (minOff + rand() * (maxOff - minOff)), z];
+  };
+  const inMeadow = (reach: number): [number, number] => {
+    const a = turn();
+    const r = Math.sqrt(rand()) * SITES.meadow.radius * reach;
+    return [SITES.meadow.x + Math.cos(a) * r, SITES.meadow.z + Math.sin(a) * r];
+  };
+
+  // each kind uses only its first few variants: every variant is a draw call, and the low tier has 200 in all
+  // flowers: drifts in the meadow, on the trail's sunny edges and along the creek bank, never an even sprinkle
+  const drift = (kind: 'dandelion' | 'periwinkle', variants: number, [cx, cz]: [number, number], spread: number) => {
+    const members = 7 + Math.floor(rand() * 8);
+    for (let k = 0; k < members; k++) {
+      const x = cx + (rand() + rand() - 1) * spread;
+      const z = cz + (rand() + rand() - 1) * spread;
+      const placement: Placement = { kind, variant: Math.floor(rand() * variants), x, z, rotY: turn(), scale: 0.8 + rand() * 0.5 };
+      if (!inPlayArea(x, z) || trailDistance(x, z) < 1.0 || creekDistance(x, z) < 3.3 || inMissionStrip(x, z)) continue;
+      out.push(placement);
+    }
+  };
+  const drifts = (n: number) => Math.round(n * density);
+  for (let i = 0; i < drifts(10); i++) drift('dandelion', 4, inMeadow(0.95), 1.7);
+  for (let i = 0; i < drifts(18); i++) drift('dandelion', 4, beside(1.6, 4), 1.5);
+  for (let i = 0; i < drifts(8); i++) drift('dandelion', 4, onBank(4, 7), 1.5);
+  for (let i = 0; i < drifts(7); i++) drift('periwinkle', 4, inMeadow(1.15), 1.6);
+  for (let i = 0; i < drifts(16); i++) drift('periwinkle', 4, beside(1.8, 5), 1.6);
+  for (let i = 0; i < drifts(12); i++) drift('periwinkle', 4, onBank(4, 8), 1.7);
+
+  // understory under the trees: nettle beds, seedlings, and now and then a stand of saplings
+  const understory = (kind: 'nettle' | 'seedling' | 'sapling', variants: number, count: number, trailPad: number, clump: number) => {
+    for (let i = 0; i < Math.round(count * density); i++) {
+      const z0 = VALLEY.zMin + rand() * (VALLEY.zMax - VALLEY.zMin);
+      const [cx, cz] = rand() < 0.6 ? beside(trailPad, 14) : [creekX(z0) + side() * (4 + rand() * halfWidth(z0)), z0];
+      for (let k = 0; k < clump; k++) {
+        const x = cx + (rand() - 0.5) * clump * 0.9;
+        const z = cz + (rand() - 0.5) * clump * 0.9;
+        const placement: Placement = { kind, variant: Math.floor(rand() * variants), x, z, rotY: turn(), scale: 0.75 + rand() * 0.6 };
+        if (blocked(x, z, trailPad, 3.2)) continue;
+        out.push(placement);
+      }
+    }
+  };
+  understory('nettle', 3, 70, 1.8, 5);
+  understory('seedling', 3, 90, 1.5, 4);
+  understory('sapling', 1, 60, 2.6, 1);
+
+  // set pieces: a broken log, a rotted stump, a mossy boulder, near the trail or the bank but never on them, and
+  // clear of every place the story uses. They are solid, so each also keeps its distance from trunks and each other.
+  const solid: { x: number; z: number; r: number }[] = out
+    .filter((p) => p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock' || p.kind === 'rhodo' || p.kind === 'log' || p.kind === 'stump' || (p.kind === 'rock' && p.scale > 0.9))
+    .map((p) => ({ x: p.x, z: p.z, r: p.kind === 'rhodo' || p.kind === 'log' ? 2.2 : 1.2 }));
+  const setPiece = (kind: 'boulder' | 'brokenLog' | 'rottedStump', variants: number, count: number, reach: number, creekPad: number, scale: () => number) => {
+    let placed = 0;
+    for (let tries = 0; tries < count * 40 && placed < count; tries++) {
+      const [x, z] = rand() < 0.7 ? beside(4.5, 10) : onBank(creekPad + 1, creekPad + 6);
+      const placement: Placement = { kind, variant: Math.floor(rand() * variants), x, z, rotY: turn(), scale: scale() };
+      if (blocked(x, z, 4 + reach * 0.4, creekPad) || inMissionStrip(x, z) || nearStoryPlace(x, z, 3 + reach)) continue;
+      // the grove's pages are found by walking between its trees: leave that floor open
+      if (Math.hypot(x - SITES.glassGrove.x, z - SITES.glassGrove.z) < SITES.glassGrove.radius + 4) continue;
+      if (solid.some((o) => Math.hypot(x - o.x, z - o.z) < o.r + reach + 1)) continue;
+      out.push(placement);
+      solid.push({ x, z, r: reach + 3 });
+      placed++;
+    }
+  };
+  setPiece('brokenLog', 1, 7, 2.2, 4.5, () => 0.85 + rand() * 0.3);
+  setPiece('rottedStump', 1, 7, 1, 4.5, () => 0.8 + rand() * 0.4);
+  // the second boulder set is tan where the creek's stones are grey: few of them, and away from the water
+  setPiece('boulder', 3, 9, 1.6, 9, () => 0.55 + rand() * 0.3);
+
+  // fallen branches on the forest floor (thin enough to step over, so they are not solid)
+  for (let i = 0; i < Math.round(70 * density); i++) {
+    const z0 = VALLEY.zMin + rand() * (VALLEY.zMax - VALLEY.zMin);
+    const [x, z] = rand() < 0.5 ? beside(1.8, 9) : [creekX(z0) + side() * (4 + rand() * halfWidth(z0)), z0];
+    const placement: Placement = { kind: 'branch', variant: Math.floor(rand() * 3), x, z, rotY: turn(), scale: 0.9 + rand() * 0.6 };
+    if (blocked(x, z, 1.6, 3.4)) continue;
+    out.push(placement);
+  }
 }

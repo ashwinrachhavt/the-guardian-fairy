@@ -3,10 +3,12 @@
  * `forceWebGL` makes the fallback testable. Pattern follows Island's core/Engine.ts (MIT).
  */
 import * as THREE from 'three/webgpu';
-import { mix, pass, screenUV, smoothstep } from 'three/tsl';
+import { mix, pass, renderOutput, screenUV, smoothstep, vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { graded } from './grade';
 import type { Knobs } from './quality';
+import type { Vec3Node } from './tsl';
 
 export type Updater = (dt: number, elapsed: number) => void;
 
@@ -68,7 +70,11 @@ export class Engine {
     const lit = knobs.bloom ? hdr.add(bloom(hdr, 0.18, 0.35, 0.9)) : hdr;
     // a lens's soft falloff toward the corners
     const vignette = smoothstep(0.92, 0.38, screenUV.sub(0.5).length());
-    this.pipeline.outputNode = lit.mul(mix(0.78, 1, vignette));
+    // tone mapping and the display transfer happen here and not after the chain, so the grade works on the picture
+    // as it will be seen; it is a few instructions in this same pass, on every tier
+    this.pipeline.outputColorTransform = false;
+    const display = renderOutput(lit.mul(mix(0.78, 1, vignette)));
+    this.pipeline.outputNode = vec4(graded(display.rgb as unknown as Vec3Node), display.a);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
