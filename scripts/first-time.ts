@@ -60,6 +60,7 @@ try {
   await page.goto(`${BASE_URL}/?debug=1&test=1&story=1&ai=off&new=1&start=forest`);
   await page.waitForFunction(() => (window.__sage?.stats().frames ?? 0) > 60 && !!window.__story, undefined, { timeout: 90_000 });
   let chapter = '';
+  let arrived = false;
   let chapterStart = Date.now();
   let idle = 0;
   let before = JSON.stringify(await story());
@@ -73,6 +74,11 @@ try {
       await page.screenshot({ path: join(dir, `${step.toString().padStart(3, '0')}-${chapter}.png`) });
     }
     if (s.chapter === 'end') break;
+    if (s.chapter === 'river' && s.riverBeat !== 'arriving' && !arrived) {
+      arrived = true;
+      console.log(`ok  the arrival took ${((Date.now() - chapterStart) / 1000).toFixed(0)} s on foot behind the chickadee, with ${s.joys.length} of its small joys found (${s.joys.join(', ') || 'none'})`);
+      await page.screenshot({ path: join(dir, `${step.toString().padStart(3, '0')}-reveal.png`) });
+    }
 
     // whatever page the game has opened comes first
     if (await page.getByRole('dialog', { name: 'A riddle' }).isVisible().catch(() => false)) {
@@ -94,10 +100,15 @@ try {
     else if (await page.getByRole('dialog', { name: 'The ending' }).isVisible().catch(() => false)) {
       await page.waitForTimeout(1500);
       await page.keyboard.press('Space');
-    } else if (await page.evaluate(() => window.__sage!.shotActive())) await page.waitForTimeout(1000);
+    } else if (await page.evaluate(() => window.__sage!.letterboxed())) await page.waitForTimeout(1000);
     else {
       // the meadow is the one place the waypoint does not solve for her: she follows the prompts and the voices
       let target = await page.evaluate(() => window.__sage!.waypoint());
+      // the arrival: she follows the chickadee, which shows her the small things on the way down to the water
+      if (s.chapter === 'river' && s.riverBeat === 'arriving') {
+        const bird = await page.evaluate(() => window.__sage!.state().chickadee);
+        if (bird) target = { x: bird[0]!, z: bird[2]! };
+      }
       if (s.chapter === 'meadow' && s.voices) {
         const carried = s.voices.carried;
         const unsettled = (Object.keys(MEADOW_ANIMALS) as (keyof typeof MEADOW_ANIMALS)[]).filter((a) => s.voices!.holding[a] !== a);

@@ -13,6 +13,7 @@ import { GROVE_HEAL_RADIUS, HEALED, MEADOW_HEAL_RADIUS, PAGE_HEAL_RADIUS, RIVER_
 import { reduce } from './story/reducer';
 import { fallbackLine } from './forestVoice';
 import { DONATION_BOX_ZONE, interactInShop, restoreEvening, showNextStep, type Evening } from './bookstoreEvening';
+import { Arrival, atWatersEdge, WATERS_EDGE } from './arrival';
 import { RiverStones, stonesWanted } from './riverStones';
 import { NOTE_PAGE_COUNT, WORD_STONE_COUNT, type Memory, type Sense, type StoryEvent, type StoryState } from './story/state';
 
@@ -48,11 +49,18 @@ export type StoryServices = {
 };
 
 const RIVER = { x: creekX(SITES.riverBend.z), z: SITES.riverBend.z };
-const APPROACH: Zone = { id: 'river-approach', x: RIVER.x, z: RIVER.z, radius: 17 };
 /** anywhere along the water at the bend, either bank: she should not have to find one exact spot */
 const BANK: Zone = { id: 'river-bank', x: creekX(RIVER.z + 4), z: RIVER.z + 4, radius: 9, prompt: 'Kneel by the water' };
 /** where the embers rise to call her to the water: open bank, in view from where the trail meets the bend */
 const BANK_BEACON = { x: creekX(RIVER.z + 8) + 3, z: RIVER.z + 8 };
+/** the reveal: how long the camera regards the water while it stills and the colour goes */
+const REVEAL_SECONDS = 6.5;
+/** the stillness runs up the creek past her first, over this stretch either side of where she stands (m) */
+const STILLING = { metres: 40, seconds: 2 };
+/** then the colour: a ring of it closes on the bend from this far out (m), over these seconds */
+const DRAINING = { fromRadius: 110, seconds: 4 };
+/** a level opening: the camera lifts, the mist parts, the chickadee goes through */
+const OPENING_SECONDS = 6;
 /** how long her words take from the page to the creek bed */
 const WORDS_SECONDS = 8;
 const PAGE_ZONE = (page: number): Zone => ({ id: `page-${page}`, ...NOTE_PAGE_SPOTS[page]!, radius: 2.3, prompt: 'Pick up the page' });
@@ -83,9 +91,13 @@ export class Director {
   private readonly evening: Evening;
   /** the first trial: the word-stones on the bank and the stepping stones at the bend */
   private readonly stones: RiverStones;
+  /** the beautiful forest before the reveal, and its small joys */
+  private readonly arrival: Arrival;
   private busy = false;
   /** the mist wall has been placed once; after that it parts instead of jumping */
   private mistSet = false;
+  /** a level is about to open as a moment of its own: the mist waits for `openWay` and does not part on the event */
+  private mistHeld = false;
 
   constructor(
     initial: StoryState,
@@ -108,6 +120,7 @@ export class Director {
       showVerse: (placed, latest) => ui.showVerse(placed, latest),
       waypointChanged: () => api.setWaypoint(this.nextPlace()),
     });
+    this.arrival = new Arrival({ api, state: () => this.state, dispatch: (event) => this.dispatch(event) });
     api.onZoneEntered((id) => void this.entered(id));
     api.onInteract((id) => void this.interacted(id));
     api.onMistTouched(() => ui.say(OBJECTIVES.mist, 6));
@@ -131,7 +144,7 @@ export class Director {
   private nextPlace(): { x: number; z: number } | null {
     const { chapter, riverBeat, pagesFound, keeperBeat, clues } = this.state;
     if (stonesWanted(this.state)) return this.stones.waypoint();
-    if (chapter === 'river') return riverBeat === 'arriving' || riverBeat === 'hollowRevealed' ? BANK_BEACON : null;
+    if (chapter === 'river') return riverBeat === 'arriving' ? WATERS_EDGE : riverBeat === 'hollowRevealed' ? BANK_BEACON : null;
     if (chapter === 'grove') {
       const next = Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => i).find((p) => !pagesFound.includes(p));
       return next === undefined ? null : NOTE_PAGE_SPOTS[next]!;
@@ -172,10 +185,21 @@ export class Director {
                 : null;
     this.ui.setObjective(line);
     this.api.setWaypoint(this.nextPlace());
-    this.api.setMistFront(mistFrontFor(this.state), this.mistSet ? 9 : 0);
-    this.mistSet = true;
+    if (!this.mistHeld) {
+      this.api.setMistFront(mistFrontFor(this.state), this.mistSet ? 9 : 0);
+      this.mistSet = true;
+    }
     // he is not in the valley's open view until she has tracked him: before that there is only the cliff
     this.api.showKeeper(chapter === 'keeper' || chapter === 'dawn' || chapter === 'end');
+  }
+
+  /**
+   * A level opens (DECISIONS E18): the mist that hid the next place parts while the camera lifts toward it and the
+   * chickadee flies through. Call with the mist held since the event that opened the level.
+   */
+  private async openWay(toward: { x: number; z: number }) {
+    this.mistHeld = false;
+    await this.api.openWay(toward, mistFrontFor(this.state), OPENING_SECONDS);
   }
 
   /** put the world in the state a save describes, with no transitions */
@@ -190,9 +214,10 @@ export class Director {
     }
     if (chapter === 'river' && riverBeat === 'arriving') {
       await api.changeWorld({ hollow: 0, glass: 0, flowFront: HEALED }, 0);
-      api.setZones([APPROACH]);
+      this.arrival.begin();
       return;
     }
+    api.wearBloom(this.state.joys.includes('bloom'));
     // a save resumes at its chapter's place (PRODUCT_SPEC §8.6), not back at the trailhead
     const checkpoint = { river: 'river-bend', grove: 'glass-grove', meadow: 'meadow', keeper: this.state.keeperBeat === 'tracking' ? 'meadow' : 'falls', dawn: 'falls', end: 'falls' } as const;
     api.teleport(checkpoint[chapter]);
@@ -376,8 +401,30 @@ export class Director {
     api.feeBee();
     api.motif('partial');
     await Promise.all([api.changeWorld({ heal: { meadow: MEADOW_HEAL_RADIUS } }, 7), api.blendLight('golden', 5)]);
+    // the rest of the valley opens once the forest has changed her, as a moment of its own
+    this.mistHeld = true;
     this.dispatch({ type: 'MEADOW_HEALED' });
     this.ui.announce(TRIALS.passed[2]);
+    try {
+      await this.nameHer();
+    } finally {
+      // whatever happened to the film or the moment, the mist never stays shut on an open level
+      this.partHeldMist();
+    }
+    await api.blendLight('night', 8);
+    this.enterKeeper();
+  }
+
+  /** if a level's opening did not get to part the mist, it parts now, plainly */
+  private partHeldMist() {
+    if (!this.mistHeld) return;
+    this.mistHeld = false;
+    this.api.setMistFront(mistFrontFor(this.state), 9);
+  }
+
+  /** the forest names her and changes her, and the rest of the valley opens */
+  private async nameHer() {
+    const { api } = this;
     await api.wait(3);
     // three trials passed: the forest gathers around her (a film, when the author has made one), names her, and we
     // watch it change her
@@ -392,10 +439,8 @@ export class Director {
     this.dispatch({ type: 'TRANSFORMED' });
     api.feeBee();
     await api.wait(1.5);
-    // the day goes; whatever took the memories is still up the valley
-    await api.blendLight('dusk', 6);
-    await api.blendLight('night', 8);
-    this.enterKeeper();
+    // the day goes, and the last of the mist with it: whatever took the memories is still up the valley
+    await Promise.all([api.blendLight('dusk', 6), this.openWay(CLUES[0]!)]);
   }
 
   /** Granny's book ends the evening: the films, then the trailhead */
@@ -412,9 +457,9 @@ export class Director {
       api.enterPlace('forest');
       await api.blendLight('morning', 0);
       await api.changeWorld({ hollow: 0, glass: 0, flowFront: HEALED }, 0);
-      api.setZones([APPROACH]);
       void ui.fade(false);
       await api.playShot('R3');
+      this.arrival.begin();
     } finally {
       this.busy = false;
       api.setControl(true);
@@ -456,8 +501,10 @@ export class Director {
     api.feeBee();
     api.motif('partial');
     await Promise.all([api.changeWorld({ glass: 0, heal: { grove: GROVE_HEAL_RADIUS } }, 7), api.blendLight('golden', 7), api.regard({ x: SITES.glassGrove.x, z: SITES.glassGrove.z, height: 6 }, 7)]);
+    this.mistHeld = true;
     this.dispatch({ type: 'GROVE_HEALED' });
     this.ui.announce(TRIALS.passed[1]);
+    await this.openWay(SITES.meadow);
     this.enterMeadow();
   }
 
@@ -475,16 +522,46 @@ export class Director {
       this.enterKeeper();
       return;
     }
-    if (id !== APPROACH.id || !this.dispatch({ type: 'ILLUSION_BROKEN' })) return;
+    if (atWatersEdge(id)) return this.reveal();
+  }
+
+  /**
+   * The Hollowing is revealed (PRODUCT_SPEC §5.4): she has come to the water's edge and is looking at the creek. The
+   * camera regards the water while it stops, then the colour goes, and the first trial is asked of her.
+   */
+  private async reveal() {
+    if (this.busy || !this.dispatch({ type: 'ILLUSION_BROKEN' })) return;
     const { api, ui } = this;
-    // the river's lost words were lying here all along, under the beauty
-    this.stones.lay();
-    // the beauty was never real: colour, motion and sound leave together
-    api.motif('broken');
-    await Promise.all([api.changeWorld({ hollow: 1, glass: 1, flowFront: -HEALED }, 3.5), api.blendLight('overcast', 4.5)]);
-    // the first trial: she listens well enough to give the river back its own words, then offers her own
-    ui.announce(TRIALS.names[0]);
-    ui.say(RIVER_VERSE.ask, 8);
+    this.busy = true;
+    api.setControl(false);
+    api.setZones([]);
+    this.arrival.end();
+    try {
+      // the water nearest her, wherever along the bend she reached it
+      const z = api.whereIsSage()?.z ?? RIVER.z;
+      api.motif('broken');
+      await Promise.all([api.regard({ x: creekX(z), z, height: 0.2 }, REVEAL_SECONDS), this.forget(z)]);
+      // the river's lost words were lying here all along, under the beauty
+      this.stones.lay();
+      // the first trial: she listens well enough to give the river back its own words, then offers her own
+      ui.announce(TRIALS.names[0]);
+      ui.say(RIVER_VERSE.ask, 8);
+    } finally {
+      this.busy = false;
+      api.setControl(true);
+    }
+  }
+
+  /**
+   * The beauty was never real. Motion goes first: a stillness runs up the creek past her. Then colour: the Hollow is
+   * the whole valley at once, held back by a ring of the old beauty that closes on the bend and is gone.
+   */
+  private async forget(z: number) {
+    const { api } = this;
+    await api.changeWorld({ flowFront: z + STILLING.metres }, 0);
+    await api.changeWorld({ flowFront: z - STILLING.metres }, STILLING.seconds);
+    await api.changeWorld({ hollow: 1, glass: 1, flowFront: -HEALED, heal: { river: DRAINING.fromRadius } }, 0);
+    await Promise.all([api.changeWorld({ heal: { river: 0 } }, DRAINING.seconds), api.blendLight('overcast', DRAINING.seconds)]);
   }
 
   /** the last word is on its stone: the camera looks along the line while the verse stands whole, then the water waits */
@@ -503,6 +580,7 @@ export class Director {
 
   private async interacted(id: string) {
     if (interactInShop(this.evening, id)) return;
+    if (!this.busy && (await this.arrival.interact(id))) return;
     if (id === DONATION_BOX_ZONE.id) return this.findGrannyBook();
     const stones = this.busy ? 'no' : this.stones.interact(id);
     if (stones === 'done') return this.verseWhole();
@@ -547,9 +625,11 @@ export class Director {
     await Promise.all([api.changeWorld({ flowFront: HEALED, heal: { river: RIVER_HEAL_RADIUS } }, 9), api.blendLight('morning', 9), api.regard({ x: RIVER.x, z: RIVER.z - 8, height: 0.5 }, 9)]);
     api.feeBee();
     api.motif('partial');
+    this.mistHeld = true;
     this.dispatch({ type: 'RIVER_HEALED' });
     ui.announce(TRIALS.passed[0]);
-    await api.wait(2.5);
+    await api.wait(1.5);
+    await this.openWay(SITES.glassGrove);
     this.enterGrove();
   }
 }

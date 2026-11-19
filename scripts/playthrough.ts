@@ -10,6 +10,8 @@ import { CLOSING_TASKS } from '../game/story/state';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '../engine/world/valley/layout';
 import { GROVE_RIDDLES, RIVER_VERSE } from '../content/trials';
 import { OBJECTIVES } from '../content/objectives';
+import { joySearch, joyStand, WATERS_EDGE } from '../game/arrival';
+import type { ArrivalJoy } from '../game/story/state';
 import { launch, BASE_URL, ROOT } from './lib/browser';
 
 const dir = join(ROOT, 'artifacts', 'playthrough');
@@ -60,10 +62,10 @@ try {
   await page.keyboard.press('e');
   await expectStory('finding Granny\'s book begins the forest', { chapter: 'river', riverBeat: 'arriving', outfit: 'forest' });
   // the films play here; the run skips each one (their own playback is checked from the Films menu)
-  for (let film = 0; film < 4; film++) {
+  for (let film = 0; film < 6; film++) {
     const skip = page.getByRole('button', { name: 'Skip' });
     // the first film comes up after the fade to black; the next ones follow at once
-    if (!(await skip.waitFor({ timeout: film === 0 ? 8000 : 2000 }).then(() => true, () => false))) break;
+    if (!(await skip.waitFor({ timeout: film === 0 ? 25_000 : 2500 }).then(() => true, () => false))) break;
     await skip.click();
     await page.waitForTimeout(400);
   }
@@ -73,10 +75,51 @@ try {
   await page.waitForTimeout(1500);
   await shot('1-arriving');
 
+  // the arrival (E18): the forest stays beautiful until she is at the water, and its small joys are hers to take or leave
   const bankX = creekX(SITES.riverBend.z) + 3.4;
+  /** an authored moment (letterbox, controls held) has run its course */
+  const momentOver = async (label: string) => {
+    await page.waitForFunction(() => window.__sage?.letterboxed() === true, undefined, { timeout: 20_000 }).catch(() => { throw new Error(`${label}: no authored moment began`); });
+    await page.waitForFunction(() => window.__sage?.letterboxed() === false, undefined, { timeout: 30_000 });
+    console.log(`ok  ${label}`);
+  };
+  const joyAt = async (joy: ArrivalJoy) => {
+    const search = joySearch(joy);
+    const plant = await page.evaluate(([kind, spot, reach]) => window.__sage!.plantNear(kind, spot, reach), [search.plant, search.spot, search.reach] as const);
+    if (!plant) throw new Error(`the valley has no ${search.plant} for the ${joy} joy`);
+    const stand = joyStand(joy, plant);
+    await page.evaluate(([x, z]) => window.__sage!.place(x, z, 0), [stand.x, stand.z] as const);
+  };
   await page.evaluate(([x, z]) => window.__sage!.place(x + 9, z + 4, -1.2), [bankX, SITES.riverBend.z] as const);
-  await expectStory('the illusion breaks near the river', { riverBeat: 'hollowRevealed' });
-  await page.waitForTimeout(5200);
+  await page.waitForTimeout(2000);
+  await expectStory('near the bend but not at the water, the forest is still beautiful', { riverBeat: 'arriving' });
+  await joyAt('bloom');
+  await page.getByText(OBJECTIVES.pickBloom).waitFor({ timeout: 8000 });
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => window.__story?.().joys.join() === 'bloom', undefined, { timeout: 5000 });
+  await page.waitForTimeout(800);
+  if (await page.getByText(OBJECTIVES.pickBloom).isVisible().catch(() => false)) throw new Error('the bloom is offered twice');
+  await shot('1b-bloom-picked');
+  console.log('ok  a bloom picked by the trail, once');
+  // a reload in the middle of the arrival: still beautiful, the bloom still hers, the other joy still there
+  await open('');
+  await expectStory('a reload mid-arrival keeps the beautiful forest and the joy she found', { chapter: 'river', riverBeat: 'arriving' });
+  if ((await story())?.joys.join() !== 'bloom') throw new Error('the bloom was lost on reload');
+  await joyAt('bloom');
+  await page.waitForTimeout(900);
+  if (await page.getByText(OBJECTIVES.pickBloom).isVisible().catch(() => false)) throw new Error('the bloom is offered again after a reload');
+  await joyAt('canopy');
+  await page.getByText(OBJECTIVES.lookUp).waitFor({ timeout: 8000 });
+  await page.keyboard.press('e');
+  await page.waitForFunction(() => window.__story?.().joys.join() === 'bloom,canopy', undefined, { timeout: 5000 });
+  await momentOver('she looks up into the trees and the camera comes back');
+  await page.evaluate(([x, z]) => window.__sage!.place(x, z, -1.2), [WATERS_EDGE.x, WATERS_EDGE.z] as const);
+  await expectStory('the illusion breaks at the water\'s edge', { riverBeat: 'hollowRevealed' });
+  await page.waitForTimeout(3000);
+  await shot('2a-reveal');
+  await momentOver('the reveal holds her and gives her back');
+  if (!(await page.evaluate(() => window.__sage!.wordStones()))) throw new Error('the word-stones are not laid after the reveal');
+  await page.waitForTimeout(1200);
   await shot('2-hollow-revealed');
 
   // the first trial, in the world: five word-stones carried from the bank to the stepping stones, in any order
@@ -136,7 +179,10 @@ try {
   await page.waitForTimeout(8000);
   await shot('4-healing');
   await expectStory('the river heals and she walks on in her own clothes', { chapter: 'grove', outfit: 'forest' }, 40_000);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3200);
+  await shot('5-grove-opens');
+  await momentOver('the grove opens as a moment and control comes back');
+  await page.waitForTimeout(800);
   await shot('5-transformed');
 
   const kept = await story();
@@ -168,7 +214,10 @@ try {
   }
   console.log('ok  five pages found, each once');
   await expectStory('the grove heals and the meadow chapter begins', { chapter: 'meadow' }, 30_000);
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(1800);
+  await shot('5e-meadow-opens');
+  await momentOver('the meadow opens as a moment and control comes back');
+  await page.waitForTimeout(800);
   await shot('5e-grove-healed');
 
   // Chapter 3: the animals' voices. One wrong offer first, then the chain.
@@ -191,7 +240,7 @@ try {
   await page.waitForTimeout(6000);
   await shot('6c-transforming');
   await expectStory('three trials passed: the forest changes her', { chapter: 'keeper', outfit: 'fairy' }, 40_000);
-  await page.waitForTimeout(1500);
+  await momentOver('the rest of the valley opens as a moment and control comes back');
   await shot('6b-meadow-healed');
 
   // Chapter 4: night, the trail of signs, the den

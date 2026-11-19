@@ -1,6 +1,6 @@
 /** Pure story transitions. An event that does not fit the current beat is ignored, so nothing can fire twice. */
 import { allRestored, initialVoices, interact } from '../puzzle/voices';
-import { CLOSING_TASKS, CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, WORD_STONE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
+import { ARRIVAL_JOYS, CLOSING_TASKS, CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, WORD_STONE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
 
 /** which beat each event may leave, and where it leads */
 type RiverEvent = Extract<StoryEvent, { type: 'ILLUSION_BROKEN' | 'JOURNAL_OPENED' | 'JOURNAL_CLOSED' | 'RIVER_MEMORY_OFFERED' | 'RIVER_HEALED' }>;
@@ -31,6 +31,11 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
   if (event.type === 'GRANNY_BOOK_FOUND') {
     const closed = state.booksShelved.length === RETURN_COUNT && CLOSING_TASKS.every((t) => state.closing.includes(t));
     return state.chapter === 'bookstore' && closed ? { ...state, chapter: 'river' } : state;
+  }
+  // the small joys belong to the beautiful forest: each once, and none once the Hollow is seen
+  if (event.type === 'JOY_FOUND') {
+    const there = state.chapter === 'river' && state.riverBeat === 'arriving';
+    return there && ARRIVAL_JOYS.includes(event.joy) && !state.joys.includes(event.joy) ? { ...state, joys: [...state.joys, event.joy] } : state;
   }
   if (event.type === 'PAGE_FOUND') {
     const valid = Number.isInteger(event.page) && event.page >= 0 && event.page < NOTE_PAGE_COUNT;

@@ -1,5 +1,5 @@
 /** Versioned local save. Anything unreadable or from another version starts a fresh story instead of crashing. */
-import { initialState, SAVE_VERSION, WORD_STONE_COUNT, type StoryState } from './state';
+import { ARRIVAL_JOYS, initialState, SAVE_VERSION, WORD_STONE_COUNT, type StoryState } from './state';
 
 const KEY = 'sage.story';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -15,11 +15,16 @@ export function loadStory(store: Store): StoryState {
     // stone in its place, and anything earlier has them all still to find
     if (parsed.saveVersion === 3) {
       const pastTheVerse = parsed.verseMended === true || parsed.riverBeat === 'transformed' || (parsed.chapter !== undefined && parsed.chapter !== 'bookstore' && parsed.chapter !== 'river');
-      Object.assign(parsed, { saveVersion: SAVE_VERSION, stoneInHand: null, stonesPlaced: pastTheVerse ? Array.from({ length: WORD_STONE_COUNT }, (_, i) => i) : [], verseMended: pastTheVerse });
+      Object.assign(parsed, { saveVersion: 4, stoneInHand: null, stonesPlaced: pastTheVerse ? Array.from({ length: WORD_STONE_COUNT }, (_, i) => i) : [], verseMended: pastTheVerse });
     }
+    // version 4 had no small joys on the way in: she simply did none of them
+    if (parsed.saveVersion === 4) Object.assign(parsed, { saveVersion: SAVE_VERSION, joys: [] });
     if (parsed.saveVersion !== SAVE_VERSION || !Array.isArray(parsed.memories)) return initialState();
     if (!Array.isArray(parsed.pagesFound) || !Array.isArray(parsed.booksShelved) || !Array.isArray(parsed.stonesPlaced)) return initialState();
     const state = { ...initialState(), ...parsed } as StoryState;
+    // only joys this build knows, each once
+    const joys: readonly unknown[] = Array.isArray(parsed.joys) ? parsed.joys : [];
+    state.joys = ARRIVAL_JOYS.filter((joy) => joys.includes(joy));
     // a book in her hands goes back on the cart
     state.bookInHand = null;
     // and a word-stone in her hands lies back where she found it

@@ -174,10 +174,8 @@ export function buildClosingProps(group: THREE.Group, lamps: ShopLamp[]) {
         const size = r.mesh.scale.x + ((r.held ? HELD_SCALE : 1) - r.mesh.scale.x) * (1 - Math.exp(-dt * 8));
         r.mesh.scale.setScalar(size);
         if (r.held) {
-          // carried out to her right and a little ahead, at hip height, spine toward the camera behind her
-          const fx = Math.sin(hand.heading);
-          const fz = Math.cos(hand.heading);
-          local.set(hand.x - ORIGIN.x + fx * 0.22 - fz * 0.34, hand.y - ORIGIN.y + 1.05, hand.z - ORIGIN.z + fz * 0.22 + fx * 0.34);
+          // in her right palm
+          local.set(hand.x - ORIGIN.x, hand.y - ORIGIN.y, hand.z - ORIGIN.z);
           r.mesh.position.lerp(local, 1 - Math.exp(-dt * 14));
           r.mesh.rotation.set(0, hand.heading + Math.PI, 0.2);
           continue;

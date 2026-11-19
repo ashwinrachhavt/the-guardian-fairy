@@ -4,15 +4,19 @@
  * the returns cart, and set on its own stepping stone, which glows while she carries its word.
  */
 import * as THREE from 'three/webgpu';
-import { uv, vec3 } from 'three/tsl';
+import { mix, mx_noise_float, normalWorld, positionLocal, positionWorld, smoothstep, uv, vec3 } from 'three/tsl';
 import type { WordStoneLayout } from '@/game/EngineApi';
+import { mulberry32 } from '../core/random';
+import type { FloatNode, Vec3Node } from '../core/tsl';
+import { drainedBy } from '../veg/materials';
+import { BEND_HOLLOW, underCanopy } from '../world/valley/groundMap';
 
 export const WORD_STONE_SLOTS = 5;
 const EMBER = 0xf2c46d;
 const SET_SECONDS = 1.1;
 /** how far a lying stone's middle sits above the ground, and a set stone's above its stepping stone */
 const STONE_HALF_HEIGHT = 0.09;
-const HELD_SCALE = 1.25;
+const HELD_SCALE = 0.45;
 
 type Point = { x: number; y: number; z: number };
 type Stone = {
@@ -42,15 +46,60 @@ function softLight(strength: number): THREE.SpriteNodeMaterial {
   return m;
 }
 
-/** a water-worn stone: a sphere pressed down, its top cut flat so a smaller stone can sit on it */
-function steppingStone(): THREE.BufferGeometry {
-  // an indexed sphere, so the cut top and the sides share vertices and the shading stays round
-  const g = new THREE.SphereGeometry(1, 28, 18);
+/** how far below its flat top a stepping stone's widest point lies, in its own units (it is 1 unit across the middle) */
+const STEP_DEPTH = 0.55;
+
+/**
+ * A water-worn creek stone: a lumpy boulder whose crown has been worn down to a level place a smaller stone can sit
+ * on. The crown rounds over into the sides (no cut rim), and no two are the same shape. The top is at y = 0.
+ */
+function steppingStone(seed: number): THREE.BufferGeometry {
+  // an indexed sphere, so the worn top and the sides share vertices and the shading stays round
+  const g = new THREE.SphereGeometry(1, 32, 20);
   const p = g.getAttribute('position');
-  for (let i = 0; i < p.count; i++) p.setY(i, Math.min(p.getY(i), 0.55));
-  g.translate(0, -0.55, 0);
+  const rand = mulberry32(seed);
+  // three slow waves of different headings: bulges and hollows the size of a hand
+  const waves = Array.from({ length: 4 }, () => ({ dir: new THREE.Vector3(rand() - 0.5, (rand() - 0.5) * 0.6, rand() - 0.5).normalize(), turns: 1.6 + rand() * 2.2, phase: rand() * 6.28, depth: 0.05 + rand() * 0.06 }));
+  const at = new THREE.Vector3();
+  for (let i = 0; i < p.count; i++) {
+    at.fromBufferAttribute(p, i);
+    let swell = 1;
+    for (const w of waves) swell += Math.sin(at.dot(w.dir) * w.turns + w.phase) * w.depth;
+    at.multiplyScalar(swell);
+    // worn level on top: a soft ceiling, so the edge of the crown is a curve and never a crease
+    const over = (at.y - STEP_DEPTH) / 0.09;
+    const worn = at.y - 0.09 * Math.log1p(Math.exp(over));
+    // the level place is not quite level: it dips and tilts a finger's width
+    p.setXYZ(i, at.x, worn + Math.sin(at.x * 2.3 + seed) * 0.012 + Math.sin(at.z * 3.1 + seed * 2) * 0.01, at.z);
+  }
+  g.translate(0, -STEP_DEPTH, 0);
   g.computeVertexNormals();
   return g;
+}
+
+/**
+ * The valley's creek-rock look without a scan: grey granite with darker grain and pale flecks, moss on what faces the
+ * sky (thickest in the hollows of the crown's edge), dark where the water wets it. It drains and returns with the
+ * Hollowing like every other stone.
+ */
+function creekRock(): THREE.MeshStandardNodeMaterial {
+  const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.9 });
+  const at = positionWorld;
+  const grain = mx_noise_float(at.mul(9)).mul(0.5).add(0.5);
+  const mottle = mx_noise_float(at.mul(2.3).add(7)).mul(0.5).add(0.5);
+  const fleck = smoothstep(0.72, 0.9, mx_noise_float(at.mul(34)));
+  const granite = mix(vec3(0.2, 0.21, 0.2), vec3(0.43, 0.44, 0.42), mottle.mul(0.6).add(grain.mul(0.4))).add(fleck.mul(0.1));
+  // moss keeps to the top and breaks up toward the sides
+  const mossy = smoothstep(0.6, 0.95, normalWorld.y.add(mx_noise_float(at.mul(4.5)).mul(0.55)).add(mx_noise_float(at.mul(17)).mul(0.15)));
+  const moss = mix(vec3(0.05, 0.1, 0.03), vec3(0.14, 0.21, 0.06), mx_noise_float(at.mul(14)).mul(0.5).add(0.5));
+  // the stone's own depth below its top (its scale is about a half): wet and dark toward the water
+  const wet = smoothstep(-0.08, -0.3, positionLocal.y);
+  const dry = mix(granite, moss, mossy.mul(0.85));
+  const color = mix(dry, dry.mul(vec3(0.42, 0.46, 0.48)), wet) as unknown as Vec3Node;
+  m.colorNode = drainedBy(color, BEND_HOLLOW as unknown as FloatNode);
+  m.roughnessNode = mix(mix(0.92, 0.98, mossy), 0.35, wet);
+  underCanopy(m);
+  return m;
 }
 
 function writeWord(ink: CanvasRenderingContext2D, word: string) {
@@ -80,9 +129,8 @@ export class WordStones {
     this.group.name = 'word-stones';
     this.group.visible = false;
     const pebble = new THREE.SphereGeometry(0.17, 20, 14).scale(1.2, 0.55, 0.95);
-    const step = steppingStone();
     const stoneLook = new THREE.MeshStandardNodeMaterial({ color: 0xb9b3a4, roughness: 0.7, emissive: 0x8a6420 });
-    const stepLook = new THREE.MeshStandardNodeMaterial({ color: 0x7c817b, roughness: 0.92 });
+    const stepLook = creekRock();
     const glowLook = softLight(0.6);
     for (let i = 0; i < WORD_STONE_SLOTS; i++) {
       const canvas = document.createElement('canvas');
@@ -97,7 +145,7 @@ export class WordStones {
       const glow = new THREE.Sprite(glowLook);
       const label = new THREE.Sprite(new THREE.SpriteMaterial({ map: words, transparent: true, depthWrite: false }));
       label.scale.set(0.95, 0.36, 1);
-      const slab = new THREE.Mesh(step, stepLook);
+      const slab = new THREE.Mesh(steppingStone(31 + i * 17), stepLook);
       slab.castShadow = slab.receiveShadow = true;
       // no two stepping stones quite alike
       slab.scale.set(0.5 + (i % 3) * 0.035, 0.62, 0.44 + ((i + 1) % 2) * 0.05);
@@ -166,10 +214,8 @@ export class WordStones {
       const pulse = 0.5 + 0.5 * Math.sin(this.time * 1.8 + s.phase);
       if (s.state === 'held') {
         held = s;
-        // at her right side and a little ahead, at hip height, where the camera behind her can see it
-        const fx = Math.sin(heading);
-        const fz = Math.cos(heading);
-        this.carry.set(hand.x + fx * 0.24 - fz * 0.36, hand.y + 1.02, hand.z + fz * 0.24 + fx * 0.36);
+        // resting in her cupped palm
+        this.carry.set(hand.x, hand.y + 0.09, hand.z);
         s.mesh.position.lerp(this.carry, 1 - Math.exp(-dt * 14));
       } else if (s.state === 'moving') {
         s.t = Math.min(1, s.t + dt / SET_SECONDS);

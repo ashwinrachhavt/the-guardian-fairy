@@ -1,5 +1,5 @@
 /** Story state: the single source of truth for where the player is in the tale (TECH_SPEC §4). No three.js here. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export type Chapter = 'bookstore' | 'river' | 'grove' | 'meadow' | 'keeper' | 'dawn' | 'end';
 /** Chapter 4: follow the trail, reach the den, offer the second memory */
@@ -25,6 +25,8 @@ export type StoryState = {
   closing: ClosingTask[];
   /** the beat inside the current chapter; only Chapter 1 is modelled so far */
   riverBeat: RiverBeat;
+  /** the arrival: the small things she stopped for on the way to the creek */
+  joys: ArrivalJoy[];
   /** the first trial: the river's word-stone (0..4) she is carrying, if any */
   stoneInHand: number | null;
   /** the first trial: which word-stones (0..4) lie on their stepping stones, in the order she set them */
@@ -52,6 +54,7 @@ export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): Story
   booksShelved: [],
   closing: [],
   riverBeat: 'arriving',
+  joys: [],
   stoneInHand: null,
   stonesPlaced: [],
   verseMended: false,
@@ -63,6 +66,13 @@ export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): Story
   blessed: false,
   memories: [],
 });
+
+/**
+ * The arrival's small joys (DECISIONS E18), there only while the forest is still beautiful and never required: a
+ * rhododendron bloom picked from a bush by the trail, and a look up into the tall trees.
+ */
+export const ARRIVAL_JOYS = ['bloom', 'canopy'] as const;
+export type ArrivalJoy = (typeof ARRIVAL_JOYS)[number];
 
 export const RETURN_COUNT = 3;
 /** the river's verse has five lost words, each on a stone of its own */
@@ -76,6 +86,7 @@ export type StoryEvent =
   | { type: 'BOOK_SHELVED'; book: number }
   | { type: 'CLOSING_DONE'; task: ClosingTask }
   | { type: 'GRANNY_BOOK_FOUND' }
+  | { type: 'JOY_FOUND'; joy: ArrivalJoy }
   | { type: 'ILLUSION_BROKEN' }
   | { type: 'WORD_STONE_LIFTED'; stone: number }
   | { type: 'WORD_STONE_PLACED'; stone: number }

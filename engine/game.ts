@@ -14,7 +14,7 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, inPlayArea, SITES, SPOTS, TRAIL, VALLEY } from './world/valley/layout';
+import { creekDistance, creekX, inPlayArea, scatterValley, SITES, SPOTS, TRAIL, VALLEY } from './world/valley/layout';
 import { WATER_ABOVE_BED } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
@@ -27,6 +27,7 @@ import { Atmosphere } from './fx/Atmosphere';
 import { Words } from './fx/Words';
 import { Markers } from './fx/Markers';
 import { WordStones } from './fx/WordStones';
+import { buildHairBloom } from './fx/HairBloom';
 import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
 import { Den } from './actors/Den';
@@ -76,6 +77,8 @@ export type DebugApi = {
   keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
   /** where the story's next step is, if guidance is showing one */
   waypoint(): { x: number; z: number } | null;
+  /** the real bush or trunk the arrival would choose near a spot */
+  plantNear: EngineApi['plantNear'];
   /** where the river's word-stones and their stepping stones came to rest (null until the story lays them out) */
   wordStones(): WordStonesLaid | null;
   /** Granny's spirit at a point for a while (dawn) */
@@ -86,6 +89,8 @@ export type DebugApi = {
   shots: string[];
   playShot(id: string): boolean;
   shotActive(): boolean;
+  /** any authored moment is on screen: a shot, a look, the transformation, a level opening */
+  letterboxed(): boolean;
   cameraState(): { position: number[]; direction: number[] };
   setLook(look: WorldLook): void;
   /** raw world uniforms for tuning: hollow 0..1, glass 0..1, creek flow front (z), healing radii (m) */
@@ -105,10 +110,20 @@ declare global {
   }
 }
 
+/** where the picked bloom sits, from her head bone (m): out to her left, up, and forward of the ear */
+const HAIR_BLOOM = { out: 0.088, up: 0.1, forward: 0.025, scale: 0.85 };
+/** a level opening: how far the lens goes out toward the mist (m), how high it rides, and how long it takes to rise and to come back */
+const OPENING = { pushMetres: 16, height: 5.5, liftSeconds: 1.1, returnSeconds: 1.4, clearMetres: 4, lowHeight: 2.3 };
 const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, zoom: 0 };
 const WALK_INTENT: Intent = { ...IDLE_INTENT, moveY: 1 };
 
-export async function startGame(container: HTMLElement, onStatus: (s: GameStatus) => void): Promise<GameHandle> {
+export async function startGame(container: HTMLElement, report: (s: GameStatus) => void): Promise<GameHandle> {
+  /** an authored moment is on screen (letterbox up, controls held) */
+  let letterboxed = false;
+  const onStatus = (s: GameStatus) => {
+    if (s.kind === 'cinematic') letterboxed = s.active;
+    report(s);
+  };
   const params = readParams(window.location.search, process.env.NODE_ENV === 'production');
   const gpu = cleanGpuName(webglRendererName());
   const chosen = loadSettings(window.localStorage).tier;
@@ -196,9 +211,28 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const ambience = new Ambience();
   player.onStep = (running) => ambience.footstep(running, creekDistance(player.position.x, player.position.z) < 2.6);
   const viewForward = new THREE.Vector3();
+  // the bloom she may pick on the way in: it rides on her head bone, tucked into her curls above the ear
+  const hairBloom = buildHairBloom();
+  hairBloom.visible = false;
+  const head = player.root.getObjectByName('Bip01_Head');
+  if (head) {
+    player.root.updateMatrixWorld(true);
+    const at = head.getWorldPosition(new THREE.Vector3());
+    // model forward is (sin h, 0, cos h); her left is forward turned a quarter turn about up
+    const forward = new THREE.Vector3(Math.sin(player.heading), 0, Math.cos(player.heading));
+    const left = new THREE.Vector3(forward.z, 0, -forward.x);
+    hairBloom.position.copy(at).addScaledVector(left, HAIR_BLOOM.out).addScaledVector(forward, HAIR_BLOOM.forward).setY(at.y + HAIR_BLOOM.up);
+    // it faces out from the side of her head and a little up
+    hairBloom.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), left.clone().setY(0.55).normalize());
+    hairBloom.scale.setScalar(HAIR_BLOOM.scale);
+    engine.scene.add(hairBloom);
+    head.attach(hairBloom);
+  }
   const wear = (name: Outfit) => {
     outfit = name;
     player.wear(outfitTextures[name], name === 'fairy');
+    // the guardian's own flowers take its place
+    if (name !== 'forest') hairBloom.visible = false;
   };
   const shots = new ShotPlayer({
     rig,
@@ -286,6 +320,52 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   let grannyUntil = 0;
   let grannyPetals = 0;
   engine.scene.add(atmosphere.sprite, motes.group, words.group, markers.group, wordStones.group, wordStones.light, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
+  /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
+  const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
+  const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
+  /** how near the line from a to b passes to any canopy tree's trunk (m, on the map): a lens closer than a few metres is in its branches */
+  const treeClearance = (a: THREE.Vector3, b: THREE.Vector3) => {
+    const dx = b.x - a.x;
+    const dz = b.z - a.z;
+    const len2 = Math.max(dx * dx + dz * dz, 1e-6);
+    let best = Infinity;
+    for (const t of canopyTrees) {
+      const k = THREE.MathUtils.clamp(((t.x - a.x) * dx + (t.z - a.z) * dz) / len2, 0, 1);
+      best = Math.min(best, Math.hypot(a.x + dx * k - t.x, a.z + dz * k - t.z));
+    }
+    return best;
+  };
+  let sparkles: { at: THREE.Vector3; color: 'rhodo' | 'ember' }[] = [];
+  let sparkleClock = 0;
+  /**
+   * An authored look: the camera eases from behind Sage to a vantage, holds there while `drift` nudges it (k 0..1),
+   * and eases back. Letterboxed, with her controls held.
+   */
+  const authoredLook = async (vantage: THREE.Vector3, look: THREE.Vector3, seconds: number, drift: (k: number, position: THREE.Vector3) => void) => {
+    const rest = rig.restingPose(player.position.clone(), rig.yaw);
+    const pose = { kind: 'pose' as const, position: rest.position.clone(), target: rest.target.clone() };
+    const wasEnabled = controlEnabled;
+    controlEnabled = false;
+    rig.mode = pose;
+    onStatus({ kind: 'cinematic', active: true });
+    const travel = Math.min(2.2, seconds * 0.3);
+    await tweens.run(travel, (k) => {
+      pose.position.lerpVectors(rest.position, vantage, k);
+      pose.target.lerpVectors(rest.target, look, k);
+    });
+    // a slow drift while it holds, so the frame is never dead still
+    await tweens.run(Math.max(0, seconds - travel * 2), (k) => drift(k, pose.position.copy(vantage)), (t) => t);
+    const end = pose.position.clone();
+    await tweens.run(travel, (k) => {
+      pose.position.lerpVectors(end, rest.position, k);
+      pose.target.lerpVectors(look, rest.target, k);
+    });
+    rig.mode = { kind: 'follow' };
+    rig.snapBehind(rig.yaw);
+    onStatus({ kind: 'cinematic', active: false });
+    controlEnabled = wasEnabled;
+  };
+  const handAt = new THREE.Vector3();
   let guideSent = '';
   let zones: Zone[] = [];
   /** debug walkTo: where Sage is walking on her own, if anywhere */
@@ -424,10 +504,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     },
     takeBook: (index) => {
       bookstore.takeBook(index);
+      player.setCarrying(true);
       ambience.shop('pickup');
     },
     shelveBook: (index, instant) => {
       bookstore.shelve(index, instant);
+      player.setCarrying(false);
       if (!instant) ambience.shop('slide');
     },
     closeUp: (task, instant) => {
@@ -441,6 +523,8 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     showGrannyBook: (visible) => bookstore.setGrannyBook(visible),
     setWordStones: (layout) => {
       wordStonesLaid = null;
+      // laying them out again puts any carried stone back on the bank
+      player.setCarrying(false);
       if (!layout) {
         wordStones.set(null, [], []);
         return null;
@@ -466,10 +550,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     },
     liftWordStone: (index) => {
       wordStones.lift(index);
+      player.setCarrying(true);
       ambience.shop('pickup');
     },
     placeWordStone: (index, instant) => {
       wordStones.place(index, instant);
+      if (!instant) player.setCarrying(false);
       const at = wordStones.placeOf(index);
       if (instant || !at) return;
       motes.swirl(() => at, 18, 2.6, 'ember');
@@ -586,15 +672,15 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     },
     setMarkers: (list) => markers.set(list),
     removeMarker: (id) => markers.remove(id),
-    setGuide: (target) => {
+    setGuide: (target, close) => {
+      chickadee.leadMetres = close ? 4.5 : 7;
       chickadee.setGuide(target);
       chickadee.appear(player.position);
     },
     teleport: (spot) => void teleport(spot),
     whereIsSage: () => (place === 'forest' ? { x: player.position.x, z: player.position.z, heading: player.heading } : null),
-    regard: async (target, seconds) => {
+    regard: (target, seconds) => {
       const feet = player.position.clone();
-      const rest = rig.restingPose(feet, rig.yaw);
       const aim = new THREE.Vector3(target.x, valley.heightfield.heightAt(target.x, target.z) + (target.height ?? 1), target.z);
       // a vantage behind and above her, on the line from the target through Sage, so both are in frame
       const away = feet.clone().sub(aim).setY(0);
@@ -604,29 +690,80 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       const vantage = feet.clone().addScaledVector(away, 4.2).addScaledVector(side, 1.6);
       vantage.y = Math.max(feet.y + 2.6, ground.heightAt(vantage.x, vantage.z) + 1.2);
       const look = aim.clone().lerp(feet.clone().setY(feet.y + 1.2), 0.25);
+      return authoredLook(vantage, look, seconds, (k, position) => position.addScaledVector(side, k * 0.5).setY(vantage.y + k * 0.25));
+    },
+    openWay: async (toward, mistTo, seconds) => {
+      const feet = player.position.clone();
+      const heightAt = (x: number, z: number) => valley.heightfield.heightAt(x, z);
+      const flat = (from: THREE.Vector3, to: { x: number; z: number }) => new THREE.Vector3(to.x - from.x, 0, to.z - from.z).normalize();
+      const wall = mistFront === NO_MIST ? feet.z - 40 : mistFront;
+      // the lens rises over her, then goes out to the open air above the creek, short of where the mist stands: near
+      // enough that the wall is a wall, and the forest is seen coming out of it
+      const overZ = Math.min(feet.z - 2, Math.max(wall + 12, feet.z - OPENING.pushMetres));
+      const over = { x: creekX(overZ), z: overZ };
+      const ahead = flat(feet, toward);
+      // it rises behind her if the air there is clear of branches, else straight over her head
+      const lift = [-2.4, 0, 2].map((back) => feet.clone().addScaledVector(ahead, back)).reduce((a, b) => (treeClearance(b, b) > Math.min(treeClearance(a, a), OPENING.clearMetres) ? b : a));
+      // under trees it stays below the boughs: a lens among needles shows nothing
+      lift.y = feet.y + (treeClearance(lift, lift) >= OPENING.clearMetres ? 3.4 : OPENING.lowHeight);
+      // of the ways out toward the creek, the one that keeps furthest from the trees, straightest first
+      const straight = flat(feet, over);
+      const span = Math.min(Math.hypot(over.x - feet.x, over.z - feet.z), OPENING.pushMetres);
+      const paths = [0, 0.45, -0.45, 0.9, -0.9].map((turn) => {
+        const out = straight.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
+        const reach = Math.max(0, Math.min(span, cameraBlockers.raycastXZ(feet.x, feet.z, out.x, out.z, OPENING.pushMetres, 0.5) - 1));
+        const end = feet.clone().addScaledVector(out, reach);
+        return { end, clear: Math.min(treeClearance(lift, end), OPENING.clearMetres) };
+      });
+      const path = paths.reduce((a, b) => (b.clear > a.clear + 0.3 ? b : a));
+      const push = path.end;
+      const rise = path.clear >= OPENING.clearMetres ? OPENING.height : OPENING.lowHeight + 0.5;
+      push.y = Math.max(heightAt(push.x, push.z) + rise, feet.y + rise - 0.5);
+      const look = push.clone().addScaledVector(flat(push, toward), 30);
+      look.y = heightAt(look.x, look.z) + 2.5;
+      const rest = rig.restingPose(feet, rig.yaw);
       const pose = { kind: 'pose' as const, position: rest.position.clone(), target: rest.target.clone() };
       const wasEnabled = controlEnabled;
       controlEnabled = false;
       rig.mode = pose;
       onStatus({ kind: 'cinematic', active: true });
-      const travel = Math.min(2.2, seconds * 0.3);
-      await tweens.run(travel, (k) => {
-        pose.position.lerpVectors(rest.position, vantage, k);
+      // the bird leaves from just ahead of the lens and stays ahead of it, into where the mist was
+      const from = feet.clone().addScaledVector(ahead, 1.2).setY(feet.y + 2.3);
+      const land = push.clone().addScaledVector(flat(push, toward), 14);
+      land.y = heightAt(land.x, land.z) + 2.2;
+      chickadee.flyThrough(from, land, seconds * 0.85);
+      // a few embers go with it, so the eye can follow something that small
+      motes.flow(from, land, 14, seconds * 0.85, 'ember');
+      ambience.feeBee();
+      await tweens.run(OPENING.liftSeconds, (k) => {
+        pose.position.lerpVectors(rest.position, lift, k);
         pose.target.lerpVectors(rest.target, look, k);
       });
-      // a slow drift while it holds, so the frame is never dead still
-      await tweens.run(Math.max(0, seconds - travel * 2), (k) => {
-        pose.position.copy(vantage).addScaledVector(side, k * 0.5).setY(vantage.y + k * 0.25);
-      }, (t) => t);
-      const end = pose.position.clone();
-      await tweens.run(travel, (k) => {
-        pose.position.lerpVectors(end, rest.position, k);
+      const pushSeconds = Math.max(0.5, seconds - OPENING.liftSeconds - OPENING.returnSeconds);
+      api.setMistFront(mistTo, pushSeconds);
+      await tweens.run(pushSeconds, (k) => pose.position.lerpVectors(lift, push, k));
+      await tweens.run(OPENING.returnSeconds, (k) => {
+        pose.position.lerpVectors(push, rest.position, k);
         pose.target.lerpVectors(look, rest.target, k);
       });
       rig.mode = { kind: 'follow' };
       rig.snapBehind(rig.yaw);
       onStatus({ kind: 'cinematic', active: false });
       controlEnabled = wasEnabled;
+    },
+    dismissGuide: () => chickadee.leave(),
+    plantNear: (plant, spot, reach) => {
+      const near = plants.filter((p) => p.kind === plant && Math.hypot(p.x - spot.x, p.z - spot.z) <= reach);
+      const size = (p: (typeof plants)[number]) => p.scale * (p.girth ?? 1);
+      const best = near.reduce<(typeof plants)[number] | null>((a, p) => (!a || size(p) > size(a) ? p : a), null);
+      // the same radius the valley's colliders give it (ValleyScene: a thicket 1 m, a poplar trunk 0.5 m, as baked)
+      return best && { x: best.x, z: best.z, radius: (plant === 'rhodo' ? 1 : 0.5) * size(best) };
+    },
+    wearBloom: (on) => {
+      hairBloom.visible = on && outfit === 'forest';
+    },
+    setSparkles: (points) => {
+      sparkles = points.map((p) => ({ at: new THREE.Vector3(p.x, valley.heightfield.heightAt(p.x, p.z) + p.height, p.z), color: p.color }));
     },
     setPaused: (paused) => {
       engine.frozen = paused;
@@ -661,11 +798,9 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     motes.update(dt);
     words.update(dt);
     markers.update(dt);
-    wordStones.update(dt, player.position, player.heading);
     chickadee.update(dt, player.position);
     animals.update(dt);
     den.update(dt, engine.camera.position);
-    bookstore.update(dt, { x: player.position.x, y: player.position.y, z: player.position.z, heading: player.heading });
     // lantern: warm light at her side, brighter as she nears the next sign
     const near = lanternTarget ? Math.max(0, 1 - Math.hypot(player.position.x - lanternTarget.x, player.position.z - lanternTarget.z) / 14) : 0;
     const wantLantern = lanternOn ? 2.4 + near * near * 7 + Math.sin(engine.elapsed * 11) * 0.12 : 0;
@@ -693,6 +828,12 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         beaconEmbers = 0.45;
         motes.swirl(() => at, 7, 3.4, 'ember');
       }
+    }
+    // optional things to do keep a few small lights rising, so they are found by eye and not by a marker
+    sparkleClock -= dt;
+    if (sparkleClock <= 0 && place === 'forest') {
+      sparkleClock = 0.7;
+      for (const s of sparkles) motes.swirl(() => s.at, 4, 3, s.color);
     }
     // Granny: petals keep rising where she stands, with a soft light
     const here = engine.elapsed < grannyUntil;
@@ -741,6 +882,10 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     updateZones();
     if (controlEnabled && promptZone && input.hit('KeyE')) interacted(promptZone.id);
     player.update(dt, intent, directed?.yaw ?? walking?.yaw ?? rig.yaw, ground);
+    // what she carries rides in her right palm: after her pose for this frame, or it trails the hand
+    player.handAnchor.getWorldPosition(handAt);
+    wordStones.update(dt, handAt, player.heading);
+    bookstore.update(dt, { x: handAt.x, y: handAt.y, z: handAt.z, heading: player.heading });
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     lighting.follow(player.position);
     const { x, z } = player.position;
@@ -796,6 +941,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       feeBee: () => ambience.feeBee(),
       keeperPose: (pose) => den.setPose(pose),
       waypoint: () => api.waypoint(),
+      plantNear: (plant, spot, reach) => api.plantNear(plant, spot, reach),
       wordStones: () => wordStonesLaid,
       grannyAppear: (at, seconds) => api.grannyAppear(at, seconds),
       setOutfit: wear,
@@ -807,6 +953,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         return true;
       },
       shotActive: () => shots.active,
+      letterboxed: () => letterboxed,
       cameraState: () => ({ position: engine.camera.position.toArray(), direction: engine.camera.getWorldDirection(new THREE.Vector3()).toArray() }),
       cameraPose: (position, target) => {
         rig.mode = { kind: 'pose', position: new THREE.Vector3(...position), target: new THREE.Vector3(...target) };

@@ -5,7 +5,10 @@
  */
 export const OBJECTIVES = {
   status: 'draft' as const,
-  arriving: 'Follow the trail into the forest',
+  /** the arrival (DECISIONS E18): the chickadee hops ahead down the trail; the small joys are prompts only, never asked for */
+  arriving: 'Follow the chickadee down to the creek',
+  pickBloom: 'Pick a rhododendron bloom',
+  lookUp: 'Look up into the trees',
   /** the first trial (DECISIONS E17): the river's words lie on stones along the bank */
   stones: (placed: number, total: number) => `Bring the river its lost words · ${placed} of ${total}`,
   liftStone: (word: string) => `Pick up “${word}”`,

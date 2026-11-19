@@ -108,8 +108,25 @@ export type EngineApi = {
   /** glowing things to find (note pages); remove one when it is picked up */
   setMarkers(markers: { id: string; x: number; z: number }[]): void;
   removeMarker(id: string): void;
-  /** where the chickadee leads, or null to let it rest */
-  setGuide(target: { x: number; z: number } | null): void;
+  /** where the chickadee leads, or null to let it rest; `close` keeps it a few steps ahead, where she can watch it go */
+  setGuide(target: { x: number; z: number } | null, close?: boolean): void;
+  /** the chickadee flies up and away and is gone until it is given somewhere to lead again */
+  dismissGuide(): void;
+  /**
+   * The arrival: the largest rhododendron bush or poplar within `reach` metres of a spot, with the radius she cannot
+   * walk inside, or null if none grows there (the scatter differs by quality tier).
+   */
+  plantNear(plant: 'rhodo' | 'poplar', spot: { x: number; z: number }, reach: number): { x: number; z: number; radius: number } | null;
+  /** a rhododendron bloom tucked into her hair (the arrival); it gives way to the guardian's flowers */
+  wearBloom(on: boolean): void;
+  /** small lights that keep rising at each point, `height` metres above the ground, to draw the eye to something optional */
+  setSparkles(points: { x: number; z: number; height: number; color: 'rhodo' | 'ember' }[]): void;
+  /**
+   * A level opens: the camera rises over Sage and goes out toward the mist, which parts to `mistTo` (as setMistFront)
+   * while it watches, and the chickadee flies from beside her into where the mist stood, toward `toward`. Letterboxed;
+   * her controls are held. Resolves when the camera is back behind her.
+   */
+  openWay(toward: { x: number; z: number }, mistTo: number | null, seconds: number): Promise<void>;
   teleport(spot: string): void;
   /** where Sage stands in the valley and the way she faces (model forward is (sin heading, 0, cos heading)); null indoors */
   whereIsSage(): { x: number; z: number; heading: number } | null;

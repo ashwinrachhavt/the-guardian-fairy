@@ -55,6 +55,10 @@ export class Chickadee {
   private time = 0;
   private hopIn = 0;
   private pinned = false;
+  /** how far ahead of her it perches (m): shorter where she should be able to watch it go */
+  leadMetres = LEAD_METRES;
+  /** flying off: it vanishes when it gets there */
+  private leaving = false;
 
   constructor(private readonly groundAt: (x: number, z: number) => number) {
     const bird = buildBird();
@@ -71,8 +75,9 @@ export class Chickadee {
 
   /** bring the bird into the world beside her (it arrives when the river heals) */
   appear(near: THREE.Vector3) {
-    if (this.root.visible && !this.pinned) return;
+    if (this.root.visible && !this.pinned && !this.leaving) return;
     this.pinned = false;
+    this.leaving = false;
     this.root.visible = true;
     this.root.position.set(near.x + 6, near.y + 5, near.z - 6);
     this.flyTo(this.perchFor(near));
@@ -90,6 +95,24 @@ export class Chickadee {
   hide() {
     this.root.visible = false;
     this.pinned = false;
+    this.leaving = false;
+  }
+
+  /** up over the trees and gone (the Hollow has nothing moving in it); `appear` brings it back */
+  leave() {
+    if (!this.root.visible || this.leaving) return;
+    this.leaving = true;
+    const here = this.root.position;
+    this.flyTo(new THREE.Vector3(here.x + 16, here.y + 13, here.z + 22));
+  }
+
+  /** an authored flight from one point to another (a level opening); it goes back to leading once it lands */
+  flyThrough(from: THREE.Vector3, to: THREE.Vector3, seconds: number) {
+    this.root.visible = true;
+    this.pinned = false;
+    this.leaving = false;
+    this.root.position.copy(from);
+    this.mode = { kind: 'flying', from: from.clone(), to: to.clone(), t: 0, seconds };
   }
 
   get visible(): boolean {
@@ -108,7 +131,7 @@ export class Chickadee {
       const dx = this.target.x - player.x;
       const dz = this.target.z - player.z;
       const d = Math.hypot(dx, dz);
-      const lead = Math.min(LEAD_METRES, d);
+      const lead = Math.min(this.leadMetres, d);
       x = d < 0.01 ? this.target.x : player.x + (dx / d) * lead;
       z = d < 0.01 ? this.target.z : player.z + (dz / d) * lead;
     }
@@ -138,7 +161,10 @@ export class Chickadee {
       for (const w of this.wings) w.scale.set(1, 1, 1);
       this.wings[0]!.rotation.z = -flap;
       this.wings[1]!.rotation.z = flap;
-      if (mode.t >= 1) this.mode = { kind: 'perched' };
+      if (mode.t >= 1) {
+        this.mode = { kind: 'perched' };
+        if (this.leaving) this.hide();
+      }
       return;
     }
     // folded: wings lie along the flanks
@@ -151,7 +177,7 @@ export class Chickadee {
     if (this.pinned) return;
     const perch = this.perchFor(player);
     const here = this.root.position;
-    const playerNear = Math.hypot(player.x - here.x, player.z - here.z) < HOP_WHEN_WITHIN;
+    const playerNear = Math.hypot(player.x - here.x, player.z - here.z) < Math.min(HOP_WHEN_WITHIN, this.leadMetres * 0.6);
     const strayed = Math.hypot(perch.x - here.x, perch.z - here.z) > LEAD_METRES * 1.8;
     const atGoal = this.target && Math.hypot(this.target.x - here.x, this.target.z - here.z) < 0.6;
     if ((playerNear && !atGoal) || strayed) this.flyTo(perch);
