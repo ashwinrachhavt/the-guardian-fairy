@@ -283,6 +283,86 @@
       "approvedForRelease": true
     },
     {
+      "path": "public/assets/veg/props/dandelion_01.glb",
+      "source": "https://polyhaven.com/a/dandelion_01",
+      "author": "Poly Haven (Rob Tuytel, Rico Cilliers)",
+      "licence": "CC0",
+      "bytes": 284352,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/periwinkle_plant.glb",
+      "source": "https://polyhaven.com/a/periwinkle_plant",
+      "author": "Poly Haven (Amal Kumar)",
+      "licence": "CC0",
+      "bytes": 378512,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/nettle_plant.glb",
+      "source": "https://polyhaven.com/a/nettle_plant",
+      "author": "Poly Haven (Rob Tuytel, Rico Cilliers)",
+      "licence": "CC0",
+      "bytes": 326524,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/weed_plant_02.glb",
+      "source": "https://polyhaven.com/a/weed_plant_02",
+      "author": "Poly Haven (Rob Tuytel, Rico Cilliers)",
+      "licence": "CC0",
+      "bytes": 231732,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/shrub_04.glb",
+      "source": "https://polyhaven.com/a/shrub_04",
+      "author": "Poly Haven (Rico Cilliers)",
+      "licence": "CC0",
+      "bytes": 188396,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/rock_moss_set_01.glb",
+      "source": "https://polyhaven.com/a/rock_moss_set_01",
+      "author": "Poly Haven (Kless Gyzen)",
+      "licence": "CC0",
+      "bytes": 706024,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/rock_moss_set_01_far.glb",
+      "source": "https://polyhaven.com/a/rock_moss_set_01",
+      "author": "Poly Haven (Kless Gyzen)",
+      "licence": "CC0",
+      "bytes": 73352,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/dead_tree_trunk_02.glb",
+      "source": "https://polyhaven.com/a/dead_tree_trunk_02",
+      "author": "Poly Haven (Jenelle van Heerden, Rico Cilliers)",
+      "licence": "CC0",
+      "bytes": 902580,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/tree_stump_02.glb",
+      "source": "https://polyhaven.com/a/tree_stump_02",
+      "author": "Poly Haven (Rob Tuytel)",
+      "licence": "CC0",
+      "bytes": 345852,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/veg/props/dry_branches_medium_01.glb",
+      "source": "https://polyhaven.com/a/dry_branches_medium_01",
+      "author": "Poly Haven (Rico Cilliers)",
+      "licence": "CC0",
+      "bytes": 287684,
+      "approvedForRelease": true
+    },
+    {
       "path": "public/assets/tex/ground/brown_mud_leaves_01_diff.jpg",
       "source": "https://polyhaven.com/a/brown_mud_leaves_01",
       "author": "Poly Haven",
