@@ -8,6 +8,7 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { addGuardianClothes } from './guardian';
 import type { Intent } from '../core/Input';
 import { addCurls, addGlasses, darkenBaseHair, findBodyMaterial, headFrame } from './appearance';
+import { CarryPose } from './carryPose';
 
 export type Ground = {
   heightAt(x: number, z: number): number;
@@ -47,6 +48,8 @@ type Air = { grounded: boolean; vy: number; landing: number };
 /** when the way ahead is too high, she slides along it: these turns (radians) are tried in order */
 const SLIDE_TURNS = [0, 0.9, -0.9, 1.45, -1.45] as const;
 const LAND_SECONDS = 0.35;
+/** how long her arm takes to come up to carry, or to let go (s) */
+const CARRY_SECONDS = 0.3;
 
 type Locomotion = 'idle' | 'walk' | 'jog';
 type AirClip = 'jump_start' | 'fall' | 'land';
@@ -76,6 +79,10 @@ export class Player {
   private readonly body: THREE.MeshStandardMaterial;
   /** the guardian's layered clothes: built once, shown when she has become the forest's guardian */
   private readonly guardian: THREE.Object3D[];
+  private readonly carryPose: CarryPose;
+  private carrying = false;
+  /** how far her arm has come up to carry, 0..1 */
+  private carryAmount = 0;
 
   constructor(gltf: GLTF, clips: Record<string, ClipInfo>, look: { curls: number }) {
     const model = gltf.scene;
@@ -93,6 +100,7 @@ export class Player {
       mesh.frustumCulled = false;
     });
     this.root.add(model);
+    this.carryPose = new CarryPose(this.root, model);
     this.mixer = new THREE.AnimationMixer(model);
     const action = (name: Locomotion) => {
       const clip = gltf.animations.find((a) => a.name === name);
@@ -136,6 +144,22 @@ export class Player {
 
   get guardianPieces(): number {
     return this.guardian.length;
+  }
+
+  /**
+   * Hold her right hand cupped in front of her waist (over idle, walk and run; a jump takes the arm back until she
+   * lands), or let the arm go back to the clips.
+   */
+  setCarrying(on: boolean) {
+    this.carrying = on;
+  }
+
+  /**
+   * Follows her right palm at unit scale: +Y out of the palm, +Z along the fingers. Parent a carried thing to it.
+   * It follows the hand whether or not she is carrying.
+   */
+  get handAnchor(): THREE.Object3D {
+    return this.carryPose.anchor;
   }
 
   get position(): THREE.Vector3 {
@@ -246,6 +270,9 @@ export class Player {
       a.setEffectiveWeight(weights[name]);
       if (name !== 'idle') a.time = this.phase * a.getClip().duration;
     }
+    this.carryPose.release();
     this.mixer.update(dt);
+    this.carryAmount = THREE.MathUtils.clamp(this.carryAmount + (this.carrying ? dt : -dt) / CARRY_SECONDS, 0, 1);
+    this.carryPose.apply(smoothstep01(this.carryAmount) * ground);
   }
 }
