@@ -2,85 +2,33 @@
 
 import { useMemo, useState } from 'react';
 import { GROVE_RIDDLES, RIDDLE_TEXT, RIVER_VERSE } from '@/content/trials';
-import { shuffledChoices, wrongGaps } from '@/game/trials';
+import { shuffledChoices } from '@/game/trials';
 import styles from './Trial.module.css';
 
 /**
- * The first trial: the river's song with gaps in it and its lost words drifting below. A word goes into the first
- * empty gap; a filled gap gives its word back. When every gap is full the verse is checked: right, it is mended;
- * wrong, the misplaced words are marked and, after two tries, the first of them is set right for her.
+ * The first trial: the river's song as it stands. Each word-stone she sets on its stepping stone fills its gap here;
+ * the word just set arrives in ember. Nothing to press: the playing happens in the world.
  */
-export function VersePuzzle({ onDone }: { onDone: (mended: boolean) => void }) {
-  const answers = RIVER_VERSE.answers;
-  const pool = useMemo(() => [...answers, ...RIVER_VERSE.strays].sort((a, b) => a.localeCompare(b)), [answers]);
-  const [placed, setPlaced] = useState<(string | null)[]>(() => answers.map(() => null));
-  const [wrong, setWrong] = useState<number[]>([]);
-  const [tries, setTries] = useState(0);
-  const [mended, setMended] = useState(false);
-
-  const settle = (next: (string | null)[]) => {
-    setPlaced(next);
-    if (next.some((w) => w === null)) return setWrong([]);
-    const misplaced = wrongGaps(next, answers);
-    if (misplaced.length === 0) {
-      setWrong([]);
-      setMended(true);
-      window.setTimeout(() => onDone(true), 1800);
-      return;
-    }
-    setWrong(misplaced);
-    setTries((t) => t + 1);
-    // never stuck: after two tries the river gives one word back itself
-    if (tries + 1 >= 2) {
-      const first = misplaced[0]!;
-      window.setTimeout(() => setPlaced((now) => now.map((w, i) => (i === first ? answers[i]! : w === answers[first] ? null : w))), 1200);
-    }
-  };
-  const place = (word: string) => {
-    const gap = placed.indexOf(null);
-    if (gap >= 0 && !mended) settle(placed.map((w, i) => (i === gap ? word : w)));
-  };
-  const lift = (gap: number) => !mended && settle(placed.map((w, i) => (i === gap ? null : w)));
-
+export function VerseLines({ placed, latest }: { placed: readonly number[]; latest: number }) {
   let gap = 0;
   return (
-    <div className={styles.veil} role="dialog" aria-modal="true" aria-label="The river's verse">
-      <section className={`${styles.sheet} ${mended ? styles.mended : ''}`}>
-        <p className={styles.ask}>{RIVER_VERSE.ask}</p>
-        <div className={styles.verse}>
-          {RIVER_VERSE.lines.map((line) => (
-            <p key={line}>
-              {line.split('___').flatMap((text, part, parts) => {
-                if (part === parts.length - 1) return [text];
-                const index = gap++;
-                const word = placed[index];
-                return [
-                  text,
-                  <button key={index} type="button" className={`${styles.gap} ${word ? styles.filled : ''} ${wrong.includes(index) ? styles.wrong : ''}`} onClick={() => lift(index)} aria-label={word ? `Take back ${word}` : `Gap ${index + 1}`}>
-                    {word ?? ' '}
-                  </button>,
-                ];
-              })}
-            </p>
-          ))}
-        </div>
-        <div className={styles.pool} aria-label="The drifting words">
-          {pool.map((word) => (
-            <button key={word} type="button" className={styles.word} disabled={placed.includes(word) || mended} onClick={() => place(word)}>
-              {word}
-            </button>
-          ))}
-        </div>
-        <p className={styles.note} role="status">
-          {mended ? ' ' : wrong.length ? RIVER_VERSE.hint : ' '}
+    <section className={`${styles.verse} ${styles.standing} ${placed.length === RIVER_VERSE.answers.length ? styles.whole : ''}`} role="status" aria-label="The river's verse">
+      {RIVER_VERSE.lines.map((line) => (
+        <p key={line}>
+          {line.split('___').flatMap((text, part, parts) => {
+            if (part === parts.length - 1) return [text];
+            const index = gap++;
+            const set = placed.includes(index);
+            return [
+              text,
+              <span key={index} className={`${styles.gap} ${set ? styles.filled : ''} ${index === latest ? styles.arriving : ''}`}>
+                {set ? RIVER_VERSE.answers[index] : ' '}
+              </span>,
+            ];
+          })}
         </p>
-        {!mended && (
-          <button type="button" className={styles.leave} onClick={() => onDone(false)}>
-            {RIDDLE_TEXT.leave}
-          </button>
-        )}
-      </section>
-    </div>
+      ))}
+    </section>
   );
 }
 

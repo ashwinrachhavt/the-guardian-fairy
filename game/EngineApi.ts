@@ -11,6 +11,13 @@ export type HealSite = 'river' | 'grove' | 'meadow' | 'valley' | `page${0 | 1 | 
 export type OutfitName = 'forest' | 'bookstore' | 'fairy';
 export type AnimalName = 'deer' | 'frog' | 'raven' | 'hummingbird';
 export type Zone = { id: string; x: number; z: number; radius: number; prompt?: string };
+/**
+ * The river's word-stones: where each lies on the bank with its word, the stepping stone each belongs on, and where
+ * she stands on the bank to set one down.
+ */
+export type WordStoneLayout = { stones: readonly { x: number; z: number; word: string }[]; places: readonly { x: number; z: number }[]; stand: { x: number; z: number } };
+/** where the engine found room for them: the valley's rocks fall differently on each quality tier */
+export type WordStonesLaid = { stones: { x: number; z: number }[]; places: { x: number; z: number }[]; stand: { x: number; z: number } };
 export type WorldChange = { hollow?: number; glass?: number; flowFront?: number; heal?: Partial<Record<HealSite, number>> };
 
 export type EngineApi = {
@@ -49,6 +56,16 @@ export type EngineApi = {
   /** bookstore: softly light the next thing to do, or nothing */
   highlight(target: ShopTarget | null): void;
   showGrannyBook(visible: boolean): void;
+  /**
+   * Chapter 1: lay the river's word-stones on the bank and the stepping stones at the bend, or take them away (null).
+   * Returns where they came to rest: each word-stone on the clear ground nearest its spot, and the line of stepping
+   * stones on the nearest stretch of water with no boulder in it. null when they are taken away.
+   */
+  setWordStones(layout: WordStoneLayout | null): WordStonesLaid | null;
+  /** Chapter 1: Sage lifts word-stone 0..4 and carries it; its stepping stone glows until it is set down */
+  liftWordStone(index: number): void;
+  /** Chapter 1: the word-stone goes to its stepping stone (from her hands, or straight there when `instant`) */
+  placeWordStone(index: number, instant?: boolean): void;
   chickadeeAtWindow(): void;
   /** plays an in-engine shot and resolves when it ends */
   playShot(id: string): Promise<void>;

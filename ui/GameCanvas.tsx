@@ -13,7 +13,7 @@ import { FilmPlayer } from './FilmPlayer';
 import { filmsAt, type Film, type FilmSlot } from '@/content/films';
 import { Pause } from './Pause';
 import { ValleyMap } from './ValleyMap';
-import { RiddleCard, VersePuzzle } from './Trial';
+import { RiddleCard, VerseLines } from './Trial';
 import { trialsPassed } from '@/game/trials';
 import { PLACE_TEXT } from '@/content/places';
 import { knownPlaces, placeAt } from '@/game/valleyMap';
@@ -48,8 +48,10 @@ export function GameCanvas() {
   const [journal, setJournal] = useState<JournalRequest | null>(null);
   const [line, setLine] = useState<Line | null>(null);
   const [notePage, setNotePage] = useState<PageRequest | null>(null);
-  /** a trial on screen: the river's verse, or the riddle of one glass tree */
-  const [trial, setTrial] = useState<{ kind: 'verse'; resolve: (ok: boolean) => void } | { kind: 'riddle'; page: number; resolve: (ok: boolean) => void } | null>(null);
+  /** a trial on screen: the riddle of one glass tree */
+  const [trial, setTrial] = useState<{ kind: 'riddle'; page: number; resolve: (ok: boolean) => void } | null>(null);
+  /** the river's verse, shown for a few seconds as each word-stone is set down */
+  const [verse, setVerse] = useState<{ placed: readonly number[]; latest: number } | null>(null);
   /** how many of the forest's three trials are passed: the buds that have opened */
   const [blooms, setBlooms] = useState(0);
   const [bearing, setBearing] = useState<number | null>(null);
@@ -82,6 +84,7 @@ export function GameCanvas() {
     let dispose: (() => void) | null = null;
     let lineTimer = 0;
     let announceTimer = 0;
+    let verseTimer = 0;
     const query = new URLSearchParams(window.location.search);
     // captures and perf runs (?test=1) look at the bare world unless they ask for the story
     const storyOn = query.get('test') !== '1' || query.get('story') === '1';
@@ -122,7 +125,11 @@ export function GameCanvas() {
                 setObjective: (text) => setObjective(text),
                 playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, memories: storyRef.current?.().memories ?? [], onBlessed, resolve })),
                 showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
-                mendVerse: () => new Promise((resolve) => setTrial({ kind: 'verse', resolve })),
+                showVerse: (placed, latest) => {
+                  setVerse({ placed, latest });
+                  window.clearTimeout(verseTimer);
+                  verseTimer = window.setTimeout(() => setVerse(null), 6500);
+                },
                 askRiddle: (page) => new Promise((resolve) => setTrial({ kind: 'riddle', page, resolve })),
                 announce: (text) => {
                   setPlaceName(text);
@@ -300,14 +307,7 @@ export function GameCanvas() {
           }}
         />
       )}
-      {trial?.kind === 'verse' && (
-        <VersePuzzle
-          onDone={(ok) => {
-            trial.resolve(ok);
-            setTrial(null);
-          }}
-        />
-      )}
+      {ready && verse && !paused && map === null && <VerseLines key={verse.latest} placed={verse.placed} latest={verse.latest} />}
       {trial?.kind === 'riddle' && (
         <RiddleCard
           page={trial.page}

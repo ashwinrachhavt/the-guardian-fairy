@@ -1,4 +1,4 @@
-/** The forest's three trials: how many Sage has passed, and the checks behind the two word trials. Pure. */
+/** The forest's three trials: how many Sage has passed, and the order a riddle's answers are offered in. Pure. */
 import type { StoryState } from './story/state';
 
 const ORDER = ['bookstore', 'river', 'grove', 'meadow', 'keeper', 'dawn', 'end'] as const;
@@ -6,11 +6,6 @@ const ORDER = ['bookstore', 'river', 'grove', 'meadow', 'keeper', 'dawn', 'end']
 /** 0..3: the river, the grove and the meadow, each passed when its chapter is left behind */
 export function trialsPassed(state: StoryState): number {
   return Math.max(0, Math.min(3, ORDER.indexOf(state.chapter) - 1));
-}
-
-/** which gaps of the verse hold the wrong word (empty when it is mended); an empty gap counts as wrong */
-export function wrongGaps(placed: readonly (string | null)[], answers: readonly string[]): number[] {
-  return answers.flatMap((answer, i) => (placed[i] === answer ? [] : [i]));
 }
 
 /** the answers to offer for a riddle, in an order that is the same every time for that riddle */

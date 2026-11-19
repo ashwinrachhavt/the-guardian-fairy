@@ -6,6 +6,10 @@
 export const OBJECTIVES = {
   status: 'draft' as const,
   arriving: 'Follow the trail into the forest',
+  /** the first trial (DECISIONS E17): the river's words lie on stones along the bank */
+  stones: (placed: number, total: number) => `Bring the river its lost words · ${placed} of ${total}`,
+  liftStone: (word: string) => `Pick up “${word}”`,
+  setStone: (word: string) => `Set “${word}” in the river`,
   toTheWater: 'Kneel by the still water',
   pages: (found: number, total: number) => `Find the pages from Granny’s book · ${found} of ${total}`,
   listen: 'Listen to the animals in the meadow',

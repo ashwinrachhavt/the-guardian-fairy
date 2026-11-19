@@ -18,9 +18,15 @@
 .verse { font-family: var(--font-display), Georgia, serif; font-size: clamp(1.35rem, 2.4vw, 1.9rem); line-height: 1.9; text-align: center; }
 .verse p { margin: 0; }
 .question { margin: 0.4rem 0; font-family: var(--font-display), Georgia, serif; font-size: clamp(1.4rem, 2.5vw, 2rem); line-height: 1.5; text-align: center; max-width: 34rem; }
-.gap { display: inline-block; min-width: 5.2rem; margin: 0 0.3rem; padding: 0 0.5rem; font: inherit; color: var(--moss-900); background: none; border: none; border-bottom: 2px dashed rgb(75 55 38 / 0.5); cursor: pointer; transition: border-color 300ms var(--ease-out), color 300ms var(--ease-out); }
+/* the verse over the world while she carries its words home: a slip of parchment, nothing to press */
+.standing { position: absolute; z-index: 3; left: 50%; top: 5.6rem; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 1rem 2.2rem 1.1rem; color: var(--moss-900); background: radial-gradient(ellipse at 30% 20%, rgb(255 251 238 / 0.9), transparent 60%), var(--parchment-50); border-radius: 6px; box-shadow: 0 18px 60px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(75 55 38 / 0.35); font-size: clamp(1.15rem, 1.9vw, 1.55rem); line-height: 1.75; pointer-events: none; animation: standing 6500ms var(--ease-out) both; }
+/* every word is home: the page takes on the ember of her own light */
+.whole { box-shadow: 0 0 70px rgb(242 196 109 / 0.55), inset 0 0 0 1px rgb(201 143 42 / 0.6); }
+.gap { display: inline-block; min-width: 4.6rem; margin: 0 0.3rem; padding: 0 0.5rem; border-bottom: 2px dashed rgb(75 55 38 / 0.5); }
 .filled { font-family: var(--font-hand), cursive; font-size: 1.15em; border-bottom-style: solid; border-bottom-color: var(--moss-600); }
-.wrong { color: #8a3b2e; border-bottom-color: #b3543f; }
+.arriving { animation: arriving 1800ms var(--ease-out) both; }
+@keyframes standing { 0% { opacity: 0; } 8% { opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes arriving { from { color: #c98f2a; text-shadow: 0 0 18px rgb(242 196 109 / 0.9); opacity: 0; } 35% { opacity: 1; } to { color: var(--moss-900); text-shadow: none; } }
 .pool { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.7rem; margin-top: 0.4rem; }
 .word { font-family: var(--font-hand), cursive; font-size: 1.5rem; color: var(--moss-900); background: rgb(167 183 154 / 0.35); border: 1px solid rgb(74 93 58 / 0.45); border-radius: 999px; padding: 0.2rem 1.2rem; cursor: pointer; transition: opacity 400ms var(--ease-out), background 300ms var(--ease-out), transform 300ms var(--ease-out); }
 .riddle .word { font-family: var(--font-body), Georgia, serif; font-size: 1.3rem; padding: 0.45rem 1.4rem; }

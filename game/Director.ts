@@ -5,7 +5,7 @@
 import { filmsAt, type FilmSlot } from '@/content/films';
 import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/forest';
 import { OBJECTIVES } from '@/content/objectives';
-import { TRIALS } from '@/content/trials';
+import { RIVER_VERSE, TRIALS } from '@/content/trials';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '@/engine/world/valley/layout';
 import { allRestored, ANIMALS, interact, promptFor, type Animal } from './puzzle/voices';
 import type { EngineApi, Zone } from './EngineApi';
@@ -13,7 +13,8 @@ import { GROVE_HEAL_RADIUS, HEALED, MEADOW_HEAL_RADIUS, PAGE_HEAL_RADIUS, RIVER_
 import { reduce } from './story/reducer';
 import { fallbackLine } from './forestVoice';
 import { DONATION_BOX_ZONE, interactInShop, restoreEvening, showNextStep, type Evening } from './bookstoreEvening';
-import { NOTE_PAGE_COUNT, type Memory, type Sense, type StoryEvent, type StoryState } from './story/state';
+import { RiverStones, stonesWanted } from './riverStones';
+import { NOTE_PAGE_COUNT, WORD_STONE_COUNT, type Memory, type Sense, type StoryEvent, type StoryState } from './story/state';
 
 export type JournalEntry = { sense: Sense | null; text: string };
 export type StoryUi = {
@@ -24,8 +25,8 @@ export type StoryUi = {
   setObjective(text: string | null): void;
   /** shows one of Granny's pages (0..4); `found` is how many she has now; resolves when she puts it away */
   showPage(page: number, found: number): Promise<void>;
-  /** the first trial: the river's verse with its words to set back; resolves true when it is mended, false if she leaves it */
-  mendVerse(): Promise<boolean>;
+  /** the first trial: the river's verse as it stands, with the word-stones set so far (0..4) and the one just set */
+  showVerse(placed: readonly number[], latest: number): void;
   /** the second trial: the riddle the glass tree by page 0..4 asks; true when answered, false if she leaves it */
   askRiddle(page: number): Promise<boolean>;
   /** a line in large letters at the top for a few seconds (a trial beginning or passed) */
@@ -80,6 +81,8 @@ export class Director {
   private state: StoryState;
   /** the bookstore at closing, as the shop's own steps see it */
   private readonly evening: Evening;
+  /** the first trial: the word-stones on the bank and the stepping stones at the bend */
+  private readonly stones: RiverStones;
   private busy = false;
   /** the mist wall has been placed once; after that it parts instead of jumping */
   private mistSet = false;
@@ -98,6 +101,13 @@ export class Director {
       state: () => this.state,
       dispatch: (event) => this.dispatch(event),
     };
+    this.stones = new RiverStones({
+      api,
+      state: () => this.state,
+      dispatch: (event) => this.dispatch(event),
+      showVerse: (placed, latest) => ui.showVerse(placed, latest),
+      waypointChanged: () => api.setWaypoint(this.nextPlace()),
+    });
     api.onZoneEntered((id) => void this.entered(id));
     api.onInteract((id) => void this.interacted(id));
     api.onMistTouched(() => ui.say(OBJECTIVES.mist, 6));
@@ -120,6 +130,7 @@ export class Director {
   /** where the next step happens, for the waypoint (null when there is nothing to walk to) */
   private nextPlace(): { x: number; z: number } | null {
     const { chapter, riverBeat, pagesFound, keeperBeat, clues } = this.state;
+    if (stonesWanted(this.state)) return this.stones.waypoint();
     if (chapter === 'river') return riverBeat === 'arriving' || riverBeat === 'hollowRevealed' ? BANK_BEACON : null;
     if (chapter === 'grove') {
       const next = Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => i).find((p) => !pagesFound.includes(p));
@@ -133,14 +144,16 @@ export class Director {
 
   /** what to do next in the valley, from the story alone (the bookstore words its own steps) */
   private showObjective() {
-    const { chapter, riverBeat, pagesFound, voices, keeperBeat } = this.state;
+    const { chapter, riverBeat, pagesFound, voices, keeperBeat, stonesPlaced, verseMended } = this.state;
     if (chapter === 'bookstore') return;
     const line =
       chapter === 'river'
         ? riverBeat === 'arriving'
           ? OBJECTIVES.arriving
           : riverBeat === 'hollowRevealed'
-            ? OBJECTIVES.toTheWater
+            ? verseMended
+              ? OBJECTIVES.toTheWater
+              : OBJECTIVES.stones(stonesPlaced.length, WORD_STONE_COUNT)
             : null
         : chapter === 'grove'
           ? OBJECTIVES.pages(pagesFound.length, NOTE_PAGE_COUNT)
@@ -183,10 +196,14 @@ export class Director {
     // a save resumes at its chapter's place (PRODUCT_SPEC §8.6), not back at the trailhead
     const checkpoint = { river: 'river-bend', grove: 'glass-grove', meadow: 'meadow', keeper: this.state.keeperBeat === 'tracking' ? 'meadow' : 'falls', dawn: 'falls', end: 'falls' } as const;
     api.teleport(checkpoint[chapter]);
+    // the word-stones are where the save left them: set ones on their stepping stones, the rest back on the bank
+    this.stones.lay();
     if (chapter === 'river' && riverBeat === 'hollowRevealed') {
       await api.blendLight('overcast', 0);
       await api.changeWorld({ hollow: 1, glass: 1, flowFront: -HEALED }, 0);
-      api.setZones([BANK]);
+      // a reload as the last word landed: the verse is whole
+      if (this.state.stonesPlaced.length === WORD_STONE_COUNT) this.dispatch({ type: 'VERSE_MENDED' });
+      if (this.state.verseMended) api.setZones([BANK]);
       return;
     }
     // the river is healed; a reload during the healing lands here and finishes it quietly
@@ -459,31 +476,45 @@ export class Director {
       return;
     }
     if (id !== APPROACH.id || !this.dispatch({ type: 'ILLUSION_BROKEN' })) return;
-    const { api } = this;
-    api.setZones([BANK]);
+    const { api, ui } = this;
+    // the river's lost words were lying here all along, under the beauty
+    this.stones.lay();
     // the beauty was never real: colour, motion and sound leave together
     api.motif('broken');
     await Promise.all([api.changeWorld({ hollow: 1, glass: 1, flowFront: -HEALED }, 3.5), api.blendLight('overcast', 4.5)]);
+    // the first trial: she listens well enough to give the river back its own words, then offers her own
+    ui.announce(TRIALS.names[0]);
+    ui.say(RIVER_VERSE.ask, 8);
+  }
+
+  /** the last word is on its stone: the camera looks along the line while the verse stands whole, then the water waits */
+  private async verseWhole() {
+    const { api } = this;
+    this.busy = true;
+    try {
+      await api.wait(1.2);
+      await api.regard({ ...this.stones.middle, height: 0.3 }, 5);
+      this.dispatch({ type: 'VERSE_MENDED' });
+      api.setZones([BANK]);
+    } finally {
+      this.busy = false;
+    }
   }
 
   private async interacted(id: string) {
     if (interactInShop(this.evening, id)) return;
     if (id === DONATION_BOX_ZONE.id) return this.findGrannyBook();
+    const stones = this.busy ? 'no' : this.stones.interact(id);
+    if (stones === 'done') return this.verseWhole();
+    if (stones === 'yes') return;
     if (id.startsWith('page-')) return this.pickUp(Number(id.slice(5)));
     if (id.startsWith('animal-')) return this.meet(id.slice(7) as Animal);
     if (id === DEN_ZONE.id) return this.sitWithKeeper();
-    if (id !== BANK.id || this.busy || this.state.chapter !== 'river' || this.state.riverBeat !== 'hollowRevealed') return;
+    if (id !== BANK.id || this.busy || this.state.chapter !== 'river' || this.state.riverBeat !== 'hollowRevealed' || !this.state.verseMended) return;
     const { api, ui, services } = this;
     this.busy = true;
     api.setControl(false);
     try {
-      // the first trial: she listens well enough to give the river back its own words, then offers her own
-      if (!this.state.verseMended) {
-        ui.announce(TRIALS.names[0]);
-        if (!(await ui.mendVerse())) return;
-        this.dispatch({ type: 'VERSE_MENDED' });
-        await api.wait(0.6);
-      }
       if (!this.dispatch({ type: 'JOURNAL_OPENED' })) return;
       const entry = await ui.openJournal('river');
       if (!entry) {

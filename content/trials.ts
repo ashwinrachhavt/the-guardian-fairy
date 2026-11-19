@@ -1,6 +1,6 @@
 /**
- * The forest's three trials (author's direction, 2026-11-17): before the forest names Sage the one, she mends the
- * river's verse, answers the glass trees' riddles and gives the animals back their voices. Every line here is a
+ * The forest's three trials (author's direction, 2026-11-17): before the forest names Sage the one, she carries the
+ * river's lost words back to it, answers the glass trees' riddles and gives the animals back their voices. Every line here is a
  * DRAFT by Claude for the author to approve or rewrite. The riddles are old folk riddles, reworded.
  */
 export type Riddle = { ask: string; answer: string; others: readonly [string, string, string] };
@@ -14,15 +14,15 @@ export const TRIALS = {
   chosen: 'You listened. You knew us. You gave the lost their names. Guardian... we have waited so long for you.',
 };
 
-/** the river's song with five words washed out of it; `___` marks each gap, in order */
+/**
+ * The river's song with five words washed out of it; `___` marks each gap, in order. Each lost word lies on a stone
+ * on the bank (DECISIONS E17): she carries it to its stepping stone and it takes its place in the verse.
+ */
 export const RIVER_VERSE = {
   status: 'draft' as const,
   ask: 'The river has lost the words of its own song. Set them back where they belong.',
   lines: ['I carry what the mountain ___,', 'and keep no ___ for my own.', 'I ___ the way I always knew,', 'and every ___ I pass leads ___.'] as const,
   answers: ['gives', 'stone', 'sing', 'bend', 'home'] as const,
-  /** words that drift by with the right ones but belong nowhere */
-  strays: ['takes', 'hush', 'away'] as const,
-  hint: 'Listen again. One of these words is not where the river left it.',
 };
 
 /** one riddle per glass tree; answering it thaws the tree and gives up its page */

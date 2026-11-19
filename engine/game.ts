@@ -26,13 +26,14 @@ import { Motes } from './fx/Motes';
 import { Atmosphere } from './fx/Atmosphere';
 import { Words } from './fx/Words';
 import { Markers } from './fx/Markers';
+import { WordStones } from './fx/WordStones';
 import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
 import { Den } from './actors/Den';
 import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
 import { buildBookstore } from './interiors/Bookstore';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
-import type { EngineApi, Zone } from '@/game/EngineApi';
+import type { EngineApi, WordStonesLaid, Zone } from '@/game/EngineApi';
 import { loadSettings } from '@/game/settings';
 
 export type GameStatus =
@@ -75,6 +76,8 @@ export type DebugApi = {
   keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
   /** where the story's next step is, if guidance is showing one */
   waypoint(): { x: number; z: number } | null;
+  /** where the river's word-stones and their stepping stones came to rest (null until the story lays them out) */
+  wordStones(): WordStonesLaid | null;
   /** Granny's spirit at a point for a while (dawn) */
   grannyAppear(at: { x: number; z: number }, seconds: number): void;
   /** the chickadee's two-note song */
@@ -225,6 +228,26 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   const atmosphere = new Atmosphere(world, Math.round(1100 * knobs.density));
   const words = new Words();
   const markers = new Markers((x, z) => valley.heightfield.heightAt(x, z));
+  const wordStones = new WordStones();
+  let wordStonesLaid: WordStonesLaid | null = null;
+  /** ground a small stone can lie on in plain sight: nothing over it, no boulder beside it, no trunk in it, out of the water */
+  const openGround = (x: number, z: number) => {
+    const free = colliders.resolve(x, z, 0.7);
+    const earth = valley.heightfield.heightAt(x, z);
+    return free.x === x && free.z === z && standables.topUnder(x, z, 0.45) < earth + 0.06 && standables.topUnder(x, z, 1.3) < earth + 0.35 && creekDistance(x, z) > 2.8;
+  };
+  /** the open ground nearest a spot, looking outward in rings (the scatter differs by quality tier) */
+  const nearestOpenGround = (x: number, z: number, keepOff: { x: number; z: number }) => {
+    for (let ring = 0; ring <= 5; ring++) {
+      for (let turn = 0; turn < (ring ? 8 : 1); turn++) {
+        const px = x + Math.cos((turn * Math.PI) / 4) * ring * 0.9;
+        const pz = z + Math.sin((turn * Math.PI) / 4) * ring * 0.9;
+        // not where she stands to set a stone down: the two would read as one thing
+        if (openGround(px, pz) && Math.hypot(px - keepOff.x, pz - keepOff.z) > 3) return { x: px, z: pz };
+      }
+    }
+    return { x, z };
+  };
   const chickadee = new Chickadee((x, z) => valley.heightfield.heightAt(x, z));
   const animals = new Animals((x, z) => valley.heightfield.heightAt(x, z), SITES.meadow);
   // the voice she carries: a small ember light at her shoulder
@@ -262,7 +285,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
   let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, words.group, markers.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
+  engine.scene.add(atmosphere.sprite, motes.group, words.group, markers.group, wordStones.group, wordStones.light, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
   let guideSent = '';
   let zones: Zone[] = [];
   /** debug walkTo: where Sage is walking on her own, if anywhere */
@@ -416,6 +439,41 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       rig.focus = at && place === 'bookstore' ? { x: ORIGIN.x + at.x, z: ORIGIN.z + at.z } : null;
     },
     showGrannyBook: (visible) => bookstore.setGrannyBook(visible),
+    setWordStones: (layout) => {
+      wordStonesLaid = null;
+      if (!layout) {
+        wordStones.set(null, [], []);
+        return null;
+      }
+      const height = (x: number, z: number) => valley.heightfield.heightAt(x, z);
+      const water = (z: number) => height(creekX(z), z) + WATER_ABOVE_BED;
+      // the line keeps its shape and its distance from the creek as it slides along the valley
+      const along = (p: { x: number; z: number }, shift: number) => ({ x: p.x - creekX(p.z) + creekX(p.z + shift), z: p.z + shift });
+      const roomAt = (shift: number) => openGround(along(layout.stand, shift).x, along(layout.stand, shift).z) && layout.places.every((p) => standables.topUnder(along(p, shift).x, along(p, shift).z, 0.9) < water(p.z + shift) + 0.04);
+      // nearest stretch of water with no boulder in it, looking a step at a time either way from the bend
+      const shift = Array.from({ length: 15 }, (_, i) => Math.ceil(i / 2) * 1.5 * (i % 2 ? 1 : -1)).find(roomAt) ?? 0;
+      const stand = along(layout.stand, shift);
+      const stones = layout.stones.map((s) => nearestOpenGround(s.x, s.z, stand));
+      const places = layout.places.map((p) => along(p, shift));
+      // a stepping stone stands proud of the still water, or of the bank where the line reaches it
+      wordStones.set(
+        layout,
+        stones.map((p) => ({ ...p, y: Math.max(height(p.x, p.z), standables.topUnder(p.x, p.z, 0.2)) })),
+        places.map((p) => ({ ...p, y: Math.max(water(p.z), height(p.x, p.z)) + 0.09 })),
+      );
+      wordStonesLaid = { stones, places, stand };
+      return wordStonesLaid;
+    },
+    liftWordStone: (index) => {
+      wordStones.lift(index);
+      ambience.shop('pickup');
+    },
+    placeWordStone: (index, instant) => {
+      wordStones.place(index, instant);
+      const at = wordStones.placeOf(index);
+      if (instant || !at) return;
+      motes.swirl(() => at, 18, 2.6, 'ember');
+    },
     chickadeeAtWindow: () => {
       chickadee.perchAt(new THREE.Vector3(ORIGIN.x + WINDOW_SILL.x, ORIGIN.y + WINDOW_SILL.y, ORIGIN.z + WINDOW_SILL.z));
       ambience.feeBee();
@@ -603,6 +661,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
     motes.update(dt);
     words.update(dt);
     markers.update(dt);
+    wordStones.update(dt, player.position, player.heading);
     chickadee.update(dt, player.position);
     animals.update(dt);
     den.update(dt, engine.camera.position);
@@ -719,6 +778,8 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
         applyLight(tod);
       },
       walk: (seconds, intent) => {
+        // a scripted step replaces a walk in progress, or the walk would steer straight over it
+        walkTarget = null;
         input.scripted = { secondsLeft: seconds, intent };
       },
       walkTo: (x, z) =>
@@ -735,6 +796,7 @@ export async function startGame(container: HTMLElement, onStatus: (s: GameStatus
       feeBee: () => ambience.feeBee(),
       keeperPose: (pose) => den.setPose(pose),
       waypoint: () => api.waypoint(),
+      wordStones: () => wordStonesLaid,
       grannyAppear: (at, seconds) => api.grannyAppear(at, seconds),
       setOutfit: wear,
       shots: Object.keys(SHOTS),

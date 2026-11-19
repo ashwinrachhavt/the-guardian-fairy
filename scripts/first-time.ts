@@ -8,7 +8,7 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { MEADOW_ANIMALS, TRAIL } from '../engine/world/valley/layout';
-import { GROVE_RIDDLES, RIVER_VERSE } from '../content/trials';
+import { GROVE_RIDDLES } from '../content/trials';
 import type { StoryState } from '../game/story/state';
 import { BASE_URL, launch, ROOT } from './lib/browser';
 
@@ -22,6 +22,9 @@ const visible = (text: string) => page.getByText(text, { exact: false }).first()
 const started = Date.now();
 const clock = () => `${((Date.now() - started) / 1000).toFixed(0)} s`;
 
+/** how many times in a row something has held her on the way to the same place */
+let held = 0;
+
 /** walk toward a point for a while; true when she got within reach of it */
 async function walkToward(x: number, z: number, seconds: number, reach = 1.6): Promise<boolean> {
   void page.evaluate(([px, pz]) => void window.__sage!.walkTo(px, pz), [x, z] as const);
@@ -31,13 +34,21 @@ async function walkToward(x: number, z: number, seconds: number, reach = 1.6): P
   while (Date.now() < until) {
     await page.waitForTimeout(500);
     const now = await here();
-    if (Math.hypot(now[0]! - x, now[2]! - z) < reach) return true;
+    if (Math.hypot(now[0]! - x, now[2]! - z) < reach) {
+      held = 0;
+      return true;
+    }
     still = Math.hypot(now[0]! - last[0]!, now[2]! - last[2]!) < 0.15 ? still + 1 : 0;
     last = now;
-    // held by a rock or a trunk: step aside as a person would, then carry on
+    // held by a rock or a trunk: step aside as a person would, then carry on. A boulder takes more than a step:
+    // she goes further round each time, tries the other side after two goes, and hops in case it can be climbed
     if (still >= 4) {
-      await page.evaluate(() => window.__sage!.walk(1.2, { moveX: Math.random() < 0.5 ? 1 : -1, moveY: 0.3 }));
-      await page.waitForTimeout(1300);
+      // unless what stopped her is the thing she came for: the prompt is up, so she presses E
+      if (await page.locator('kbd', { hasText: 'E' }).first().isVisible().catch(() => false)) return false;
+      held++;
+      const seconds = Math.min(1.2 + held * 0.7, 4.5);
+      await page.evaluate(([side, t, hop]) => window.__sage!.walk(t, { moveX: side, moveY: 0.3, jump: hop === 1 }), [Math.floor((held - 1) / 2) % 2 ? -1 : 1, seconds, held % 2] as const);
+      await page.waitForTimeout(seconds * 1000 + 100);
       void page.evaluate(([px, pz]) => void window.__sage!.walkTo(px, pz), [x, z] as const);
       still = 0;
     }
@@ -64,10 +75,7 @@ try {
     if (s.chapter === 'end') break;
 
     // whatever page the game has opened comes first
-    if (await page.getByRole('dialog', { name: "The river's verse" }).isVisible().catch(() => false)) {
-      for (const word of RIVER_VERSE.answers) await page.getByRole('button', { name: word, exact: true }).click({ timeout: 3000 }).catch(() => {});
-      await page.waitForTimeout(2200);
-    } else if (await page.getByRole('dialog', { name: 'A riddle' }).isVisible().catch(() => false)) {
+    if (await page.getByRole('dialog', { name: 'A riddle' }).isVisible().catch(() => false)) {
       // she does not know which tree is which: she reads the riddle and answers it
       const ask = (await page.locator('[role=dialog] p').nth(1).textContent()) ?? '';
       const riddle = GROVE_RIDDLES.find((r) => r.ask === ask);

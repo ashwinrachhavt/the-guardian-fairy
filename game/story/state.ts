@@ -1,5 +1,5 @@
 /** Story state: the single source of truth for where the player is in the tale (TECH_SPEC §4). No three.js here. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 
 export type Chapter = 'bookstore' | 'river' | 'grove' | 'meadow' | 'keeper' | 'dawn' | 'end';
 /** Chapter 4: follow the trail, reach the den, offer the second memory */
@@ -25,7 +25,11 @@ export type StoryState = {
   closing: ClosingTask[];
   /** the beat inside the current chapter; only Chapter 1 is modelled so far */
   riverBeat: RiverBeat;
-  /** the first trial: she has set the river's verse right (it is not asked twice) */
+  /** the first trial: the river's word-stone (0..4) she is carrying, if any */
+  stoneInHand: number | null;
+  /** the first trial: which word-stones (0..4) lie on their stepping stones, in the order she set them */
+  stonesPlaced: number[];
+  /** the first trial: every word is back in the river's verse (it is not asked twice) */
   verseMended: boolean;
   outfit: 'forest' | 'fairy';
   /** Chapter 2: which of Granny's note pages have been found (0..4) */
@@ -48,6 +52,8 @@ export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): Story
   booksShelved: [],
   closing: [],
   riverBeat: 'arriving',
+  stoneInHand: null,
+  stonesPlaced: [],
   verseMended: false,
   outfit: 'forest',
   pagesFound: [],
@@ -59,6 +65,8 @@ export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): Story
 });
 
 export const RETURN_COUNT = 3;
+/** the river's verse has five lost words, each on a stone of its own */
+export const WORD_STONE_COUNT = 5;
 /** after the returns are away: the door sign, the reading lamp, the ceiling lights (in the order they are offered) */
 export const CLOSING_TASKS = ['sign', 'readingLamp', 'lights'] as const;
 export type ClosingTask = (typeof CLOSING_TASKS)[number];
@@ -69,6 +77,8 @@ export type StoryEvent =
   | { type: 'CLOSING_DONE'; task: ClosingTask }
   | { type: 'GRANNY_BOOK_FOUND' }
   | { type: 'ILLUSION_BROKEN' }
+  | { type: 'WORD_STONE_LIFTED'; stone: number }
+  | { type: 'WORD_STONE_PLACED'; stone: number }
   | { type: 'VERSE_MENDED' }
   | { type: 'JOURNAL_OPENED' }
   | { type: 'JOURNAL_CLOSED' }

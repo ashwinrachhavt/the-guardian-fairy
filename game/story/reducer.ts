@@ -1,6 +1,6 @@
 /** Pure story transitions. An event that does not fit the current beat is ignored, so nothing can fire twice. */
 import { allRestored, initialVoices, interact } from '../puzzle/voices';
-import { CLOSING_TASKS, CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
+import { CLOSING_TASKS, CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, WORD_STONE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
 
 /** which beat each event may leave, and where it leads */
 type RiverEvent = Extract<StoryEvent, { type: 'ILLUSION_BROKEN' | 'JOURNAL_OPENED' | 'JOURNAL_CLOSED' | 'RIVER_MEMORY_OFFERED' | 'RIVER_HEALED' }>;
@@ -50,13 +50,15 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
   }
   // the forest changes her once the three trials are behind her: after the meadow, never before
   if (event.type === 'TRANSFORMED') return (state.chapter === 'keeper' || state.chapter === 'dawn' || state.chapter === 'end') && state.outfit !== 'fairy' ? { ...state, outfit: 'fairy' } : state;
-  if (event.type === 'VERSE_MENDED') return state.chapter === 'river' && state.riverBeat === 'hollowRevealed' && !state.verseMended ? { ...state, verseMended: true } : state;
+  if (event.type === 'WORD_STONE_LIFTED' || event.type === 'WORD_STONE_PLACED' || event.type === 'VERSE_MENDED') return stones(state, event);
   if (state.chapter === 'keeper') return keeper(state, event);
   if (event.type === 'GRANNY_BLESSED') return state.chapter === 'dawn' && !state.blessed ? { ...state, blessed: true } : state;
   if (event.type === 'STORY_ENDED') return state.chapter === 'dawn' && state.blessed ? { ...state, chapter: 'end' } : state;
   if (state.chapter !== 'river' || !(event.type in RIVER_STEPS)) return state;
   const step = RIVER_STEPS[event.type as RiverEvent['type']];
   if (state.riverBeat !== step.from) return state;
+  // the river is offered a memory only once its own words are back
+  if (event.type === 'JOURNAL_OPENED' && !state.verseMended) return state;
   switch (event.type) {
     case 'RIVER_MEMORY_OFFERED':
       return { ...state, riverBeat: step.to, memories: [...state.memories, event.memory] };
@@ -64,6 +66,21 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
       return { ...state, riverBeat: step.to, chapter: 'grove' };
     default:
       return { ...state, riverBeat: step.to };
+  }
+}
+
+/** the first trial, at the still river: one stone carried at a time, each set down once, then the verse is whole */
+function stones(state: StoryState, event: Extract<StoryEvent, { type: 'WORD_STONE_LIFTED' | 'WORD_STONE_PLACED' | 'VERSE_MENDED' }>): StoryState {
+  if (state.chapter !== 'river' || state.riverBeat !== 'hollowRevealed' || state.verseMended) return state;
+  switch (event.type) {
+    case 'WORD_STONE_LIFTED': {
+      const valid = Number.isInteger(event.stone) && event.stone >= 0 && event.stone < WORD_STONE_COUNT;
+      return valid && state.stoneInHand === null && !state.stonesPlaced.includes(event.stone) ? { ...state, stoneInHand: event.stone } : state;
+    }
+    case 'WORD_STONE_PLACED':
+      return state.stoneInHand === event.stone ? { ...state, stoneInHand: null, stonesPlaced: [...state.stonesPlaced, event.stone] } : state;
+    case 'VERSE_MENDED':
+      return state.stonesPlaced.length === WORD_STONE_COUNT ? { ...state, verseMended: true } : state;
   }
 }
 

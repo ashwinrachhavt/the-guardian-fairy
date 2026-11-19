@@ -9,6 +9,7 @@ import { CLOSING_PROMPTS } from '../content/bookstore';
 import { CLOSING_TASKS } from '../game/story/state';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '../engine/world/valley/layout';
 import { GROVE_RIDDLES, RIVER_VERSE } from '../content/trials';
+import { OBJECTIVES } from '../content/objectives';
 import { launch, BASE_URL, ROOT } from './lib/browser';
 
 const dir = join(ROOT, 'artifacts', 'playthrough');
@@ -78,15 +79,48 @@ try {
   await page.waitForTimeout(5200);
   await shot('2-hollow-revealed');
 
+  // the first trial, in the world: five word-stones carried from the bank to the stepping stones, in any order
   await page.evaluate(([x, z]) => window.__sage!.place(x, z, -1.57), [bankX, SITES.riverBend.z] as const);
-  await page.getByText('Kneel by the water').waitFor({ timeout: 5000 });
-  console.log('ok  the bank shows its prompt');
+  await page.waitForTimeout(600);
+  if (await page.getByText('Kneel by the water').isVisible().catch(() => false)) throw new Error('the bank offers the journal before the verse is whole');
+  console.log('ok  the water is not offered until the river has its words');
+  const carry = async (stone: number, still?: string) => {
+    const word = RIVER_VERSE.answers[stone]!;
+    const { stones: lying, stand: STEPPING_STAND } = (await page.evaluate(() => window.__sage!.wordStones()))!;
+    await page.evaluate(([x, z]) => window.__sage!.place(x + 0.9, z + 0.6, -1.2), [lying[stone]!.x, lying[stone]!.z] as const);
+    await page.getByText(OBJECTIVES.liftStone(word)).waitFor({ timeout: 8000 });
+    await page.keyboard.press('e');
+    await page.waitForFunction((n) => window.__story?.().stoneInHand === n, stone, { timeout: 5000 });
+    await page.evaluate(([x, z]) => window.__sage!.place(x, z, -1.57), [STEPPING_STAND.x, STEPPING_STAND.z] as const);
+    await page.getByText(OBJECTIVES.setStone(word)).waitFor({ timeout: 8000 });
+    if (still) {
+      await page.waitForTimeout(900);
+      await shot(still);
+    }
+    await page.keyboard.press('e');
+    await page.waitForFunction((n) => window.__story?.().stonesPlaced.includes(n) && window.__story?.().stoneInHand === null, stone, { timeout: 5000 });
+  };
+  await carry(2, '2b-stone-carried');
+  await carry(0);
+  // a stone lifted and not yet set, then a reload: the two set stones stay set and the third is back on the bank
+  const third = await page.evaluate(() => window.__sage!.wordStones()!.stones[4]!);
+  await page.evaluate(([x, z]) => window.__sage!.place(x + 0.9, z + 0.6, -1.2), [third.x, third.z] as const);
+  await page.getByText(OBJECTIVES.liftStone(RIVER_VERSE.answers[4])).waitFor({ timeout: 8000 });
   await page.keyboard.press('e');
-  // the first trial: the river's verse, one wrong try and then the right words
-  await page.getByRole('dialog', { name: "The river's verse" }).waitFor({ timeout: 5000 });
-  await shot('2b-verse');
-  for (const word of [...RIVER_VERSE.answers]) await page.getByRole('button', { name: word, exact: true }).click();
-  await expectStory('mending the verse passes the first step of the river trial', { verseMended: true });
+  await page.waitForFunction(() => window.__story?.().stoneInHand === 4, undefined, { timeout: 5000 });
+  await open('spot=meadow');
+  await page.waitForFunction(() => { const s = window.__story?.(); return !!s && s.riverBeat === 'hollowRevealed' && s.stonesPlaced.join() === '2,0' && s.stoneInHand === null && !s.verseMended; }, undefined, { timeout: 10_000 });
+  if ((await page.evaluate(() => window.__sage!.wordStones()?.stones.length)) !== 5) throw new Error('the stones are not laid out after a reload');
+  console.log('ok  a reload mid-mission keeps the set stones and puts the carried one back');
+  for (const stone of [4, 1, 3]) await carry(stone);
+  await page.waitForTimeout(2500);
+  await shot('2c-verse-whole');
+  await expectStory('five word-stones set on the stepping stones mend the verse', { verseMended: true }, 20_000);
+  await page.waitForFunction(() => window.__sage?.shotActive() === false, undefined, { timeout: 10_000 });
+  await page.evaluate(([x, z]) => window.__sage!.place(x, z, -1.57), [bankX, SITES.riverBend.z] as const);
+  await page.getByText('Kneel by the water').waitFor({ timeout: 8000 });
+  console.log('ok  the bank shows its prompt once the verse is whole');
+  await page.keyboard.press('e');
   await page.getByRole('dialog', { name: "Sage's journal" }).waitFor({ timeout: 8000 });
   await expectStory('the journal opens once the verse is mended', { riverBeat: 'offering' });
 
