@@ -16,14 +16,16 @@ export type Knobs = {
   density: number;
   /** multiplies every LOD and cull distance */
   lodScale: number;
+  /** shadows are cast within this distance of the camera (m); past it the floor takes the canopy's average shade */
+  shadowReach: number;
   /** ringlets in Sage's hair (each ~250 triangles) */
   hairCurls: number;
 };
 
 export const KNOBS: Record<Tier, Knobs> = {
-  low: { renderScale: 0.75, maxPixelRatio: 1, shadowMapSize: 1024, shadows: true, bloom: false, ao: false, density: 0.45, lodScale: 0.6, hairCurls: 210 },
-  medium: { renderScale: 0.9, maxPixelRatio: 1.5, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 0.7, lodScale: 0.8, hairCurls: 380 },
-  high: { renderScale: 1, maxPixelRatio: 2, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 1, lodScale: 1, hairCurls: 560 },
+  low: { renderScale: 0.75, maxPixelRatio: 1, shadowMapSize: 1024, shadows: true, bloom: false, ao: false, density: 0.45, lodScale: 0.52, shadowReach: 18, hairCurls: 210 },
+  medium: { renderScale: 0.9, maxPixelRatio: 1.5, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 0.7, lodScale: 0.8, shadowReach: 24, hairCurls: 380 },
+  high: { renderScale: 1, maxPixelRatio: 2, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 1, lodScale: 1, shadowReach: 27, hairCurls: 560 },
 };
 
 /** the GPU name from an ANGLE renderer string ("ANGLE (Intel, Intel(R) UHD Graphics 620 (0x...) Direct3D11 ...)") */

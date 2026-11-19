@@ -7,6 +7,7 @@ import { mix, pass, renderOutput, screenUV, smoothstep, vec4 } from 'three/tsl';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { graded } from './grade';
+import { VIEW } from './view';
 import type { Knobs } from './quality';
 import type { Vec3Node } from './tsl';
 
@@ -32,6 +33,7 @@ export class Engine {
   private readonly updaters: Updater[] = [];
   private readonly frameMs: number[] = [];
   private readonly resizeObserver: ResizeObserver;
+  private readonly lookDirection = new THREE.Vector3();
   private lastTime = -1;
   elapsed = 0;
   frames = 0;
@@ -108,6 +110,7 @@ export class Engine {
     if (!this.frozen) this.elapsed += dt;
     const t0 = performance.now();
     for (const fn of this.updaters) fn(this.frozen ? 0 : dt, this.elapsed);
+    VIEW.pitch = Math.asin(THREE.MathUtils.clamp(this.camera.getWorldDirection(this.lookDirection).y, -1, 1));
     this.pipeline.render();
     this.frames++;
     this.frameMs.push(rawDt * 1000);

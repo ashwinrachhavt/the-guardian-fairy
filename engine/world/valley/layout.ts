@@ -6,6 +6,7 @@
 import { Heightfield } from '../Heightfield';
 import { mulberry32 } from '../../core/random';
 import type { Spot } from '../types';
+import { buildCanopy, type Canopy } from './canopy';
 
 export const VALLEY = {
   sizeX: 300,
@@ -139,7 +140,9 @@ export function buildValleyHeightfield(resolution = 281): Heightfield {
 export type PlacementKind =
   | 'poplar' | 'birch' | 'hemlock' | 'rhodo' | 'fern' | 'moss' | 'sorrel' | 'grass' | 'rock' | 'log' | 'stump'
   // the second set (2026-11-18): flowers in drifts, understory variety, and a few set pieces
-  | 'dandelion' | 'periwinkle' | 'nettle' | 'seedling' | 'sapling' | 'boulder' | 'brokenLog' | 'rottedStump' | 'branch';
+  | 'dandelion' | 'periwinkle' | 'nettle' | 'seedling' | 'sapling' | 'boulder' | 'brokenLog' | 'rottedStump' | 'branch'
+  // the low leaf cover of the forest floor (made in flora.ts, not scanned)
+  | 'carpet';
 /** girth widens a trunk without making the tree taller (1 = as baked) */
 export type Placement = { kind: PlacementKind; variant: number; x: number; z: number; rotY: number; scale: number; girth?: number };
 
@@ -273,9 +276,15 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
     if (blocked(x, z, 3, 4)) continue;
     out.push({ kind: pick(['log', 'stump'] as const), variant: 0, x, z, rotY: rand() * Math.PI * 2, scale: 0.8 + rand() * 0.4 });
   }
-  scatterSecondSet(out, density, seed, blocked);
+  // the crowns are all placed: what comes after can ask where the sun reaches the floor
+  const canopy = buildCanopy(out);
+  scatterSecondSet(out, density, seed, blocked, canopy);
+  scatterFloor(out, density, seed, blocked, canopy);
   return out;
 }
+
+/** canopy cover below which a patch of floor counts as sunny: flowers gather there */
+const SUNNY = 0.5;
 
 /** the strip of bank on the trail's side of the creek, from below the river bend to the trailhead: the missions'
  *  stones lie there, so nothing large or concealing is placed in it */
@@ -291,8 +300,11 @@ function nearStoryPlace(x: number, z: number, pad: number): boolean {
  * Flowers in drifts, understory variety and a few set pieces. It draws from its own random stream and only appends,
  * so nothing placed before it moves.
  */
-function scatterSecondSet(out: Placement[], density: number, seed: number, blocked: (x: number, z: number, trailPad: number, creekPad: number) => boolean) {
+function scatterSecondSet(out: Placement[], density: number, seed: number, blocked: Blocked, canopy: Canopy) {
   const rand = mulberry32(seed + 9001);
+  // the main stream is drawn from exactly as the first look pass drew, so the solid set pieces stay where they were;
+  // what this pass adds draws from a stream of its own
+  const more = mulberry32(seed + 9002);
   const turn = () => rand() * Math.PI * 2;
   const side = () => (rand() < 0.5 ? -1 : 1);
   const beside = (minOff: number, maxOff: number): [number, number] => {
@@ -316,21 +328,32 @@ function scatterSecondSet(out: Placement[], density: number, seed: number, block
 
   // each kind uses only its first few variants: every variant is a draw call, and the low tier has 200 in all
   // flowers: drifts in the meadow, on the trail's sunny edges and along the creek bank, never an even sprinkle
-  const drift = (kind: 'dandelion' | 'periwinkle', variants: number, [cx, cz]: [number, number], spread: number) => {
+  // the plants are smaller than the first pass grew them, so a drift holds more of them, closer together
+  const open = (x: number, z: number) => inPlayArea(x, z) && trailDistance(x, z) >= 1.0 && creekDistance(x, z) >= 3.3 && !inMissionStrip(x, z);
+  const drift = (kind: 'dandelion' | 'periwinkle', variants: number, [cx, cz]: [number, number], spread: number, anywhere = false) => {
     const members = 7 + Math.floor(rand() * 8);
+    // away from the meadow a drift keeps to where the sun reaches the floor
+    const lit = anywhere || canopy.coverAt(cx, cz) < SUNNY;
     for (let k = 0; k < members; k++) {
-      const x = cx + (rand() + rand() - 1) * spread;
-      const z = cz + (rand() + rand() - 1) * spread;
-      const placement: Placement = { kind, variant: Math.floor(rand() * variants), x, z, rotY: turn(), scale: 0.8 + rand() * 0.5 };
-      if (!inPlayArea(x, z) || trailDistance(x, z) < 1.0 || creekDistance(x, z) < 3.3 || inMissionStrip(x, z)) continue;
-      out.push(placement);
+      const x = cx + (rand() + rand() - 1) * spread * 0.8;
+      const z = cz + (rand() + rand() - 1) * spread * 0.8;
+      const placement: Placement = { kind, variant: Math.floor(rand() * variants), x, z, rotY: turn(), scale: 0.75 + rand() * 0.55 };
+      if (lit && open(x, z)) out.push(placement);
+    }
+    if (!lit) return;
+    for (let k = 0; k < members; k++) {
+      const a = more() * Math.PI * 2;
+      const r = Math.sqrt(more()) * spread * 1.1;
+      const [x, z] = [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
+      const placement: Placement = { kind, variant: Math.floor(more() * variants), x, z, rotY: more() * Math.PI * 2, scale: 0.6 + more() * 0.7 };
+      if (open(x, z)) out.push(placement);
     }
   };
   const drifts = (n: number) => Math.round(n * density);
-  for (let i = 0; i < drifts(10); i++) drift('dandelion', 4, inMeadow(0.95), 1.7);
+  for (let i = 0; i < drifts(10); i++) drift('dandelion', 4, inMeadow(0.95), 1.7, true);
   for (let i = 0; i < drifts(18); i++) drift('dandelion', 4, beside(1.6, 4), 1.5);
   for (let i = 0; i < drifts(8); i++) drift('dandelion', 4, onBank(4, 7), 1.5);
-  for (let i = 0; i < drifts(7); i++) drift('periwinkle', 4, inMeadow(1.15), 1.6);
+  for (let i = 0; i < drifts(7); i++) drift('periwinkle', 4, inMeadow(1.15), 1.6, true);
   for (let i = 0; i < drifts(16); i++) drift('periwinkle', 4, beside(1.8, 5), 1.6);
   for (let i = 0; i < drifts(12); i++) drift('periwinkle', 4, onBank(4, 8), 1.7);
 
@@ -345,6 +368,16 @@ function scatterSecondSet(out: Placement[], density: number, seed: number, block
         const placement: Placement = { kind, variant: Math.floor(rand() * variants), x, z, rotY: turn(), scale: 0.75 + rand() * 0.6 };
         if (blocked(x, z, trailPad, 3.2)) continue;
         out.push(placement);
+        if (kind !== 'sapling') continue;
+        // a sapling is one small shrub now (the scan's row of four is cut apart): two or three more of different
+        // sizes stand round it, at no set spacing, and never in a line
+        const stand = Math.floor(more() * 3.4);
+        for (let n = 0; n < stand; n++) {
+          const a = more() * Math.PI * 2;
+          const r = 0.35 + more() * more() * 1.9;
+          const near: Placement = { kind, variant: Math.floor(more() * 4), x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, rotY: more() * Math.PI * 2, scale: 0.45 + more() * more() * 1.1 };
+          if (!blocked(near.x, near.z, trailPad, 3.2)) out.push(near);
+        }
       }
     }
   };
@@ -384,4 +417,89 @@ function scatterSecondSet(out: Placement[], density: number, seed: number, block
     if (blocked(x, z, 1.6, 3.4)) continue;
     out.push(placement);
   }
+}
+
+type Blocked = (x: number, z: number, trailPad: number, creekPad: number) => boolean;
+
+/** the arrival: the trail from the trailhead down to the river bend, the first thing she sees (DESIGN_SYSTEM §7: the
+ *  ground is never bare in view) */
+const ARRIVAL_SEGMENTS = 3;
+
+/**
+ * The floor itself: low leaf cover along the whole trail, and a lush first stretch from the trailhead to the bend:
+ * fern beds, wood sorrel, grass at the path's edge and flowers where the sun gets in. Its own random stream, appended
+ * last, so nothing placed before it moves. The trail's own width is left as bare dirt, so the path still reads.
+ */
+function scatterFloor(out: Placement[], density: number, seed: number, blocked: Blocked, canopy: Canopy) {
+  const rand = mulberry32(seed + 4242);
+  const turn = () => rand() * Math.PI * 2;
+  /** a point beside trail segments [0, segments), `minOff` to `maxOff` metres out, nearer the trail more often */
+  const beside = (segments: number, minOff: number, maxOff: number): [number, number] => {
+    const t = Math.floor(rand() * segments);
+    const [ax, az] = TRAIL[t]!;
+    const [bx, bz] = TRAIL[t + 1]!;
+    const u = rand();
+    const len = Math.hypot(bx - ax, bz - az);
+    const off = (rand() < 0.5 ? -1 : 1) * (minOff + rand() * rand() * (maxOff - minOff));
+    return [ax + (bx - ax) * u + (-(bz - az) / len) * off, az + (bz - az) * u + ((bx - ax) / len) * off];
+  };
+  const count = (n: number) => Math.round(n * density);
+  const all = TRAIL.length - 1;
+
+  // low leaf cover in beds with moss and litter between them: more of the floor through the arrival, less beyond
+  const bed = (x: number, z: number) => Math.sin(x * 0.37 + 1.3) * Math.sin(z * 0.33 + 0.7) + 0.55 * Math.sin(x * 0.93 + z * 0.71);
+  const carpet = (segments: number, n: number, reach: number, bare: number) => {
+    for (let i = 0; i < count(n); i++) {
+      const [x, z] = beside(segments, 1.1, reach);
+      const scale = 0.75 + rand() * 0.6;
+      // the meadow is grass to its edge
+      if (!inPlayArea(x, z) || trailDistance(x, z) < 1.1 || creekDistance(x, z) < 1.7 || bed(x, z) < bare || Math.hypot(x - SITES.meadow.x, z - SITES.meadow.z) < SITES.meadow.radius * 1.35) continue;
+      out.push({ kind: 'carpet', variant: 0, x, z, rotY: turn(), scale });
+    }
+  };
+  carpet(ARRIVAL_SEGMENTS, 11000, 15, -0.45);
+  carpet(all, 16000, 11, -0.05);
+
+  // fern beds: a dozen fronds together, the big ones in the middle
+  for (let i = 0; i < count(34); i++) {
+    const [cx, cz] = beside(ARRIVAL_SEGMENTS, 2.4, 13);
+    const fronds = 5 + Math.floor(rand() * 7);
+    for (let k = 0; k < fronds; k++) {
+      const a = turn();
+      const r = Math.sqrt(rand()) * 2.1;
+      const [x, z] = [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
+      const placement: Placement = { kind: 'fern', variant: Math.floor(rand() * 4), x, z, rotY: turn(), scale: 1.35 - r * 0.3 + rand() * 0.3 };
+      if (!blocked(x, z, 1.5, 1.6) && !inMissionStrip(x, z)) out.push(placement);
+    }
+  }
+  for (let i = 0; i < count(2600); i++) {
+    const [x, z] = beside(ARRIVAL_SEGMENTS, 1.25, 9);
+    const placement: Placement = { kind: 'sorrel', variant: Math.floor(rand() * 11), x, z, rotY: turn(), scale: 0.7 + rand() * 0.8 };
+    if (!blocked(x, z, 1.25, 1.5)) out.push(placement);
+  }
+  // grass and flowers want light: they take the gaps between the crowns
+  for (let i = 0; i < count(2600); i++) {
+    const [x, z] = beside(ARRIVAL_SEGMENTS, 1.0, 7);
+    const placement: Placement = { kind: 'grass', variant: 0, x, z, rotY: turn(), scale: 0.45 + rand() * 0.55 };
+    if (blocked(x, z, 1.0, 2.2) || inMissionStrip(x, z) || canopy.coverAt(x, z) > SUNNY + 0.2) continue;
+    out.push(placement);
+  }
+  const flowers = (kind: 'dandelion' | 'periwinkle', drifts: number, spread: number) => {
+    let placed = 0;
+    for (let tries = 0; tries < drifts * 30 && placed < count(drifts); tries++) {
+      const [cx, cz] = beside(ARRIVAL_SEGMENTS, 1.6, 7);
+      if (canopy.coverAt(cx, cz) > SUNNY - 0.1) continue;
+      placed++;
+      const members = 12 + Math.floor(rand() * 14);
+      for (let k = 0; k < members; k++) {
+        const a = turn();
+        const r = Math.sqrt(rand()) * spread;
+        const [x, z] = [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
+        const placement: Placement = { kind, variant: Math.floor(rand() * 4), x, z, rotY: turn(), scale: 0.6 + rand() * 0.7 };
+        if (!blocked(x, z, 1.1, 3.3) && !inMissionStrip(x, z)) out.push(placement);
+      }
+    }
+  };
+  flowers('dandelion', 12, 1.5);
+  flowers('periwinkle', 9, 1.3);
 }

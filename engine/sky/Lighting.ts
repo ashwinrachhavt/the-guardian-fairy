@@ -6,7 +6,7 @@ import { GRADE } from '../core/grade';
 import type { Vec3Node } from '../core/tsl';
 import type { TimeOfDay } from '../core/params';
 import { SunriseSky } from './SunriseSky';
-import { SUNLIGHT } from './sunlight';
+import { SHADOW_ONLY_LAYER, SUNLIGHT } from './sunlight';
 import { LIGHT_PRESETS, type LightPreset } from './timeOfDay';
 
 const SHADOW_HALF = 28;
@@ -36,6 +36,8 @@ export class Lighting {
     cam.far = SUN_DISTANCE * 2.5;
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
+    // the shadow pass also draws the stand-ins that only cast (veg/InstancedLod)
+    cam.layers.enable(SHADOW_ONLY_LAYER);
     this.sky.scale.setScalar(1500);
     scene.add(this.sun, this.sun.target, this.hemi, this.sky, this.sunrise.mesh);
     // mist pools low in the valley: full density near the floor, a third of it 10 m up (the floor rises toward the falls)
@@ -73,7 +75,7 @@ export class Lighting {
         exposure: n(from.exposure, b.exposure), turbidity: n(from.turbidity, b.turbidity), rayleigh: n(from.rayleigh, b.rayleigh),
         backdrop: k < 0.5 ? from.backdrop : b.backdrop,
         grade: { saturation: n(from.grade.saturation, b.grade.saturation), contrast: n(from.grade.contrast, b.grade.contrast), split: n(from.grade.split, b.grade.split) },
-        sunGlow: n(from.sunGlow, b.sunGlow), leafGlow: n(from.leafGlow, b.leafGlow),
+        sunGlow: n(from.sunGlow, b.sunGlow), leafGlow: n(from.leafGlow, b.leafGlow), canopyLeak: n(from.canopyLeak, b.canopyLeak), shadowBlur: n(from.shadowBlur, b.shadowBlur),
       },
       renderer,
     );
@@ -103,6 +105,8 @@ export class Lighting {
     SUNLIGHT.direction.value.copy(this.sunDir);
     SUNLIGHT.color.value.setHex(p.sunColor);
     SUNLIGHT.leafGlow.value = p.leafGlow;
+    SUNLIGHT.canopyLeak.value = p.canopyLeak;
+    this.sun.shadow.radius = p.shadowBlur;
     GRADE.saturation.value = p.grade.saturation;
     GRADE.contrast.value = p.grade.contrast;
     GRADE.split.value = p.grade.split;
