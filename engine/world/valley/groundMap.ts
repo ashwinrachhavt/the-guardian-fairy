@@ -8,7 +8,7 @@ import { cameraPosition, mix, positionWorld, smoothstep, texture, uniform, vec2 
 import type { FloatNode } from '../../core/tsl';
 import { SHADOW_REACH, SUNLIGHT } from '../../sky/sunlight';
 import type { Canopy } from './canopy';
-import { creekDistance, trailDistance, VALLEY } from './layout';
+import { creekDistance, trailDistance, VALLEY, waterHalfWidth } from './layout';
 
 const SIZE = 768;
 const data = new Uint8Array(SIZE * SIZE * 4);
@@ -17,7 +17,10 @@ map.minFilter = map.magFilter = THREE.LinearFilter;
 map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
 map.colorSpace = THREE.NoColorSpace;
 
-/** r: trail, g: wet bank, b: meadow, a: the share of direct light that gets through the canopy */
+/** how far up the bank from the waterline the ground is damp (m); the last of it, nearest the water, is wet */
+export const WET_REACH = 2.6;
+
+/** r: trail, g: wet bank (1 at the waterline, linear), b: meadow, a: the share of direct light that gets through the canopy */
 export function paintGroundMap(canopy: Canopy, meadowWeight: (x: number, z: number) => number) {
   const metres = VALLEY.sizeZ / SIZE;
   for (let j = 0; j < SIZE; j++) {
@@ -25,7 +28,8 @@ export function paintGroundMap(canopy: Canopy, meadowWeight: (x: number, z: numb
     for (let i = 0; i < SIZE; i++) {
       const x = (i + 0.5) * metres - VALLEY.sizeZ / 2;
       const trail = Math.exp(-((trailDistance(x, z) / 1.35) ** 2));
-      const wet = Math.exp(-((creekDistance(x, z) / 3.4) ** 2)) * (1 - trail);
+      // 1 under the water, falling to 0 a few steps up the bank from wherever the waterline runs
+      const wet = Math.min(1, Math.max(0, 1 - (creekDistance(x, z) - waterHalfWidth(z)) / WET_REACH)) * (1 - trail);
       const at = (j * SIZE + i) * 4;
       data[at] = Math.round(trail * 255);
       data[at + 1] = Math.round(wet * 255);

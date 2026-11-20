@@ -8,7 +8,7 @@
  * nothing stands between her and the face where she rises; and they are low enough that no hop from one reaches the top.
  */
 import { mulberry32 } from '../../core/random';
-import { CLUES, DEN, DEN_LEDGE, HOARD_HEAPS, ledgeRimRadius, trailDistance, valleyHeight, type Placement } from './layout';
+import { CLUES, DEN, DEN_LEDGE, HOARD_HEAPS, ledgeRimRadius, trailDistance, valleyHeight, waterHalfWidth, creekDistance, type Placement } from './layout';
 
 /** the largest a boulder at the foot may be (rock_moss_set_01 scale): a hop from its top still falls well short of the ledge */
 export const FOOT_BOULDER_MAX_SCALE = 0.85;
@@ -46,7 +46,8 @@ export function ledgeDressing(seed = 77): Placement[] {
   // ferns along the base, all the way round but the back
   around(30, (angle) => {
     const p = fromEdge(angle, 0.25 + rand() * 1.4);
-    if (behind(p.z) || nearClue(p.x, p.z)) return;
+    // the plunge pool's water reaches toward the ledge's creek side: no fern stands in it
+    if (behind(p.z) || nearClue(p.x, p.z) || creekDistance(p.x, p.z) < waterHalfWidth(p.z) + 0.3) return;
     out.push({ kind: 'fern', variant: Math.floor(rand() * 8), x: p.x, z: p.z, rotY: rand() * Math.PI * 2, scale: 0.8 + rand() * 0.5 });
   });
   // ferns and moss along the top of the edge, leaving the den's ground clear

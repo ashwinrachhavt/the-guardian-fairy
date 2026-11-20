@@ -17,8 +17,8 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, scatterValley, SITES, SPOTS, TRAIL, VALLEY } from './world/valley/layout';
-import { WATER_ABOVE_BED } from './world/valley/creek';
+import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, scatterValley, SITES, SPOTS, TRAIL, VALLEY, waterHalfWidth } from './world/valley/layout';
+import { waterLevelAt } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
 import { MOVEMENT, Player, type ClipInfo, type Ground } from './player/Player';
@@ -53,7 +53,9 @@ import { LENS_CLEAR, LENS_CLEAR_PLAY, SHOT_CLEAR, VIEW_TARGET } from './veg/view
 import type { EngineApi, LaidFind, OrbHit, WordStonesLaid, Zone } from '@/game/EngineApi';
 import type { Power } from '@/game/story/state';
 import { loadSettings } from '@/game/settings';
-import { perchRocks } from '@/game/wanderFinds';
+import { perchRocks, STONES } from '@/game/wanderFinds';
+import { givenSpot, GROVE_OBJECT_SPOTS } from '@/game/groveObjects';
+import { NOTE_PAGE_COUNT } from '@/game/story/state';
 
 export type GameStatus =
   | { kind: 'loading'; step: string }
@@ -248,7 +250,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const world = new WorldState();
   world.setLook(params.look);
   const [valley, character, clipInfo] = await Promise.all([
-    buildValley(assets, knobs, world, [...perchRocks(), ...ledgeDressing()]),
+    // the grove's five things and the stones on the ground are there to be seen: nothing low grows over them
+    buildValley(assets, knobs, world, [...perchRocks(), ...ledgeDressing()], [...Object.values(GROVE_OBJECT_SPOTS), ...Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => givenSpot(i)), ...STONES.filter((s) => !s.perch)]),
     assets.loadGLTF('/assets/character/sage.glb'),
     fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);
@@ -492,8 +495,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       const jar = den.jarPositions.findIndex((j, i) => !den.broken.has(i) && j.distanceToSquared(p) < 0.3);
       if (jar >= 0) return { target: 'jar', id: String(jar) };
     }
-    const water = valley.heightfield.heightAt(creekX(p.z), p.z) + WATER_ABOVE_BED;
-    if (creekDistance(p.x, p.z) < 2.6 && p.y <= water) return { target: 'water', id: null };
+    const water = waterLevelAt(valley.heightfield, p.z);
+    if (creekDistance(p.x, p.z) < waterHalfWidth(p.z) + 0.8 && p.y <= water) return { target: 'water', id: null };
     for (let i = 0; i < canopyTrees.length; i++) {
       const t = canopyTrees[i]!;
       const r = 0.5 * t.scale * (t.girth ?? 1) + 0.12;
@@ -717,7 +720,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       const page = player.position.clone().addScaledVector(forward, 1.2).setY(player.position.y + 2.25);
       const right = new THREE.Vector3().setFromMatrixColumn(engine.camera.matrixWorld, 0).setY(0).normalize();
       const cx = creekX(target.z);
-      const water = new THREE.Vector3(cx, valley.heightfield.heightAt(cx, target.z) + WATER_ABOVE_BED, target.z);
+      const water = new THREE.Vector3(cx, waterLevelAt(valley.heightfield, target.z), target.z);
       const along = new THREE.Vector3(creekX(target.z + 1) - cx, 0, 1).normalize();
       void words.release(text, page, right, water, along, 6, seconds);
     },
@@ -816,7 +819,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         return null;
       }
       const height = (x: number, z: number) => valley.heightfield.heightAt(x, z);
-      const water = (z: number) => height(creekX(z), z) + WATER_ABOVE_BED;
+      const water = (z: number) => waterLevelAt(valley.heightfield, z);
       // the line keeps its shape and its distance from the creek as it slides along the valley
       const along = (p: { x: number; z: number }, shift: number) => ({ x: p.x - creekX(p.z) + creekX(p.z + shift), z: p.z + shift });
       const roomAt = (shift: number) => openGround(along(layout.stand, shift).x, along(layout.stand, shift).z) && layout.places.every((p) => standables.topUnder(along(p, shift).x, along(p, shift).z, 0.9) < water(p.z + shift) + 0.04);

@@ -1,6 +1,6 @@
 /** Builds the creek valley's three.js objects from the layout: terrain, trees, thickets, ground cover, rocks, logs. */
 import * as THREE from 'three/webgpu';
-import { mix, normalWorld, smoothstep, texture, vec3 } from 'three/tsl';
+import { float, mix, normalWorld, positionWorld, smoothstep, texture, vec3 } from 'three/tsl';
 import type { Assets } from '../../core/assets';
 import { GRADE } from '../../core/grade';
 import type { Vec3Node } from '../../core/tsl';
@@ -8,7 +8,7 @@ import type { Knobs } from '../../core/quality';
 import { VIEW } from '../../core/view';
 import { clustered, splitRow, thinned } from '../../veg/decimate';
 import { grounded, InstancedLod, splitVariants, wholeParts, type LodLevel, type LodPart, type ShadowProxy, type ViewCull } from '../../veg/InstancedLod';
-import { hollowed, SWAY, vegetationMaterial, type Sway } from '../../veg/materials';
+import { hollowed, instanceFoot, SWAY, vegetationMaterial, type Sway } from '../../veg/materials';
 import { SHADOW_REACH } from '../../sky/sunlight';
 import { mulberry32 } from '../../core/random';
 import type { WorldState } from '../WorldState';
@@ -18,7 +18,7 @@ import type { Heightfield } from '../Heightfield';
 import { buildCanopy } from './canopy';
 import { buildCreek } from './creek';
 import { bloomParts, carpetParts, flowerParts, grassParts, type NearFar } from './flora';
-import { BEND_HOLLOW, paintGroundMap, underCanopy } from './groundMap';
+import { BEND_HOLLOW, groundAt, paintGroundMap, underCanopy } from './groundMap';
 import { buildTerrain } from './terrain';
 import { buildValleyHeightfield, scatterValley, SITES, trailDistance, type Placement, type PlacementKind } from './layout';
 
@@ -120,12 +120,22 @@ function meadowWeight(x: number, z: number): number {
   return 1 - THREE.MathUtils.smoothstep(Math.hypot(x - m.x, z - m.z) + wander, m.radius * 0.85, m.radius * 1.3);
 }
 
-/** `extras`: authored placements laid over the scatter, the same on every tier (free roam's high rocks) */
-export async function buildValley(assets: Assets, knobs: Knobs, world: WorldState, extras: readonly Placement[] = []): Promise<Valley> {
+/** small low things (ground cover, cobbles) that would hide something lying on the ground */
+const COVERS = new Set<PlacementKind>(['carpet', 'fern', 'sorrel', 'moss', 'grass', 'seedling', 'nettle', 'dandelion', 'periwinkle', 'branch']);
+/** how far ground cover keeps from a `keepClear` point (m) */
+const KEEP_CLEAR = 0.9;
+
+/**
+ * `extras`: authored placements laid over the scatter, the same on every tier (free roam's high rocks).
+ * `keepClear`: where small things lie on the ground for her to find (free roam's finds, the grove's objects): no fern,
+ * leaf cover or loose cobble grows over them.
+ */
+export async function buildValley(assets: Assets, knobs: Knobs, world: WorldState, extras: readonly Placement[] = [], keepClear: readonly { x: number; z: number }[] = []): Promise<Valley> {
   const group = new THREE.Group();
   group.name = 'valley';
   const heightfield = buildValleyHeightfield();
-  const placements = [...scatterValley(knobs.density), ...extras];
+  const covers = (p: Placement) => COVERS.has(p.kind) || !!p.loose;
+  const placements = [...scatterValley(knobs.density).filter((p) => !covers(p) || !keepClear.some((k) => Math.hypot(p.x - k.x, p.z - k.z) < KEEP_CLEAR * Math.max(1, p.scale))), ...extras];
   // the ground map must be painted before any ground material samples it
   paintGroundMap(buildCanopy(placements), meadowWeight);
   const creek = buildCreek(heightfield, world);
@@ -205,7 +215,7 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
       if (kind === 'sapling') for (const p of mine) boulders.push({ x: p.x, z: p.z, r: 0.25 * p.scale * asset.scale });
       if (asset.solid) {
         const top = topMap(part.geometry);
-        for (const p of mine) standables.push({ x: p.x, z: p.z, baseY: heightfield.heightAt(p.x, p.z) - sink(p) + (p.lift ?? 0), rotY: p.rotY, scaleXZ: p.scale * asset.scale, scaleY: p.scale * asset.scale, map: top });
+        for (const p of mine) if (!p.loose) standables.push({ x: p.x, z: p.z, baseY: heightfield.heightAt(p.x, p.z) - sink(p) + (p.lift ?? 0), rotY: p.rotY, scaleXZ: p.scale * asset.scale, scaleY: p.scale * asset.scale, map: top });
       }
       const far = farOf(part, vi);
       // a set whose far model is one shared plant draws it once for the whole kind (below), not once per variant
@@ -362,7 +372,14 @@ function mossyRock(source: THREE.Material, world: WorldState): THREE.Material {
   const albedo = src.map ? texture(src.map).rgb : vec3(0.5);
   const lum = albedo.r.mul(0.3).add(albedo.g.mul(0.59)).add(albedo.b.mul(0.11));
   const granite = mix(albedo, vec3(lum), 0.75).mul(vec3(0.92, 0.95, 0.93));
-  m.colorNode = hollowed(mix(granite, vec3(0.2, 0.3, 0.09).mul(lum.mul(1.6).add(0.4)), smoothstep(0.5, 0.85, normalWorld.y)) as unknown as Vec3Node, world);
+  // a stone in or beside the creek is washed clean of moss and dark and glossy low down, where the water reaches it
+  const byWater = smoothstep(0.55, 0.95, groundAt().g);
+  const low = smoothstep(0.75, 0.2, positionWorld.y.sub(instanceFoot));
+  const wet = byWater.mul(low.mul(0.75).add(0.25));
+  const mossy = smoothstep(0.5, 0.85, normalWorld.y).mul(byWater.mul(0.7).oneMinus());
+  const dry = mix(granite, vec3(0.2, 0.3, 0.09).mul(lum.mul(1.6).add(0.4)), mossy);
+  m.colorNode = hollowed(mix(dry, dry.mul(vec3(0.42, 0.45, 0.47)), wet) as unknown as Vec3Node, world);
+  m.roughnessNode = mix(float(0.9), float(0.32), wet);
   underCanopy(m);
   moss.set(source, m);
   return m;

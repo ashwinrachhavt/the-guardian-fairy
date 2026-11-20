@@ -7,6 +7,7 @@ import { Heightfield } from '../Heightfield';
 import { mulberry32 } from '../../core/random';
 import type { Spot } from '../types';
 import { buildCanopy, type Canopy } from './canopy';
+import { scatterCreekAndGrove } from './creekScatter';
 
 export const VALLEY = {
   sizeX: 300,
@@ -26,6 +27,30 @@ const smoothstep = (a: number, b: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
 };
+
+/** half the creek's width at the waterline where it runs at its usual width (m); the river bend keeps this */
+export const WATER_HALF_WIDTH = 1.8;
+/** the creek's slow pools, where it spreads: [z, half width at the widest, metres it takes to widen and narrow] */
+const POOLS: readonly (readonly [number, number, number])[] = [[138, 2.8, 4.5], [80, 3.0, 5.5], [30, 3.05, 6], [-56, 2.9, 5.5], [-116, 2.7, 4.5]];
+/** the riffles, where the bed steepens and the creek narrows and breaks white: [z, metres either way] */
+export const RIFFLES: readonly (readonly [number, number])[] = [[163, 3], [125, 2.4], [93, 2.6], [57, 3], [3, 3], [-24, 2.6], [-87, 3], [-129, 2.4]];
+/** the plunge pool under the falls: a bowl wider than the creek, its water level with its outflow */
+export const PLUNGE_POOL = { z: VALLEY.fallsZ + 4.5, halfLength: 5.5, halfWidth: 3.3, depth: 1.1 } as const;
+/** 0..1: how much of a riffle the creek is at this z */
+export const riffleAt = (z: number) => RIFFLES.reduce((r, [rz, reach]) => Math.max(r, Math.exp(-(((z - rz) / reach) ** 2))), 0);
+/** 0..1: how far inside the plunge pool this z is */
+const inPlunge = (z: number) => Math.max(0, 1 - ((z - PLUNGE_POOL.z) / PLUNGE_POOL.halfLength) ** 2);
+
+/** half the creek's width at its waterline at this z (m): wide still pools, narrow white riffles, never ruled */
+export function waterHalfWidth(z: number): number {
+  let w = WATER_HALF_WIDTH + 0.14 * Math.sin(z * 0.23 + 1.1) + 0.08 * Math.sin(z * 0.57 + 0.4);
+  for (const [pz, widest, reach] of POOLS) w += (widest - WATER_HALF_WIDTH) * Math.exp(-(((z - pz) / reach) ** 2));
+  w -= 0.55 * riffleAt(z);
+  return Math.max(w, PLUNGE_POOL.halfWidth * Math.sqrt(inPlunge(z)));
+}
+
+/** metres from where the bank would be if the creek ran at its usual width: placements keep off the water by this */
+export const bankDistance = (x: number, z: number) => creekDistance(x, z) - Math.max(0, waterHalfWidth(z) - WATER_HALF_WIDTH);
 
 export const SITES: Record<SiteId, Site> = {
   riverBend: { x: creekX(110) + 6, z: 110, radius: 11, clearing: true },
@@ -169,13 +194,19 @@ function noise(x: number, z: number): number {
   return Math.sin(x * 0.13 + z * 0.07) * 0.35 + Math.sin(x * 0.041 - z * 0.093 + 2) * 0.6 + Math.sin(x * 0.29 + z * 0.31) * 0.12;
 }
 
+/** how deep the creek's bed is cut below its banks along its middle (m), and how wide the cut spreads for its waterline */
+const CARVE_DEPTH = 1.15;
+const CARVE_SPREAD = 1.5;
+
 export function valleyHeight(x: number, z: number): number {
   const floor = (200 - z) * 0.045 + 9 * smoothstep(VALLEY.fallsZ - 1, VALLEY.fallsZ - 6, z);
   const d = creekDistance(x, z);
   const w = halfWidth(z);
   const wall = Math.pow(smoothstep(w, w + 50, d), 1.3) * 48;
   const bank = Math.min(d, w) * 0.035;
-  const carve = 1.15 * Math.exp(-((d / 2.7) ** 2));
+  // the bed is cut so the water (WATER_ABOVE_BED over its middle) meets the bank at waterHalfWidth; under the falls
+  // a bowl is cut deeper, so the plunge pool's water lies level with its outflow
+  const carve = CARVE_DEPTH * Math.exp(-((d / (waterHalfWidth(z) * CARVE_SPREAD)) ** 2)) + PLUNGE_POOL.depth * inPlunge(z) * Math.exp(-((d / (PLUNGE_POOL.halfWidth * 0.9)) ** 2));
   const trail = Math.exp(-((trailDistance(x, z) / 1.8) ** 2));
   const clearing = Object.values(SITES).reduce((s, site) => (site.clearing ? Math.max(s, 1 - smoothstep(site.radius * 0.6, site.radius * 1.3, Math.hypot(x - site.x, z - site.z))) : s), 0);
   const roughness = noise(x, z) * (1 - trail * 0.8) * (1 - clearing * 0.6) * (1 - Math.exp(-((d / 4) ** 2)) * 0.7);
@@ -208,8 +239,9 @@ export type PlacementKind =
   | 'dandelion' | 'periwinkle' | 'nettle' | 'seedling' | 'sapling' | 'boulder' | 'brokenLog' | 'rottedStump' | 'branch'
   // the low leaf cover of the forest floor (made in flora.ts, not scanned)
   | 'carpet';
-/** girth widens a trunk without making the tree taller (1 = as baked); lift raises it off the ground, onto a ledge (m) */
-export type Placement = { kind: PlacementKind; variant: number; x: number; z: number; rotY: number; scale: number; girth?: number; lift?: number };
+/** girth widens a trunk without making the tree taller (1 = as baked); lift raises it off the ground, onto a ledge (m);
+ *  loose: a stone small enough to step over (a creek cobble), drawn but not solid */
+export type Placement = { kind: PlacementKind; variant: number; x: number; z: number; rotY: number; scale: number; girth?: number; lift?: number; loose?: boolean };
 
 /** deterministic scatter: every placement rule for the valley in one place */
 export function scatterValley(density = 1, seed = 42): Placement[] {
@@ -217,7 +249,7 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
   const out: Placement[] = [];
   const near = (x: number, z: number, site: SiteId, pad = 0) => Math.hypot(x - SITES[site].x, z - SITES[site].z) < SITES[site].radius + pad;
   const blocked = (x: number, z: number, trailPad: number, creekPad: number) =>
-    !inPlayArea(x, z) || trailDistance(x, z) < trailPad || creekDistance(x, z) < creekPad || Object.entries(SITES).some(([id, s]) => s.clearing && near(x, z, id as SiteId, 1));
+    !inPlayArea(x, z) || trailDistance(x, z) < trailPad || bankDistance(x, z) < creekPad || Object.entries(SITES).some(([id, s]) => s.clearing && near(x, z, id as SiteId, 1));
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)]!;
 
   // canopy trees on a jittered grid, also up the lower walls for depth
@@ -314,7 +346,7 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
     const r = Math.sqrt(rand()) * (SITES.meadow.radius + 6);
     const x = SITES.meadow.x + Math.cos(a) * r;
     const z = SITES.meadow.z + Math.sin(a) * r;
-    if (!inPlayArea(x, z) || trailDistance(x, z) < 1.0 || creekDistance(x, z) < 3) continue;
+    if (!inPlayArea(x, z) || trailDistance(x, z) < 1.0 || bankDistance(x, z) < 3) continue;
     out.push({ kind: 'grass', variant: 0, x, z, rotY: rand() * Math.PI * 2, scale: 0.5 + rand() * 0.6 });
   }
   const edgeTufts = Math.round(2200 * density);
@@ -345,6 +377,7 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
   const canopy = buildCanopy(out);
   scatterSecondSet(out, density, seed, blocked, canopy);
   scatterFloor(out, density, seed, blocked, canopy);
+  scatterCreekAndGrove(out, density, seed, { blocked, inMissionStrip, nearStoryPlace });
   // cleared last, so the random streams above are untouched and the rest of the valley stays where it was: nothing
   // hides a word-stone, and nothing grows out of the keeper's ledge
   return out.filter((p) => !hidesWordStone(p) && !onDenLedge(p.x, p.z, 0.6));
@@ -416,7 +449,7 @@ function scatterSecondSet(out: Placement[], density: number, seed: number, block
   // each kind uses only its first few variants: every variant is a draw call, and the low tier has 200 in all
   // flowers: drifts in the meadow, on the trail's sunny edges and along the creek bank, never an even sprinkle
   // the plants are smaller than the first pass grew them, so a drift holds more of them, closer together
-  const open = (x: number, z: number) => inPlayArea(x, z) && trailDistance(x, z) >= 1.0 && creekDistance(x, z) >= 3.3 && !inMissionStrip(x, z);
+  const open = (x: number, z: number) => inPlayArea(x, z) && trailDistance(x, z) >= 1.0 && bankDistance(x, z) >= 3.3 && !inMissionStrip(x, z);
   const drift = (kind: 'dandelion' | 'periwinkle', variants: number, [cx, cz]: [number, number], spread: number, anywhere = false) => {
     const members = 7 + Math.floor(rand() * 8);
     // away from the meadow a drift keeps to where the sun reaches the floor
@@ -506,7 +539,7 @@ function scatterSecondSet(out: Placement[], density: number, seed: number, block
   }
 }
 
-type Blocked = (x: number, z: number, trailPad: number, creekPad: number) => boolean;
+export type Blocked = (x: number, z: number, trailPad: number, creekPad: number) => boolean;
 
 /** the arrival: the trail from the trailhead down to the river bend, the first thing she sees (DESIGN_SYSTEM §7: the
  *  ground is never bare in view) */
@@ -540,7 +573,7 @@ function scatterFloor(out: Placement[], density: number, seed: number, blocked: 
       const [x, z] = beside(segments, 1.1, reach);
       const scale = 0.75 + rand() * 0.6;
       // the meadow is grass to its edge
-      if (!inPlayArea(x, z) || trailDistance(x, z) < 1.1 || creekDistance(x, z) < 1.7 || bed(x, z) < bare || Math.hypot(x - SITES.meadow.x, z - SITES.meadow.z) < SITES.meadow.radius * 1.35) continue;
+      if (!inPlayArea(x, z) || trailDistance(x, z) < 1.1 || bankDistance(x, z) < 1.7 || bed(x, z) < bare || Math.hypot(x - SITES.meadow.x, z - SITES.meadow.z) < SITES.meadow.radius * 1.35) continue;
       out.push({ kind: 'carpet', variant: 0, x, z, rotY: turn(), scale });
     }
   };
