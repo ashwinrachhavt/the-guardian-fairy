@@ -15,7 +15,8 @@ import { fallbackLine } from './forestVoice';
 import { DONATION_BOX_ZONE, interactInShop, restoreEvening, showNextStep, type Evening } from './bookstoreEvening';
 import { Arrival, atWatersEdge, WATERS_EDGE } from './arrival';
 import { RiverStones, stonesWanted } from './riverStones';
-import { NOTE_PAGE_COUNT, WORD_STONE_COUNT, type Memory, type Sense, type StoryEvent, type StoryState } from './story/state';
+import { NOTE_PAGE_COUNT, POWERS, WORD_STONE_COUNT, type Memory, type Power, type Sense, type StoryEvent, type StoryState } from './story/state';
+import { tracesFor } from './listenTraces';
 
 export type JournalEntry = { sense: Sense | null; text: string };
 export type StoryUi = {
@@ -98,6 +99,8 @@ export class Director {
   private mistSet = false;
   /** a level is about to open as a moment of its own: the mist waits for `openWay` and does not part on the event */
   private mistHeld = false;
+  /** the Listen traces the story has placed, so the next chapter's can replace them */
+  private traceIds = new Set<string>();
 
   constructor(
     initial: StoryState,
@@ -191,6 +194,22 @@ export class Director {
     }
     // he is not in the valley's open view until she has tracked him: before that there is only the cliff
     this.api.showKeeper(chapter === 'keeper' || chapter === 'dawn' || chapter === 'end');
+    this.api.setPowers(this.state.powers);
+    this.placeTraces();
+  }
+
+  /** what Listen shows in this chapter, from the story: new ones placed, ones no longer wanted taken away */
+  private placeTraces() {
+    const wanted = tracesFor(this.state);
+    const ids = new Set(wanted.map((t) => t.id));
+    for (const id of this.traceIds) if (!ids.has(id)) this.api.listen.removeTrace(id);
+    for (const t of wanted) if (!this.traceIds.has(t.id)) this.api.listen.addTrace(t.id, t, t.kind);
+    this.traceIds = ids;
+  }
+
+  /** a trial is behind her and the forest gives its power (DECISIONS E20): light and a chime, no words */
+  private earn(power: Power) {
+    if (this.dispatch({ type: 'POWER_EARNED', power })) this.api.powerEarned(power);
   }
 
   /**
@@ -238,6 +257,8 @@ export class Director {
     // she wears the guardian's clothes only once the three trials are behind her
     this.dispatch({ type: 'TRANSFORMED' });
     if (this.state.outfit === 'fairy') api.wear('fairy');
+    // a reload between a trial and its gift: the power is simply hers
+    for (const power of POWERS) this.dispatch({ type: 'POWER_EARNED', power });
     const pages = Object.fromEntries(this.state.pagesFound.map((p) => [`page${p}`, PAGE_HEAL_RADIUS]));
     if (this.state.chapter === 'grove') {
       await api.changeWorld({ heal: pages }, 0);
@@ -437,6 +458,7 @@ export class Director {
     api.motif('whole');
     await api.transform(11);
     this.dispatch({ type: 'TRANSFORMED' });
+    this.earn('levitate');
     api.feeBee();
     await api.wait(1.5);
     // the day goes, and the last of the mist with it: whatever took the memories is still up the valley
@@ -504,6 +526,7 @@ export class Director {
     this.mistHeld = true;
     this.dispatch({ type: 'GROVE_HEALED' });
     this.ui.announce(TRIALS.passed[1]);
+    this.earn('orb');
     await this.openWay(SITES.meadow);
     this.enterMeadow();
   }
@@ -628,6 +651,7 @@ export class Director {
     this.mistHeld = true;
     this.dispatch({ type: 'RIVER_HEALED' });
     ui.announce(TRIALS.passed[0]);
+    this.earn('listen');
     await api.wait(1.5);
     await this.openWay(SITES.glassGrove);
     this.enterGrove();
