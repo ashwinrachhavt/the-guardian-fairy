@@ -14,7 +14,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 const CLOTH = [0x6a7838, 0x7e8a4c, 0x735a3e, 0x8e7450, 0xc9bd98, 0xbcb08c, 0x58682f].map((hex) => new THREE.Color(hex));
 const ALL_TONES = [0, 1, 2, 3, 4, 5, 6] as const;
 /** how much brighter the cloth is drawn than its swatches */
-const CLOTH_LIFT = 1.3;
+const CLOTH_LIFT = 1.22;
 /** cream gauze underneath, bark and olive over it, moss outermost */
 const UNDER = [4, 5, 4, 3] as const;
 const MIDDLE = [1, 2, 3, 1] as const;

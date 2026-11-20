@@ -1104,7 +1104,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     // held low and a step ahead, so it lights the ground and not her hair
     lantern.position.set(player.position.x + Math.sin(player.heading) * 0.7, player.position.y + 0.65, player.position.z + Math.cos(player.heading) * 0.7);
     // between her and the lens, at her chest: it lights what the camera sees of her and little else
-    sageFill.intensity = lanternOn ? Math.min(lantern.intensity, 3) * 0.55 : 0;
+    sageFill.intensity = lanternOn ? Math.min(lantern.intensity, 3) * 0.45 : 0;
     sageFill.position.set(player.position.x + (engine.camera.position.x - player.position.x) * 0.45, player.position.y + 1.15, player.position.z + (engine.camera.position.z - player.position.z) * 0.45);
     fireflyClock -= dt;
     if (firefliesOn && fireflyClock <= 0) {

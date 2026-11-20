@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three/webgpu';
 
-const RING = 'rgb(242 196 109 / 0.55)';
+const RING = 'rgb(242 196 109 / 0.7)';
 const LOCKED = 'rgb(242 196 109 / 0.95)';
 
 export class Reticle {
@@ -28,7 +28,7 @@ export class Reticle {
       marginLeft: '-11px',
       marginTop: '-11px',
       borderRadius: '50%',
-      border: `1.5px solid ${RING}`,
+      border: `2px solid ${RING}`,
       boxShadow: '0 0 8px rgb(242 196 109 / 0.35), inset 0 0 4px rgb(242 196 109 / 0.25)',
       pointerEvents: 'none',
       opacity: '0',

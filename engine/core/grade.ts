@@ -54,9 +54,10 @@ export function graded(display: Vec3Node): Vec3Node {
   const curved = mix(rich, smoothstep(0, 1, rich), GRADE.contrast.mul(alive));
   const split = mix(COOL_SHADE, WARM_LIGHT, smoothstep(0.22, 0.7, luma)).mul(GRADE.split).mul(alive);
   const finished = curved.add(split).clamp(0, 1);
-  // what Listen spares: bright, warm light (the traces, the orb), never the pale haze or the sky
+  // what Listen spares: bright, warm light (the traces, the orb), not the pale haze
   const finishedLuma = dot(finished, LUMA);
-  const ember = smoothstep(0.5, 0.8, finishedLuma).mul(smoothstep(0.16, 0.32, finished.r.sub(finished.b)));
+  // (a trace's hot white core counts as well as its ember rim)
+  const ember = max(smoothstep(0.5, 0.8, finishedLuma).mul(smoothstep(0.16, 0.32, finished.r.sub(finished.b))), smoothstep(0.86, 0.98, finishedLuma));
   const listen = GRADE.listen.mul(ember.oneMinus());
   const hushed = mix(vec3(finishedLuma), finished, mix(1, LISTEN_KEEP.saturation, listen)).mul(mix(1, LISTEN_KEEP.light, listen));
   return hushed.mul(mix(1, GLOOM_KEEP, GRADE.gloom)) as unknown as Vec3Node;

@@ -201,16 +201,16 @@ export class Den {
     // the photograph is lit like a sunny day; take it down and draw some colour out, so the scene's own light (moon,
     // lantern, the hoard) does the lighting and he sits in the night like everything else
     const luma = dot(here.rgb, vec3(0.2126, 0.7152, 0.0722));
-    const albedo = mix(vec3(luma), here.rgb, 0.78).mul(0.62);
+    const albedo = mix(vec3(luma), here.rgb, 0.72).mul(0.5);
     // a fringe of the cut-out is often a lighter halo: fade it into the dark first
     const inside = smoothstep(0.35, 0.95, here.a);
     material.colorNode = albedo.mul(inside.mul(0.6).add(0.4));
-    // the outline: where the figure ends within a few texels, a cool moon rim (and a little ember from the jars below)
-    const step = 2.5 / 1024;
+    // the outline: where the figure ends, a thin cool rim from the moon above (never a bright cut-out line)
+    const step = 1.5 / 1024;
     const around = min(min(pick(uv().add(vec2(step, 0))).a, pick(uv().sub(vec2(step, 0))).a), min(pick(uv().add(vec2(0, step))).a, pick(uv().sub(vec2(0, step))).a));
     const edge = saturate(here.a.sub(around).mul(2.2));
-    const low = smoothstep(0.45, 0.05, uv().y);
-    material.emissiveNode = mix(vec3(0.62, 0.71, 0.85), vec3(0.95, 0.77, 0.43), low).mul(edge).mul(mix(float(0.12), float(0.55), this.night));
+    const high = smoothstep(0.35, 0.9, uv().y);
+    material.emissiveNode = vec3(0.62, 0.71, 0.85).mul(edge).mul(high).mul(mix(float(0.02), float(0.12), this.night));
     // soft at the bottom too, so he settles into the ground rather than standing on a line
     material.opacityNode = smoothstep(0.08, 0.7, here.a).mul(smoothstep(0.0, 0.025, uv().y));
     const card = new THREE.Mesh(new THREE.PlaneGeometry(height, height).translate(0, height / 2 - 0.06, 0), material);
