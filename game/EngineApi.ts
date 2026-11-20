@@ -1,3 +1,4 @@
+import type { GroveObjectKind } from '@/engine/fx/GroveObjects';
 import type { ClosingTask, Power, Powers } from './story/state';
 
 /**
@@ -84,8 +85,25 @@ export type EngineApi = {
    * stones on the nearest stretch of water with no boulder in it. null when they are taken away.
    */
   setWordStones(layout: WordStoneLayout | null): WordStonesLaid | null;
-  /** Chapter 1: Sage lifts word-stone 0..4 and carries it; its stepping stone glows until it is set down */
+  /** Chapter 1: Sage lifts word-stone 0..4 and carries it; a stone already in her hand goes back to where it lay */
   liftWordStone(index: number): void;
+  /** Chapter 1: while she carries a word, the stepping stone of verse gap 0..4 glows as the place that waits for the next word; null: none */
+  setWaitingStone(index: number | null): void;
+  /** Chapter 1: a word-stone on the bank glows brightly to show her it comes next (null: none) */
+  beckonWordStone(index: number | null): void;
+  /** Chapters 1 and 2: what she holds out is gently refused: it stays in her hand, shivers, and a soft low knock sounds */
+  refuseCarried(): void;
+  /**
+   * Chapter 2: lay the grove's answers: `lying` on the forest floor (each moved to the nearest clear ground), `given`
+   * resting at the foot of the tree that took it. Returns where the lying ones came to rest; null takes them all away.
+   */
+  setGroveObjects(layout: { lying: { kind: GroveObjectKind; x: number; z: number }[]; given: { kind: GroveObjectKind; x: number; z: number }[] } | null): { kind: GroveObjectKind; x: number; z: number }[] | null;
+  /** Chapter 2: she picks one up and carries it; one already in her hand goes back to where it lay */
+  liftGroveObject(kind: GroveObjectKind): void;
+  /** Chapter 2: from her hand to the foot of the tree that took it */
+  giveGroveObject(kind: GroveObjectKind, at: { x: number; z: number }): void;
+  /** Chapter 2: the right answer glows brightly where it lies (null: none) */
+  beckonGroveObject(kind: GroveObjectKind | null): void;
   /** Chapter 1: the word-stone goes to its stepping stone (from her hands, or straight there when `instant`) */
   placeWordStone(index: number, instant?: boolean): void;
   chickadeeAtWindow(): void;

@@ -13,7 +13,7 @@ import { FilmPlayer } from './FilmPlayer';
 import { filmsAt, type Film, type FilmSlot } from '@/content/films';
 import { Pause } from './Pause';
 import { ValleyMap } from './ValleyMap';
-import { RiddleCard, VerseLines } from './Trial';
+import { VerseLines } from './Trial';
 import { trialsPassed } from '@/game/trials';
 import { PLACE_TEXT } from '@/content/places';
 import { knownPlaces, placeAt } from '@/game/valleyMap';
@@ -48,10 +48,8 @@ export function GameCanvas() {
   const [journal, setJournal] = useState<JournalRequest | null>(null);
   const [line, setLine] = useState<Line | null>(null);
   const [notePage, setNotePage] = useState<PageRequest | null>(null);
-  /** a trial on screen: the riddle of one glass tree */
-  const [trial, setTrial] = useState<{ kind: 'riddle'; page: number; resolve: (ok: boolean) => void } | null>(null);
-  /** the river's verse, shown for a few seconds as each word-stone is set down */
-  const [verse, setVerse] = useState<{ placed: readonly number[]; latest: number } | null>(null);
+  /** the river's verse: up while she carries a word, and for a few seconds as each word-stone is set down */
+  const [verse, setVerse] = useState<{ placed: readonly number[]; latest: number | null; held: boolean; shown: number } | null>(null);
   /** how many of the forest's three trials are passed: the buds that have opened */
   const [blooms, setBlooms] = useState(0);
   const [bearing, setBearing] = useState<number | null>(null);
@@ -125,12 +123,12 @@ export function GameCanvas() {
                 setObjective: (text) => setObjective(text),
                 playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, memories: storyRef.current?.().memories ?? [], onBlessed, resolve })),
                 showPage: (page, found) => new Promise((resolve) => setNotePage({ page, found, resolve })),
-                showVerse: (placed, latest) => {
-                  setVerse({ placed, latest });
+                showVerse: (placed, latest, held) => {
+                  // a new slip each time it fades in afresh; one held up stays the same slip while it changes
+                  setVerse((was) => ({ placed, latest, held, shown: (was?.shown ?? 0) + (held && was?.held ? 0 : 1) }));
                   window.clearTimeout(verseTimer);
-                  verseTimer = window.setTimeout(() => setVerse(null), 6500);
+                  if (!held) verseTimer = window.setTimeout(() => setVerse(null), 6500);
                 },
-                askRiddle: (page) => new Promise((resolve) => setTrial({ kind: 'riddle', page, resolve })),
                 announce: (text) => {
                   setPlaceName(text);
                   window.clearTimeout(announceTimer);
@@ -211,7 +209,7 @@ export function GameCanvas() {
     }, 700);
   };
 
-  const busy = journal !== null || trial !== null || notePage !== null || ending !== null || title !== null || films !== null || cinematic;
+  const busy = journal !== null || notePage !== null || ending !== null || title !== null || films !== null || cinematic;
   useEffect(() => {
     // Esc pauses and resumes, but never interrupts a page she is reading or writing
     const onKey = (e: KeyboardEvent) => {
@@ -261,7 +259,7 @@ export function GameCanvas() {
 
   const ready = status.kind === 'ready';
   const hideHud = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('hud') === '0';
-  const quiet = paused || map !== null || cinematic || trial !== null || journal !== null || notePage !== null || ending !== null || title !== null || black;
+  const quiet = paused || map !== null || cinematic || journal !== null || notePage !== null || ending !== null || title !== null || black;
   return (
     <div className={styles.stage} ref={stageRef}>
       <div className={`${styles.overlay} ${ready ? styles.hidden : ''}`} aria-hidden={ready}>
@@ -307,16 +305,7 @@ export function GameCanvas() {
           }}
         />
       )}
-      {ready && verse && !paused && map === null && <VerseLines key={verse.latest} placed={verse.placed} latest={verse.latest} />}
-      {trial?.kind === 'riddle' && (
-        <RiddleCard
-          page={trial.page}
-          onDone={(ok) => {
-            trial.resolve(ok);
-            setTrial(null);
-          }}
-        />
-      )}
+      {ready && verse && !paused && map === null && <VerseLines key={verse.shown} placed={verse.placed} latest={verse.latest} held={verse.held} />}
       {ready && !hideHud && !quiet && inValley && (
         <div className={styles.blooms} role="img" aria-label={`${blooms} of 3 trials passed`}>
           {[0, 1, 2].map((i) => (

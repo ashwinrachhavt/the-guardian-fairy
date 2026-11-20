@@ -4,6 +4,7 @@
  * DRAFT by Claude for the author to approve or rewrite. The riddles are old folk riddles, reworded.
  */
 export type Riddle = { ask: string; answer: string; others: readonly [string, string, string] };
+// `answer` and `others` were the old card's choices; in the world she answers with a thing (game/groveObjects.ts)
 
 export const TRIALS = {
   status: 'draft' as const,
@@ -25,7 +26,7 @@ export const RIVER_VERSE = {
   answers: ['gives', 'stone', 'sing', 'bend', 'home'] as const,
 };
 
-/** one riddle per glass tree; answering it thaws the tree and gives up its page */
+/** one riddle per glass tree, said as she comes near; the right thing brought to it thaws the tree and gives up its page */
 export const GROVE_RIDDLES: readonly Riddle[] = [
   { ask: 'I have a bed but never sleep, a mouth but never speak. I run all day and have no feet.', answer: 'A river', others: ['The wind', 'A road', 'A clock'] },
   { ask: 'I drink without a mouth and climb without hands. I count my years in rings.', answer: 'A tree', others: ['A candle', 'A well', 'A bell'] },
@@ -37,6 +38,6 @@ export const GROVE_RIDDLES: readonly Riddle[] = [
 export const RIDDLE_TEXT = {
   status: 'draft' as const,
   heading: 'The glass tree asks',
+  /** said when a tree refuses what she holds out to it */
   wrong: 'The glass stays cold. Try again.',
-  leave: 'Not yet',
 };

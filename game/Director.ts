@@ -15,6 +15,7 @@ import { fallbackLine } from './forestVoice';
 import { DONATION_BOX_ZONE, interactInShop, restoreEvening, showNextStep, type Evening } from './bookstoreEvening';
 import { Arrival, atWatersEdge, WATERS_EDGE } from './arrival';
 import { RiverStones, stonesWanted } from './riverStones';
+import { GroveTrees } from './groveObjects';
 import { NOTE_PAGE_COUNT, POWERS, WORD_STONE_COUNT, type Memory, type Power, type Sense, type StoryEvent, type StoryState } from './story/state';
 import { tracesFor } from './listenTraces';
 
@@ -27,10 +28,11 @@ export type StoryUi = {
   setObjective(text: string | null): void;
   /** shows one of Granny's pages (0..4); `found` is how many she has now; resolves when she puts it away */
   showPage(page: number, found: number): Promise<void>;
-  /** the first trial: the river's verse as it stands, with the word-stones set so far (0..4) and the one just set */
-  showVerse(placed: readonly number[], latest: number): void;
-  /** the second trial: the riddle the glass tree by page 0..4 asks; true when answered, false if she leaves it */
-  askRiddle(page: number): Promise<boolean>;
+  /**
+   * The first trial: the river's verse as it stands, with the word-stones set so far (0..4), the one just set (or
+   * null) and the gap the next word fills. `held` keeps it up while she carries a word; otherwise it fades.
+   */
+  showVerse(placed: readonly number[], latest: number | null, held: boolean): void;
   /** a line in large letters at the top for a few seconds (a trial beginning or passed) */
   announce(text: string): void;
   /** the voice Sage carries, shown as words and a picture so it never depends on hearing; null clears it */
@@ -64,7 +66,6 @@ const DRAINING = { fromRadius: 110, seconds: 4 };
 const OPENING_SECONDS = 6;
 /** how long her words take from the page to the creek bed */
 const WORDS_SECONDS = 8;
-const PAGE_ZONE = (page: number): Zone => ({ id: `page-${page}`, ...NOTE_PAGE_SPOTS[page]!, radius: 2.3, prompt: 'Pick up the page' });
 /** the forest's approved hint for the meadow (specs/AI_FOREST_VOICE.md) */
 const CLUE_ZONE = (clue: number): Zone => ({ id: `clue-${clue}`, ...CLUES[clue]!, radius: 3 });
 /** if she finds him without reading every sign, the trail still counts as followed */
@@ -92,6 +93,8 @@ export class Director {
   private readonly evening: Evening;
   /** the first trial: the word-stones on the bank and the stepping stones at the bend */
   private readonly stones: RiverStones;
+  /** the second trial: the glass trees' riddles and the things on the grove's floor that answer them */
+  private readonly grove: GroveTrees;
   /** the beautiful forest before the reveal, and its small joys */
   private readonly arrival: Arrival;
   private busy = false;
@@ -120,7 +123,16 @@ export class Director {
       api,
       state: () => this.state,
       dispatch: (event) => this.dispatch(event),
-      showVerse: (placed, latest) => ui.showVerse(placed, latest),
+      showVerse: (placed, latest, held) => ui.showVerse(placed, latest, held),
+      say: (text, seconds) => ui.say(text, seconds),
+      waypointChanged: () => api.setWaypoint(this.nextPlace()),
+    });
+    this.grove = new GroveTrees({
+      api,
+      state: () => this.state,
+      dispatch: (event) => this.dispatch(event),
+      say: (text, seconds) => ui.say(text, seconds),
+      pageFound: (page) => this.pageFound(page),
       waypointChanged: () => api.setWaypoint(this.nextPlace()),
     });
     this.arrival = new Arrival({ api, state: () => this.state, dispatch: (event) => this.dispatch(event) });
@@ -148,10 +160,7 @@ export class Director {
     const { chapter, riverBeat, pagesFound, keeperBeat, clues } = this.state;
     if (stonesWanted(this.state)) return this.stones.waypoint();
     if (chapter === 'river') return riverBeat === 'arriving' ? WATERS_EDGE : riverBeat === 'hollowRevealed' ? BANK_BEACON : null;
-    if (chapter === 'grove') {
-      const next = Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => i).find((p) => !pagesFound.includes(p));
-      return next === undefined ? null : NOTE_PAGE_SPOTS[next]!;
-    }
+    if (chapter === 'grove') return pagesFound.length === NOTE_PAGE_COUNT ? null : this.grove.waypoint();
     if (chapter === 'meadow') return SITES.meadow;
     if (chapter === 'keeper') return keeperBeat === 'tracking' ? CLUES[clues]! : keeperBeat === 'atDen' ? DEN : null;
     if (chapter === 'dawn') return DAWN_ZONE;
@@ -244,6 +253,8 @@ export class Director {
     api.teleport(checkpoint[chapter]);
     // the word-stones are where the save left them: set ones on their stepping stones, the rest back on the bank
     this.stones.lay();
+    // the grove's answers: lying on its floor, or given to their trees
+    this.grove.lay();
     if (chapter === 'river' && riverBeat === 'hollowRevealed') {
       await api.blendLight('overcast', 0);
       await api.changeWorld({ hollow: 1, glass: 1, flowFront: -HEALED }, 0);
@@ -490,23 +501,20 @@ export class Director {
     }
   }
 
-  /** Chapter 2: the pages still to find, with the chickadee leading to the nearest one */
+  /** Chapter 2: the trees still asking glow faintly, with the chickadee leading to the nearest one */
   private enterGrove() {
     const left = Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => i).filter((p) => !this.state.pagesFound.includes(p));
-    this.api.setZones(left.map(PAGE_ZONE));
     this.api.setMarkers(left.map((p) => ({ id: `page-${p}`, ...NOTE_PAGE_SPOTS[p]! })));
     this.api.setGuide(left.length ? NOTE_PAGE_SPOTS[left[0]!]! : SITES.meadow);
+    this.grove.offer();
   }
 
-  private async pickUp(page: number) {
-    if (this.busy || this.state.chapter !== 'grove' || this.state.pagesFound.includes(page)) return;
+  /** the second trial: a glass tree has taken the right thing from her and gives up its page */
+  private async pageFound(page: number) {
     const { api, ui } = this;
     this.busy = true;
     api.setControl(false);
     try {
-      // the second trial: the glass tree gives up its page only to one who knows the forest
-      if (this.state.pagesFound.length === 0) ui.announce(TRIALS.names[1]);
-      if (!(await ui.askRiddle(page)) || !this.dispatch({ type: 'PAGE_FOUND', page })) return;
       api.removeMarker(`page-${page}`);
       this.enterGrove();
       // glass gives way around the page while she reads
@@ -547,6 +555,7 @@ export class Director {
       this.enterKeeper();
       return;
     }
+    if (this.grove.entered(id)) return;
     if (atWatersEdge(id)) return this.reveal();
   }
 
@@ -610,7 +619,10 @@ export class Director {
     const stones = this.busy ? 'no' : this.stones.interact(id);
     if (stones === 'done') return this.verseWhole();
     if (stones === 'yes') return;
-    if (id.startsWith('page-')) return this.pickUp(Number(id.slice(5)));
+    if (id.startsWith('page-') || id.startsWith('grove-')) {
+      if (!this.busy) await this.grove.interact(id);
+      return;
+    }
     if (id.startsWith('animal-')) return this.meet(id.slice(7) as Animal);
     if (id === DEN_ZONE.id) return this.sitWithKeeper();
     if (id !== BANK.id || this.busy || this.state.chapter !== 'river' || this.state.riverBeat !== 'hollowRevealed' || !this.state.verseMended) return;
@@ -656,6 +668,9 @@ export class Director {
     this.earn('listen');
     await api.wait(1.5);
     await this.openWay(SITES.glassGrove);
+    this.grove.lay();
     this.enterGrove();
+    // the second trial: the glass trees give up their pages only to one who knows the forest
+    ui.announce(TRIALS.names[1]);
   }
 }

@@ -1,4 +1,4 @@
-/** The forest's three trials: how many Sage has passed, and the order a riddle's answers are offered in. Pure. */
+/** The forest's three trials: how many Sage has passed. Pure. */
 import type { StoryState } from './story/state';
 
 const ORDER = ['bookstore', 'river', 'grove', 'meadow', 'keeper', 'dawn', 'end'] as const;
@@ -6,11 +6,4 @@ const ORDER = ['bookstore', 'river', 'grove', 'meadow', 'keeper', 'dawn', 'end']
 /** 0..3: the river, the grove and the meadow, each passed when its chapter is left behind */
 export function trialsPassed(state: StoryState): number {
   return Math.max(0, Math.min(3, ORDER.indexOf(state.chapter) - 1));
-}
-
-/** the answers to offer for a riddle, in an order that is the same every time for that riddle */
-export function shuffledChoices(answer: string, others: readonly string[], seed: number): string[] {
-  const all = [answer, ...others];
-  const shift = ((seed % all.length) + all.length) % all.length;
-  return [...all.slice(shift), ...all.slice(0, shift)];
 }

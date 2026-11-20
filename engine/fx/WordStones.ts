@@ -1,7 +1,8 @@
 /**
  * The river's lost words (DECISIONS E17): five small glowing stones on the bank, each with its word above it, and a
- * line of five stepping stones at the bend where they belong. A stone is lifted, carried at her side like a book from
- * the returns cart, and set on its own stepping stone, which glows while she carries its word.
+ * line of five stepping stones at the bend where they belong, in the verse's order. A stone is lifted, carried in her
+ * palm with its word over it, and set on its own stepping stone; while she carries one, the stepping stone the next
+ * word belongs on glows.
  */
 import * as THREE from 'three/webgpu';
 import { mix, mx_noise_float, normalWorld, positionLocal, positionWorld, smoothstep, uv, vec3 } from 'three/tsl';
@@ -30,6 +31,10 @@ type Stone = {
   rest: THREE.Vector3;
   home: THREE.Vector3;
   from: THREE.Vector3;
+  /** a stone in flight: where it is going and what it is once there (set on its stepping stone, or back on the bank) */
+  to: THREE.Vector3;
+  then: 'lying' | 'set';
+  word: string;
   state: 'lying' | 'held' | 'moving' | 'set';
   t: number;
   phase: number;
@@ -102,9 +107,15 @@ function creekRock(): THREE.MeshStandardNodeMaterial {
   return m;
 }
 
+/** the verse's own face (the card above the world sets it in the display serif), with Georgia while it loads */
+const verseFont = () => {
+  const family = typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim();
+  return `500 62px ${family ? `${family}, ` : ''}Georgia, serif`;
+};
+
 function writeWord(ink: CanvasRenderingContext2D, word: string) {
   ink.clearRect(0, 0, 256, 96);
-  ink.font = 'italic 600 56px Georgia, serif';
+  ink.font = verseFont();
   ink.textAlign = 'center';
   ink.textBaseline = 'middle';
   // a dark edge keeps the word readable against pale mist and bright water alike
@@ -124,6 +135,13 @@ export class WordStones {
   private readonly pillar: THREE.Sprite;
   private readonly carry = new THREE.Vector3();
   private time = 0;
+  /** the stepping stone whose gap the next word fills, lit while she carries a word */
+  private waiting: number | null = null;
+  /** a stone on the bank glowing to show her it comes next */
+  private beckoned: number | null = null;
+  private readonly beacon: THREE.Sprite;
+  /** seconds left of the held stone's shiver as it is refused */
+  private shiver = 0;
 
   constructor() {
     this.group.name = 'word-stones';
@@ -151,13 +169,15 @@ export class WordStones {
       slab.scale.set(0.5 + (i % 3) * 0.035, 0.62, 0.44 + ((i + 1) % 2) * 0.05);
       slab.rotation.y = i * 2.3;
       this.group.add(mesh, glow, label, slab);
-      this.stones.push({ mesh, glow, label, ink, words, step: slab, rest: new THREE.Vector3(), home: new THREE.Vector3(), from: new THREE.Vector3(), state: 'lying', t: 0, phase: i * 1.7 });
+      this.stones.push({ mesh, glow, label, ink, words, step: slab, rest: new THREE.Vector3(), home: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), then: 'set', word: '', state: 'lying', t: 0, phase: i * 1.7 });
     }
     // the place that is waiting for the word she carries: a ring of light on the stepping stone and a soft column over it
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.2, 0.36, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicNodeMaterial({ color: EMBER, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
     this.pillar = new THREE.Sprite(softLight(0.75));
     this.ring.visible = this.pillar.visible = false;
-    this.group.add(this.ring, this.pillar);
+    this.beacon = new THREE.Sprite(softLight(0.9));
+    this.beacon.visible = false;
+    this.group.add(this.ring, this.pillar, this.beacon);
   }
 
   /**
@@ -168,6 +188,8 @@ export class WordStones {
     this.group.visible = layout !== null;
     this.light.intensity = 0;
     this.ring.visible = this.pillar.visible = false;
+    this.waiting = this.beckoned = null;
+    this.shiver = 0;
     if (!layout) return;
     this.stones.forEach((s, i) => {
       const lie = stones[i];
@@ -175,7 +197,8 @@ export class WordStones {
       const shown = !!lie && !!place;
       s.mesh.visible = s.glow.visible = s.label.visible = s.step.visible = shown;
       if (!shown) return;
-      writeWord(s.ink, layout.stones[i]?.word ?? '');
+      s.word = layout.stones[i]?.word ?? '';
+      writeWord(s.ink, s.word);
       s.words.needsUpdate = true;
       s.rest.set(lie.x, lie.y + STONE_HALF_HEIGHT, lie.z);
       s.home.set(place.x, place.y + STONE_HALF_HEIGHT, place.z);
@@ -184,21 +207,60 @@ export class WordStones {
       s.mesh.position.copy(s.rest);
       s.mesh.scale.setScalar(1);
     });
+    // the page font may still be loading: write the words again once it is in
+    void document.fonts
+      ?.load(verseFont())
+      .then(() => {
+        for (const s of this.stones) {
+          writeWord(s.ink, s.word);
+          s.words.needsUpdate = true;
+        }
+      })
+      .catch(() => {});
   }
 
+  /** into her hands; one already there goes back to where it lay on the bank */
   lift(index: number) {
     const s = this.stones[index];
-    if (s && s.state === 'lying') s.state = 'held';
+    if (!s || s.state !== 'lying') return;
+    for (const other of this.stones) if (other.state === 'held') this.fly(other, other.rest, 'lying');
+    s.state = 'held';
+    this.shiver = 0;
   }
 
   /** from her hands (or wherever it is) onto its stepping stone; `instant` for a save that already had it there */
   place(index: number, instant = false) {
     const s = this.stones[index];
     if (!s) return;
+    if (instant) {
+      s.state = 'set';
+      s.mesh.position.copy(s.home);
+      return;
+    }
+    this.fly(s, s.home, 'set');
+  }
+
+  /** the stepping stone waiting for the next word (lit while she carries one), or none */
+  setWaiting(index: number | null) {
+    this.waiting = index;
+  }
+
+  /** a stone on the bank glows tall and bright to show her its word comes next, or none */
+  beckon(index: number | null) {
+    this.beckoned = index;
+  }
+
+  /** the river will not take the word she holds yet: it shivers in her palm */
+  refuse() {
+    this.shiver = 0.6;
+  }
+
+  private fly(s: Stone, to: THREE.Vector3, then: 'lying' | 'set') {
     s.from.copy(s.mesh.position);
+    s.to.copy(to);
+    s.then = then;
     s.t = 0;
-    s.state = instant ? 'set' : 'moving';
-    if (instant) s.mesh.position.copy(s.home);
+    s.state = 'moving';
   }
 
   /** where a stone's stepping stone is (for a burst of light as the word lands) */
@@ -217,13 +279,20 @@ export class WordStones {
         // resting in her cupped palm
         this.carry.set(hand.x, hand.y + 0.09, hand.z);
         s.mesh.position.lerp(this.carry, 1 - Math.exp(-dt * 14));
+        // refused: a small quick shake side to side, dying away
+        if (this.shiver > 0) {
+          this.shiver = Math.max(0, this.shiver - dt);
+          const sway = Math.sin(this.shiver * 48) * 0.035 * (this.shiver / 0.6);
+          s.mesh.position.x += Math.cos(heading) * sway;
+          s.mesh.position.z -= Math.sin(heading) * sway;
+        }
       } else if (s.state === 'moving') {
         s.t = Math.min(1, s.t + dt / SET_SECONDS);
         const k = smooth(s.t);
-        // a low arc out over the water and down
-        s.mesh.position.lerpVectors(s.from, s.home, k);
-        s.mesh.position.y += Math.sin(k * Math.PI) * 0.7;
-        if (s.t >= 1) s.state = 'set';
+        // a low arc out over the water and down (or back to the bank)
+        s.mesh.position.lerpVectors(s.from, s.to, k);
+        s.mesh.position.y += Math.sin(k * Math.PI) * (s.then === 'set' ? 0.7 : 0.4);
+        if (s.t >= 1) s.state = s.then;
       }
       const size = s.mesh.scale.x + ((s.state === 'held' ? HELD_SCALE : 1) - s.mesh.scale.x) * (1 - Math.exp(-dt * 8));
       s.mesh.scale.setScalar(size);
@@ -233,17 +302,38 @@ export class WordStones {
       s.glow.position.copy(s.mesh.position);
       s.glow.position.y += s.state === 'lying' ? 0.3 : 0.05;
       s.label.position.copy(s.mesh.position);
-      s.label.position.y += s.state === 'lying' ? 0.55 + Math.sin(this.time * 1.1 + s.phase) * 0.03 : 0.34;
+      s.label.position.y += s.state === 'lying' ? 0.55 + Math.sin(this.time * 1.1 + s.phase) * 0.03 : s.state === 'held' ? 0.42 : 0.34;
+      // in her hand the word rises off the stone beside her shoulder, clear of her hair from the follow camera, and
+      // is drawn over the world so nothing she walks past hides it
+      if (s.state === 'held') {
+        s.label.position.x += Math.cos(heading) * 0.3;
+        s.label.position.z -= Math.sin(heading) * 0.3;
+      }
+      const labelLook = s.label.material as THREE.SpriteMaterial;
+      labelLook.depthTest = s.state !== 'held';
+      s.label.renderOrder = s.state === 'held' ? 3 : 0;
+      const labelSize = s.state === 'held' ? 0.85 : 1;
+      s.label.scale.set(0.95 * labelSize, 0.36 * labelSize, 1);
+    }
+    const beckoned = this.beckoned === null ? undefined : this.stones[this.beckoned];
+    this.beacon.visible = !!beckoned && beckoned.state === 'lying';
+    if (beckoned && this.beacon.visible) {
+      const beat = 0.5 + 0.5 * Math.sin(this.time * 2.4);
+      beckoned.glow.scale.setScalar(2.4 + beat * 0.6);
+      this.beacon.position.set(beckoned.rest.x, beckoned.rest.y + 1.1, beckoned.rest.z);
+      this.beacon.scale.set(0.8 + beat * 0.15, 2.6, 1);
     }
     this.light.intensity += ((held ? 2.6 : 0) - this.light.intensity) * (1 - Math.exp(-dt * 6));
-    this.ring.visible = this.pillar.visible = held !== null;
+    const waiting = held && this.waiting !== null ? this.stones[this.waiting] : undefined;
+    this.ring.visible = this.pillar.visible = !!waiting;
     if (!held) return;
     this.light.position.copy(held.mesh.position);
+    if (!waiting) return;
     const beat = 0.5 + 0.5 * Math.sin(this.time * 2.4);
-    this.ring.position.set(held.home.x, held.home.y - STONE_HALF_HEIGHT + 0.02, held.home.z);
+    this.ring.position.set(waiting.home.x, waiting.home.y - STONE_HALF_HEIGHT + 0.02, waiting.home.z);
     this.ring.scale.setScalar(1 + beat * 0.12);
     (this.ring.material as THREE.MeshBasicNodeMaterial).opacity = 0.45 + beat * 0.45;
-    this.pillar.position.set(held.home.x, held.home.y + 0.75, held.home.z);
+    this.pillar.position.set(waiting.home.x, waiting.home.y + 0.75, waiting.home.z);
     this.pillar.scale.set(0.9 + beat * 0.15, 2.1, 1);
   }
 }

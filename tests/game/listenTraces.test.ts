@@ -12,9 +12,8 @@ describe('Listen traces by chapter', () => {
     expect(tracesFor(base)).toEqual([]);
   });
 
-  it('shows a trace by each glass tree still holding its page', () => {
-    expect(ids({ ...base, chapter: 'grove' })).toEqual(['grove-0', 'grove-1', 'grove-2', 'grove-3', 'grove-4']);
-    expect(ids({ ...base, chapter: 'grove', pagesFound: [1, 3] })).toEqual(['grove-0', 'grove-2', 'grove-4']);
+  it('leaves the grove to its mission, which lays a trace under each thing on the floor', () => {
+    expect(ids({ ...base, chapter: 'grove' })).toEqual([]);
   });
 
   it('shows a wisp trace by each animal still without its voice', () => {

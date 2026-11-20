@@ -453,13 +453,16 @@ export function buildGroveObject(kind: GroveObjectKind, world: WorldState): THRE
 type State = 'hidden' | 'lying' | 'carried' | 'set';
 type Item = { kind: GroveObjectKind; mesh: THREE.Mesh; state: State; glow: number; wantGlow: number };
 
-/** on the ground they are shown half as large again, so the follow camera can tell a feather from a frond; in her hand they are true size */
-const LYING_SCALE = 1.5;
-const GLOW_SIZE = 0.6;
+/** on the ground they are shown nearly twice as large, so the follow camera can tell a feather from a frond; in her hand they are true size */
+const LYING_SCALE = 1.8;
+const GLOW_SIZE = 0.8;
 const CARRIED_LIGHT = 0.35;
 /** m toward the camera */
 const GLOW_DEPTH_BIAS = 0.3;
 const GLOW: Record<State, number> = { hidden: 0, lying: 1, carried: 0.5, set: 0 };
+/** the right answer, shown to her after two refusals: its glow larger and brighter than the others' */
+const BECKON_GLOW = 2.2;
+const SHIVER_SECONDS = 0.6;
 const QUAD = [[0, 0], [1, 0], [1, 1], [0, 1]] as const;
 const scratch = new THREE.Vector3();
 
@@ -472,6 +475,9 @@ export class GroveObjects {
   private readonly glows: THREE.Mesh;
   private readonly glowAt: THREE.BufferAttribute;
   private readonly glowLevel: THREE.BufferAttribute;
+  private beckoned: GroveObjectKind | null = null;
+  /** seconds left of the carried one's shiver as a tree refuses it */
+  private shiver = 0;
 
   constructor(world: WorldState) {
     this.group.name = 'grove-objects';
@@ -502,7 +508,7 @@ export class GroveObjects {
     const material = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
     const level = attribute('glow', 'vec2');
     const breath = sin(time.mul(1.8).add(level.y)).mul(0.14).add(1);
-    const corner = uv().sub(0.5).mul(level.x.min(1).mul(breath).mul(GLOW_SIZE));
+    const corner = uv().sub(0.5).mul(level.x.min(BECKON_GLOW).mul(breath).mul(GLOW_SIZE));
     const centre = modelViewMatrix.mul(vec4(positionLocal, 1));
     const flat = cameraProjectionMatrix.mul(centre.add(vec4(corner, 0, 0)));
     // tested for depth as if it stood a little nearer, so the ground it rests on does not cut a line through it
@@ -512,7 +518,7 @@ export class GroveObjects {
     // it calls from across the clearing and thins as she comes close, so the thing itself is what she sees
     const far = smoothstep(0.7, 3, centre.z.negate()).mul(0.7).add(0.3);
     material.colorNode = vec3(0.95, 0.77, 0.43);
-    material.opacityNode = soft.mul(soft).mul(level.x).mul(far).mul(0.3);
+    material.opacityNode = soft.mul(soft).mul(level.x).mul(far).mul(0.42);
     this.glows = new THREE.Mesh(geometry, material);
     this.glows.name = 'grove-object-glows';
     this.glows.frustumCulled = false;
@@ -530,6 +536,22 @@ export class GroveObjects {
       if (at) this.park(item, 'lying', at, i * 2.4 + 0.7);
       else this.park(item, 'hidden');
     });
+  }
+
+  /** rest one on the ground again, glowing (put back where it lay) */
+  lie(kind: GroveObjectKind, at: Point, yaw = 0) {
+    this.park(this.item(kind), 'lying', at, yaw);
+  }
+
+  /** the right answer glows larger and brighter where it lies, or none does */
+  beckon(kind: GroveObjectKind | null) {
+    this.beckoned = kind;
+    for (const item of this.items) if (item.state === 'lying') item.wantGlow = item.kind === kind ? BECKON_GLOW : GLOW.lying;
+  }
+
+  /** a tree will not take what she holds: it shivers in her hand */
+  refuse() {
+    this.shiver = SHIVER_SECONDS;
   }
 
   /** take one out of the world (lifted and not shown, or given away) */
@@ -555,6 +577,10 @@ export class GroveObjects {
     this.park(this.item(kind), 'set', at, yaw);
   }
 
+  isLying(kind: GroveObjectKind): boolean {
+    return this.item(kind).state === 'lying';
+  }
+
   /** where one is now, in world space (null while hidden) */
   positionOf(kind: GroveObjectKind, out: THREE.Vector3): THREE.Vector3 | null {
     const item = this.item(kind);
@@ -564,12 +590,17 @@ export class GroveObjects {
   update(dt: number) {
     let held: Item | null = null;
     const ease = 1 - Math.exp(-dt * 5);
+    this.shiver = Math.max(0, this.shiver - dt);
     for (let i = 0; i < this.items.length; i++) {
       const item = this.items[i]!;
       if (item.state === 'carried') held = item;
       else if (Math.abs(item.wantGlow - item.glow) < 1e-3) continue;
       item.glow += (item.wantGlow - item.glow) * ease;
       this.placeGlow(i, item);
+    }
+    if (held) {
+      const [rx, ry, rz] = KINDS[held.kind].held.rotation;
+      held.mesh.rotation.set(rx, ry, rz + Math.sin(this.shiver * 48) * 0.25 * (this.shiver / SHIVER_SECONDS), 'YZX');
     }
     this.light.intensity += ((held ? CARRIED_LIGHT : 0) - this.light.intensity) * ease;
     // a hand's width above it: a light inside her palm would burn the hand white
@@ -598,7 +629,7 @@ export class GroveObjects {
   /** back into the group (out of her hand), resting at a ground point */
   private park(item: Item, state: Exclude<State, 'carried'>, at?: Point, yaw = 0) {
     item.state = state;
-    item.wantGlow = GLOW[state];
+    item.wantGlow = state === 'lying' && item.kind === this.beckoned ? BECKON_GLOW : GLOW[state];
     item.mesh.visible = state !== 'hidden';
     if (item.mesh.parent !== this.group) this.group.add(item.mesh);
     if (at) {

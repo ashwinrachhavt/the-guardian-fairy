@@ -29,6 +29,7 @@ import { Atmosphere } from './fx/Atmosphere';
 import { Words } from './fx/Words';
 import { Markers } from './fx/Markers';
 import { WordStones } from './fx/WordStones';
+import { GroveObjects, type GroveObjectKind } from './fx/GroveObjects';
 import { buildHairBloom } from './fx/HairBloom';
 import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
@@ -88,6 +89,8 @@ export type DebugApi = {
   plantNear: EngineApi['plantNear'];
   /** where the river's word-stones and their stepping stones came to rest (null until the story lays them out) */
   wordStones(): WordStonesLaid | null;
+  /** where the grove's answers lie (her hand and the trees excluded), and the one she carries */
+  groveObjects(): { lying: { kind: GroveObjectKind; x: number; z: number }[]; held: GroveObjectKind | null };
   /** Granny's spirit at a point for a while (dawn) */
   grannyAppear(at: { x: number; z: number }, seconds: number): void;
   /** the chickadee's two-note song */
@@ -299,6 +302,10 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const markers = new Markers((x, z) => valley.heightfield.heightAt(x, z));
   const wordStones = new WordStones();
   let wordStonesLaid: WordStonesLaid | null = null;
+  const groveObjects = new GroveObjects(world);
+  /** where each of the grove's answers lies on the ground, and the one in her hand */
+  const groveRest = new Map<GroveObjectKind, { x: number; y: number; z: number }>();
+  let groveHeld: GroveObjectKind | null = null;
   /** ground a small stone can lie on in plain sight: nothing over it, no boulder beside it, no trunk in it, out of the water */
   const openGround = (x: number, z: number) => {
     const free = colliders.resolve(x, z, 0.7);
@@ -354,7 +361,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
+  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
   const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
@@ -625,6 +632,48 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       player.setCarrying(true);
       ambience.shop('pickup');
     },
+    setWaitingStone: (index) => wordStones.setWaiting(index),
+    beckonWordStone: (index) => wordStones.beckon(index),
+    refuseCarried: () => {
+      wordStones.refuse();
+      groveObjects.refuse();
+      ambience.shop('refuse');
+    },
+    setGroveObjects: (layout) => {
+      groveRest.clear();
+      groveObjects.beckon(null);
+      if (groveHeld) player.setCarrying(false);
+      groveHeld = null;
+      if (!layout) {
+        groveObjects.lay(null);
+        return null;
+      }
+      const ground = (p: { x: number; z: number }) => ({ ...p, y: valley.heightfield.heightAt(p.x, p.z) });
+      const lying = layout.lying.map((p) => ({ kind: p.kind, ...nearestOpenGround(p.x, p.z, { x: Infinity, z: Infinity }) }));
+      for (const p of lying) groveRest.set(p.kind, ground(p));
+      groveObjects.lay(Object.fromEntries(lying.map((p) => [p.kind, ground(p)])));
+      for (const p of layout.given) groveObjects.setDown(p.kind, ground(p));
+      return lying;
+    },
+    liftGroveObject: (kind) => {
+      const back = groveHeld && groveRest.get(groveHeld);
+      if (groveHeld && back) groveObjects.lie(groveHeld, back);
+      groveObjects.carry(kind, player.handAnchor);
+      groveHeld = kind;
+      player.setCarrying(true);
+      ambience.shop('pickup');
+    },
+    giveGroveObject: (kind, at) => {
+      const ground = { ...at, y: valley.heightfield.heightAt(at.x, at.z) };
+      groveObjects.setDown(kind, ground);
+      if (groveHeld === kind) {
+        groveHeld = null;
+        player.setCarrying(false);
+      }
+      const burst = new THREE.Vector3(ground.x, ground.y + 0.2, ground.z);
+      motes.swirl(() => burst, 18, 2.6, 'ember');
+    },
+    beckonGroveObject: (kind) => groveObjects.beckon(kind),
     placeWordStone: (index, instant) => {
       wordStones.place(index, instant);
       if (!instant) player.setCarrying(false);
@@ -964,6 +1013,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     player.handAnchor.getWorldPosition(handAt);
     levitationWisp.update(dt, player.position, player.movementState === 'levitating' || player.movementState === 'gliding');
     wordStones.update(dt, handAt, player.heading);
+    groveObjects.update(dt);
     bookstore.update(dt, { x: handAt.x, y: handAt.y, z: handAt.z, heading: player.heading });
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     lighting.follow(player.position);
@@ -1023,6 +1073,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       waypoint: () => api.waypoint(),
       plantNear: (plant, spot, reach) => api.plantNear(plant, spot, reach),
       wordStones: () => wordStonesLaid,
+      groveObjects: () => ({ lying: [...groveRest].filter(([kind]) => kind !== groveHeld && groveObjects.isLying(kind)).map(([kind, p]) => ({ kind, x: p.x, z: p.z })), held: groveHeld }),
       grannyAppear: (at, seconds) => api.grannyAppear(at, seconds),
       setOutfit: wear,
       shots: Object.keys(SHOTS),
@@ -1103,6 +1154,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     debug: debugApi,
     api,
     dispose() {
+      groveObjects.dispose();
       input.dispose();
       ambience.dispose();
       assets.dispose();

@@ -3,7 +3,7 @@
  * checked without a speaker. Ambience.shop() turns the parts into WebAudio nodes. Levels stay far below the footsteps'
  * loudest peak so a cue never startles.
  */
-export type ShopCue = 'pickup' | 'slide' | 'sign' | 'switch' | 'lights';
+export type ShopCue = 'pickup' | 'slide' | 'sign' | 'switch' | 'lights' | 'refuse';
 
 export type ShopPart =
   /** a burst of noise through one filter, fading out; `toHz` sweeps the filter */
@@ -40,5 +40,11 @@ export const SHOP_CUES: Record<ShopCue, ShopPart[]> = {
   ],
   switch: click(0, 0.1),
   // the wall switch is heavier, and the ceiling lamps tick as they cool
+  // not yet: two soft, low knocks, the second fainter, like a stone turned over in the palm (the forest's gentle no)
+  refuse: [
+    { kind: 'tone', at: 0, seconds: 0.14, wave: 'sine', hz: 196, toHz: 165, level: 0.05 },
+    { kind: 'noise', at: 0, seconds: 0.05, filter: 'bandpass', hz: 900, q: 1.1, level: 0.02 },
+    { kind: 'tone', at: 0.17, seconds: 0.16, wave: 'sine', hz: 175, toHz: 147, level: 0.035 },
+  ],
   lights: [...click(0, 0.12), { kind: 'tone', at: 0.03, seconds: 0.12, wave: 'sine', hz: 110, toHz: 80, level: 0.05 }, ...click(0.45, 0.02), ...click(0.8, 0.015)],
 };

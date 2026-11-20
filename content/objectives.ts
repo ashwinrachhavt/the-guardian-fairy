@@ -13,8 +13,16 @@ export const OBJECTIVES = {
   stones: (placed: number, total: number) => `Bring the river its lost words · ${placed} of ${total}`,
   liftStone: (word: string) => `Pick up “${word}”`,
   setStone: (word: string) => `Set “${word}” in the river`,
+  /** a word set out of the verse's order: it stays in her hand */
+  notYetStone: (word: string) => `The river is not ready for “${word}” yet. Listen to where its song breaks off.`,
+  /** after two words out of order: the right stone on the bank glows */
+  stoneGlows: 'A stone on the bank is glowing. That word comes next.',
   toTheWater: 'Kneel by the still water',
   pages: (found: number, total: number) => `Find the pages from Granny’s book · ${found} of ${total}`,
+  /** the second trial (DECISIONS E17): the glass trees ask, and she answers with something from the grove's floor */
+  listenTree: 'Listen to the glass tree',
+  liftObject: (thing: string) => `Pick up the ${thing}`,
+  offerObject: (thing: string) => `Offer the ${thing}`,
   listen: 'Listen to the animals in the meadow',
   carrying: 'Carry the voice to the one who lost it',
   tracking: 'Follow the signs up the valley',

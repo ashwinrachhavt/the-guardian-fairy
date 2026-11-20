@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { GROVE_RIDDLES, RIVER_VERSE } from '@/content/trials';
 import { initialState, NOTE_PAGE_COUNT, WORD_STONE_COUNT } from '@/game/story/state';
-import { shuffledChoices, trialsPassed } from '@/game/trials';
-import { creekX, SITES } from '@/engine/world/valley/layout';
+import { trialsPassed } from '@/game/trials';
+import { creekX, NOTE_PAGE_SPOTS, SITES } from '@/engine/world/valley/layout';
+import { GROVE_OBJECT_KINDS } from '@/engine/fx/GroveObjects';
+import { givenSpot, GROVE_ANSWERS, GROVE_OBJECT_SPOTS, objectsLying, offerToTree, treesAsking } from '@/game/groveObjects';
 import { mistFrontFor } from '@/game/Director';
-import { STEPPING_STAND, STEPPING_STONES, stonesLeft, WORD_STONE_SPOTS } from '@/game/riverStones';
+import { STEPPING_STAND, STEPPING_STONES, stonesLeft, stoneVerdict, WORD_STONE_SPOTS } from '@/game/riverStones';
 
 describe('the three trials', () => {
   it('counts a trial as passed when its chapter is behind her', () => {
@@ -18,13 +20,46 @@ describe('the three trials', () => {
     expect(GROVE_RIDDLES).toHaveLength(NOTE_PAGE_COUNT);
   });
 
-  it('offers every riddle its right answer among the choices, in a steady order', () => {
-    for (const [i, riddle] of GROVE_RIDDLES.entries()) {
-      const choices = shuffledChoices(riddle.answer, riddle.others, i);
-      expect(choices).toContain(riddle.answer);
-      expect(choices).toHaveLength(4);
-      expect(shuffledChoices(riddle.answer, riddle.others, i)).toEqual(choices);
+  it('gives every glass tree its own answer, one of the five things on the grove floor', () => {
+    expect(GROVE_ANSWERS).toHaveLength(GROVE_RIDDLES.length);
+    expect([...GROVE_ANSWERS].sort()).toEqual([...GROVE_OBJECT_KINDS].sort());
+  });
+
+  it('lets a tree take only its own answer, refusing anything else with no penalty, and shows the right one after two refusals', () => {
+    const first = offerToTree({}, 0, 'stone');
+    expect(first.verdict).toBe('accept');
+    const once = offerToTree({}, 1, 'feather');
+    expect(once).toEqual({ verdict: 'refuse', tries: { 1: 1 }, glow: null });
+    const twice = offerToTree(once.tries, 1, 'bloom');
+    expect(twice).toEqual({ verdict: 'refuse', tries: { 1: 2 }, glow: 'acorn' });
+    // the count is the tree's own: another tree starts afresh
+    expect(offerToTree(twice.tries, 2, 'acorn')).toMatchObject({ verdict: 'refuse', glow: null });
+    // and the right answer is still taken after any number of tries
+    expect(offerToTree(twice.tries, 1, 'acorn').verdict).toBe('accept');
+  });
+
+  it('counts the things still on the floor: not the given ones, not the one in her hand', () => {
+    expect(objectsLying([], null)).toEqual(['stone', 'acorn', 'feather', 'frond', 'bloom']);
+    expect(objectsLying([0, 4], 'acorn')).toEqual(['feather', 'frond']);
+    expect(treesAsking([0, 4])).toEqual([1, 2, 3]);
+  });
+
+  it('lays the things in the grove, clear of the trees, and rests a given one at the foot of its tree', () => {
+    const grove = SITES.glassGrove;
+    for (const kind of GROVE_OBJECT_KINDS) {
+      const spot = GROVE_OBJECT_SPOTS[kind];
+      expect(Math.hypot(spot.x - grove.x, spot.z - grove.z)).toBeLessThan(grove.radius);
+      expect(Math.min(...NOTE_PAGE_SPOTS.map((t) => Math.hypot(t.x - spot.x, t.z - spot.z)))).toBeGreaterThan(4);
     }
+    for (const [page, tree] of NOTE_PAGE_SPOTS.entries()) expect(Math.hypot(givenSpot(page).x - tree.x, givenSpot(page).z - tree.z)).toBeLessThan(1.5);
+  });
+
+  it('takes the river\'s words only in the order of its verse', () => {
+    const still = { ...initialState('forest'), riverBeat: 'hollowRevealed' as const };
+    expect(stoneVerdict({ ...still, stoneInHand: 0 }, 0)).toBe('set');
+    expect(stoneVerdict({ ...still, stoneInHand: 2 }, 2)).toBe('refused');
+    expect(stoneVerdict({ ...still, stonesPlaced: [0, 1], stoneInHand: 2 }, 2)).toBe('set');
+    expect(stoneVerdict({ ...still, stonesPlaced: [0, 1], stoneInHand: null }, 2)).toBe('refused');
   });
 
   it('lays a word-stone for every gap on the trail side of the creek, near the bend and short of the mist', () => {
