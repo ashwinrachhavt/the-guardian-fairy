@@ -60,6 +60,11 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | E17 | **Missions happen in the world, modelled on the bookstore:** one objective line that names what is left, and real objects she picks up, carries and sets in a glowing place. The two screen-card trials go. River (*Listening*): five glowing word-stones along the bank, carried to a line of stepping stones at the bend and set in order, then she kneels and writes. Grove (*Knowing*): each glass tree still asks its riddle, and she answers by bringing the right thing from the forest floor (feather, acorn, fern frond, river stone, bloom); a wrong object is gently refused. Meadow and tracking stay as they are. Replaces the cards in S9's mechanics and E6 (1) and (2); the three trials themselves stand. | A |
 | E18 | **The valley opens in levels.** The arrival is about two minutes of the beautiful forest in a gated first area, with two or three small things to do, before the Hollowing is revealed as an authored camera moment. The mist wall stays the gate; each opening is a moment (the camera lifts, the mist parts, the chickadee flies through). No new gate types. Refines E4. | A |
 | E19 | **A fourth film, "the forest comes to her":** about 20 s in the meadow after the third trial, the forest gathering around her, then the in-engine transformation as before. She never changes clothes in the film. The author generates it on Higgsfield from `prompts/forest-comes-to-her.md`; shots F1 to F4. | A |
+| E20 | **Sage earns a power at each trial** and needs it in the next chapter (author, 2026-11-19): Listen (hold Q, memory traces glow) after the river, ember orbs (click, a ball of ember light that thaws, lights, carries wisps and breaks jars) after the grove, levitation (hold Space in the air, rise to about 4 m and glide, no wings) at the transformation. Plan: `specs/SCOPE_PLAN.md`. | A |
+| E21 | **Missions start when she walks up to them, and the world reacts to her powers everywhere**, in story order. Difficulty is in the thinking: no timers, no failure, hints that escalate after about 60 and 120 s. River word-stones are set in verse order. | A |
+| E22 | **Levitation, not flight:** a ceiling of about 4 m (about 8 m after dawn), never above the canopy; the mist wall still blocks. A movement-state model in `Player` keeps the existing colliders. | A |
+| E23 | **Free roam after the credits ("Keep wandering"):** the healed valley, all powers, 20 hidden mushrooms (a fairy ring blooms when all are found) and 20 hidden stones (a cairn lights up). Rewards are light and sound only; any words are the author's. | A |
+| E24 | **No retention mechanics in the gift.** The gifting-service idea is parked until after Nov 24 (`docs/ideas/gift-studio-brief.md`). | A |
 
 ## 4. Look and sound
 
@@ -125,6 +130,7 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 ## Change log
 
 - 2026-11-18 (evening): the Dream film is back (E16); D00, falling asleep, is in the game as the last shot of the night film.
+- 2026-11-19 (scope grill): E20 powers per trial, E21 missions she starts and harder thinking, E22 levitation not flight, E23 free roam with 20 mushrooms and 20 stones, E24 no retention mechanics; scope in `specs/SCOPE_PLAN.md`.
 - 2026-11-18 (reconciliation grill): E16 forest play first and what is dropped, E17 world missions, E18 the valley opens in levels, E19 the fourth film, V1a storybook-ideal look (author, "yes to all").
 - 2026-11-16: v2 created from the planning grill. v1 docs archived to `docs/archive/v1/`.
 - 2026-11-17: D4a forest voice approved; Sage's Rocketbox look **rejected** by the author ("does not look like her at all"); T5b below.
