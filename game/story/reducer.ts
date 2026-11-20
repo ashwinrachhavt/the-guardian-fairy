@@ -81,16 +81,28 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
   }
 }
 
-/** the first trial, at the still river: one stone carried at a time, each set down once, then the verse is whole */
+/**
+ * The word the verse wants next: the first gap still open (stone i carries the verse's i-th lost word). For a save
+ * from before the order rule, whose stones went down in any order, this is still always a stone on the bank.
+ */
+export function nextWordStone(stonesPlaced: readonly number[]): number | null {
+  const next = Array.from({ length: WORD_STONE_COUNT }, (_, i) => i).find((i) => !stonesPlaced.includes(i));
+  return next ?? null;
+}
+
+/**
+ * The first trial, at the still river: one stone carried at a time (lifting another puts the first back on the bank),
+ * set down only in the verse's order, then the verse is whole.
+ */
 function stones(state: StoryState, event: Extract<StoryEvent, { type: 'WORD_STONE_LIFTED' | 'WORD_STONE_PLACED' | 'VERSE_MENDED' }>): StoryState {
   if (state.chapter !== 'river' || state.riverBeat !== 'hollowRevealed' || state.verseMended) return state;
   switch (event.type) {
     case 'WORD_STONE_LIFTED': {
       const valid = Number.isInteger(event.stone) && event.stone >= 0 && event.stone < WORD_STONE_COUNT;
-      return valid && state.stoneInHand === null && !state.stonesPlaced.includes(event.stone) ? { ...state, stoneInHand: event.stone } : state;
+      return valid && state.stoneInHand !== event.stone && !state.stonesPlaced.includes(event.stone) ? { ...state, stoneInHand: event.stone } : state;
     }
     case 'WORD_STONE_PLACED':
-      return state.stoneInHand === event.stone ? { ...state, stoneInHand: null, stonesPlaced: [...state.stonesPlaced, event.stone] } : state;
+      return state.stoneInHand === event.stone && event.stone === nextWordStone(state.stonesPlaced) ? { ...state, stoneInHand: null, stonesPlaced: [...state.stonesPlaced, event.stone] } : state;
     case 'VERSE_MENDED':
       return state.stonesPlaced.length === WORD_STONE_COUNT ? { ...state, verseMended: true } : state;
   }
