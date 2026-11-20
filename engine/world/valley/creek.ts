@@ -135,11 +135,11 @@ const UNDER_BANK = 1.4;
 
 function ribbon(hf: Heightfield, zFrom: number, zTo: number): THREE.BufferGeometry {
   const rows: Row[] = [];
-  for (let z = zFrom; z <= zTo; z += z > POOL_HEAD_Z && z < POOL_OUTFLOW_Z + 2 ? 0.5 : 1) {
+  for (let z = zFrom; z <= zTo; z += 1) {
     const cx = creekX(z);
     rows.push({ center: new THREE.Vector3(cx, waterLevelAt(hf, z), z), along: z, width: waterHalfWidth(z), riffle: riffleAt(z) });
   }
-  return strip(rows, [-1, -0.72, -0.45, -0.2, 0, 0.2, 0.45, 0.72, 1], (row) => row.width! + UNDER_BANK);
+  return strip(rows, [-1, -0.62, -0.3, 0, 0.3, 0.62, 1], (row) => row.width! + UNDER_BANK);
 }
 
 function fallsSheet(hf: Heightfield, world: WorldState): THREE.Mesh {
