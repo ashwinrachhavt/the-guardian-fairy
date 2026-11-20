@@ -121,6 +121,23 @@ export class ListenTraces implements ListenApi {
     }
   }
 
+  /**
+   * Behind the loading screen: show one faint copy of each mesh at `at` so its shader is built before the first
+   * Listen, not during it; null puts them away again.
+   */
+  warmUp(at: THREE.Vector3 | null) {
+    this.group.visible = at !== null;
+    for (const mesh of [this.discs, this.wisps, this.motes]) {
+      mesh.count = at ? 1 : 0;
+      if (!at) continue;
+      this.matrix.makeTranslation(at);
+      mesh.setMatrixAt(0, this.matrix);
+      mesh.setColorAt(0, this.color.setScalar(0.001));
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   private place(mesh: THREE.InstancedMesh, index: number, at: THREE.Vector3, scale: THREE.Vector3, yaw: number) {
     this.turn.setFromAxisAngle(ListenTraces.UP, yaw);
     this.matrix.compose(at, this.turn, scale);

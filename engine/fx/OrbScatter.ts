@@ -147,6 +147,17 @@ export class OrbScatter {
     }
   }
 
+  /** behind the loading screen: show one of each kind at `at` so their shaders are built before the first orb lands; null hides them */
+  warmUp(at: THREE.Vector3 | null) {
+    const firsts = [...new Map(this.sprites.map((s, i) => [s.material, i])).values()];
+    for (const i of firsts) {
+      const sprite = this.sprites[i]!;
+      sprite.visible = at !== null;
+      if (at) sprite.position.copy(at);
+      sprite.scale.setScalar(0.004);
+    }
+  }
+
   /** how many leaves and petals have been let go since the start (debug and checks) */
   get count(): number {
     return this.spawned;

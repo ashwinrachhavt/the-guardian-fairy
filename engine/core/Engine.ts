@@ -98,6 +98,11 @@ export class Engine {
     this.updaters.push(fn);
   }
 
+  /** draw one frame through the whole chain without running the world: builds every pipeline that frame needs */
+  renderOnce() {
+    this.pipeline.render();
+  }
+
   start() {
     void this.renderer.setAnimationLoop((now: number) => this.frame(now));
   }

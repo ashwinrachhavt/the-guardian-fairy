@@ -1221,7 +1221,15 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
 
   // compile shaders before the first visible frame so the player never sees a hitch
   onStatus({ kind: 'loading', step: 'Warming the light' });
+  // the powers' effects are hidden until first used: shown faintly in front of the camera for the compile and one
+  // frame through the post chain, so the first Listen, orb or float does not stall on a shader
+  const warmAt = engine.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(3).add(engine.camera.position);
+  powers.warmUp(warmAt);
+  levitationWisp.warmUp(warmAt);
   await engine.renderer.compileAsync(engine.scene, engine.camera);
+  engine.renderOnce();
+  powers.warmUp(null);
+  levitationWisp.warmUp(null);
   engine.start();
   onStatus({ kind: 'ready', backend: engine.backend, tier, gpu });
   const opening = params.shot ? SHOTS[params.shot] : undefined;

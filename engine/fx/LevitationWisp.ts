@@ -112,6 +112,16 @@ export class LevitationWisp {
     this.age[i] = 0;
   }
 
+  /** behind the loading screen: show a petal and a mote at `at` so their shaders are built before she first floats; null hides them */
+  warmUp(at: THREE.Vector3 | null) {
+    for (let i = 0; i < PETAL_EVERY - 1; i++) {
+      const sprite = this.sprites[i]!;
+      sprite.visible = at !== null && this.age[i]! >= this.life[i]!;
+      if (at) sprite.position.copy(at);
+      sprite.scale.setScalar(0.004);
+    }
+  }
+
   /** how many have been let go since the start (debug and checks) */
   get count(): number {
     return this.spawned;

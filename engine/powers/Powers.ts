@@ -68,6 +68,13 @@ export class Powers {
     return [this.traces.group, this.orbs.group, this.scatter.group];
   }
 
+  /** behind the loading screen: every power's effect shown faintly at `at`, so none builds its shader on first use; null after */
+  warmUp(at: THREE.Vector3 | null) {
+    this.traces.warmUp(at);
+    this.orbs.warmUp(at);
+    this.scatter.warmUp(at);
+  }
+
   setStory(powers: StoryPowers) {
     this.story = powers;
     this.applyLevitation();

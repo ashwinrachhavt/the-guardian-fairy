@@ -126,6 +126,20 @@ export class EmberOrbs implements OrbApi {
     this.draw();
   }
 
+  /**
+   * Behind the loading screen: show one faint copy of each mesh at `at` so its shader is built before the first
+   * orb, not during it; null puts them away again.
+   */
+  warmUp(at: THREE.Vector3 | null) {
+    for (const mesh of [this.cores, this.halos, this.trails]) {
+      mesh.count = at ? 1 : 0;
+      if (!at) continue;
+      this.put(mesh, 0, at, 1, 0.001);
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
   private put(mesh: THREE.InstancedMesh, index: number, at: THREE.Vector3, size: number, brightness: number) {
     this.matrix.compose(at, this.still, this.scale.setScalar(size));
     mesh.setMatrixAt(index, this.matrix);
