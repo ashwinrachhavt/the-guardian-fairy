@@ -55,27 +55,38 @@ function softLight(strength: number): THREE.SpriteNodeMaterial {
 const STEP_DEPTH = 0.55;
 
 /**
- * A water-worn creek stone: a lumpy boulder whose crown has been worn down to a level place a smaller stone can sit
- * on. The crown rounds over into the sides (no cut rim), and no two are the same shape. The top is at y = 0.
+ * A water-worn creek stone: a flat, lumpy slab of granite whose crown has been worn down to a level place a smaller
+ * stone can sit on. Its outline is never a circle (a long side, a blunt end, a notch), the crown rounds over into the
+ * sides with no cut rim, and no two are the same shape. The top is at y = 0.
  */
 function steppingStone(seed: number): THREE.BufferGeometry {
   // an indexed sphere, so the worn top and the sides share vertices and the shading stays round
-  const g = new THREE.SphereGeometry(1, 32, 20);
+  const g = new THREE.SphereGeometry(1, 40, 22);
   const p = g.getAttribute('position');
   const rand = mulberry32(seed);
-  // three slow waves of different headings: bulges and hollows the size of a hand
-  const waves = Array.from({ length: 4 }, () => ({ dir: new THREE.Vector3(rand() - 0.5, (rand() - 0.5) * 0.6, rand() - 0.5).normalize(), turns: 1.6 + rand() * 2.2, phase: rand() * 6.28, depth: 0.05 + rand() * 0.06 }));
+  // slow waves of different headings: bulges and hollows the size of a hand
+  const waves = Array.from({ length: 5 }, () => ({ dir: new THREE.Vector3(rand() - 0.5, (rand() - 0.5) * 0.6, rand() - 0.5).normalize(), turns: 1.2 + rand() * 2.4, phase: rand() * 6.28, depth: 0.05 + rand() * 0.07 }));
+  // the outline seen from above: a few broad lobes, so it reads as a broken stone and not a puck
+  const lobes = [2, 3, 5].map((k) => ({ k, phase: rand() * 6.28, depth: (0.16 / k) * (0.6 + rand() * 0.8) }));
+  // the worn place leans a finger or two one way, as a stone settles in the bed
+  const lean = { x: (rand() - 0.5) * 0.09, z: (rand() - 0.5) * 0.09 };
   const at = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     at.fromBufferAttribute(p, i);
+    const heading = Math.atan2(at.z, at.x);
+    let outline = 1;
+    for (const l of lobes) outline += Math.sin(heading * l.k + l.phase) * l.depth;
+    at.x *= outline;
+    at.z *= outline;
     let swell = 1;
     for (const w of waves) swell += Math.sin(at.dot(w.dir) * w.turns + w.phase) * w.depth;
     at.multiplyScalar(swell);
+    at.y += at.x * lean.x + at.z * lean.z;
     // worn level on top: a soft ceiling, so the edge of the crown is a curve and never a crease
     const over = (at.y - STEP_DEPTH) / 0.09;
     const worn = at.y - 0.09 * Math.log1p(Math.exp(over));
     // the level place is not quite level: it dips and tilts a finger's width
-    p.setXYZ(i, at.x, worn + Math.sin(at.x * 2.3 + seed) * 0.012 + Math.sin(at.z * 3.1 + seed * 2) * 0.01, at.z);
+    p.setXYZ(i, at.x, worn + Math.sin(at.x * 2.3 + seed) * 0.014 + Math.sin(at.z * 3.1 + seed * 2) * 0.012, at.z);
   }
   g.translate(0, -STEP_DEPTH, 0);
   g.computeVertexNormals();
@@ -165,9 +176,10 @@ export class WordStones {
       label.scale.set(0.95, 0.36, 1);
       const slab = new THREE.Mesh(steppingStone(31 + i * 17), stepLook);
       slab.castShadow = slab.receiveShadow = true;
-      // no two stepping stones quite alike
-      slab.scale.set(0.5 + (i % 3) * 0.035, 0.62, 0.44 + ((i + 1) % 2) * 0.05);
-      slab.rotation.y = i * 2.3;
+      // no two stepping stones alike: long ones and squat ones, each turned its own way across the current
+      const shape = mulberry32(97 + i * 13);
+      slab.scale.set(0.5 + shape() * 0.24, 0.5 + shape() * 0.2, 0.36 + shape() * 0.14);
+      slab.rotation.y = i * 2.3 + shape() * 0.8;
       this.group.add(mesh, glow, label, slab);
       this.stones.push({ mesh, glow, label, ink, words, step: slab, rest: new THREE.Vector3(), home: new THREE.Vector3(), from: new THREE.Vector3(), to: new THREE.Vector3(), then: 'set', word: '', state: 'lying', t: 0, phase: i * 1.7 });
     }
