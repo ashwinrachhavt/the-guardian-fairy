@@ -32,8 +32,11 @@ export const GRADE = {
 };
 /** in the deepest of a dark stretch the picture keeps this much of its light */
 const GLOOM_KEEP = 0.45;
-/** at full Listen the picture keeps this much of its colour and this much of its light */
-const LISTEN_KEEP = { saturation: 0.72, light: 0.8 };
+/**
+ * At full Listen the picture keeps this much of its colour and this much of its light (critic 2026-11-21: it has to
+ * change the frame, so the traces stand out). Bright ember is spared, so the traces themselves keep their glow.
+ */
+const LISTEN_KEEP = { saturation: 0.4, light: 0.6 };
 
 const LUMA = vec3(0.2126, 0.7152, 0.0722);
 /** what the split adds at full strength (display-referred): ember in the light, creek blue in the shade */
@@ -51,6 +54,10 @@ export function graded(display: Vec3Node): Vec3Node {
   const curved = mix(rich, smoothstep(0, 1, rich), GRADE.contrast.mul(alive));
   const split = mix(COOL_SHADE, WARM_LIGHT, smoothstep(0.22, 0.7, luma)).mul(GRADE.split).mul(alive);
   const finished = curved.add(split).clamp(0, 1);
-  const hushed = mix(vec3(dot(finished, LUMA)), finished, mix(1, LISTEN_KEEP.saturation, GRADE.listen)).mul(mix(1, LISTEN_KEEP.light, GRADE.listen));
+  // what Listen spares: bright, warm light (the traces, the orb), never the pale haze or the sky
+  const finishedLuma = dot(finished, LUMA);
+  const ember = smoothstep(0.5, 0.8, finishedLuma).mul(smoothstep(0.16, 0.32, finished.r.sub(finished.b)));
+  const listen = GRADE.listen.mul(ember.oneMinus());
+  const hushed = mix(vec3(finishedLuma), finished, mix(1, LISTEN_KEEP.saturation, listen)).mul(mix(1, LISTEN_KEEP.light, listen));
   return hushed.mul(mix(1, GLOOM_KEEP, GRADE.gloom)) as unknown as Vec3Node;
 }
