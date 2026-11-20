@@ -8,6 +8,7 @@ import type { WorldState } from '../world/WorldState';
 import type { FloatNode, Vec3Node } from '../core/tsl';
 import { SUNLIGHT } from '../sky/sunlight';
 import { underCanopy } from '../world/valley/groundMap';
+import { clearedForView } from './viewClearance';
 
 export type Sway = {
   /** metres of sway at swayHeight */
@@ -112,9 +113,15 @@ export function vegetationMaterial(source: THREE.Material, sway: Sway, world: Wo
     transparent: false,
   });
   const base = (src.map ? texture(src.map).rgb.mul(vec3(src.color.r, src.color.g, src.color.b)) : vec3(src.color.r, src.color.g, src.color.b)) as unknown as ColorNode;
-  if (src.map && src.alphaTest > 0) m.opacityNode = texture(src.map).a;
   // leaves: the baked tints are dark; lift them and let a little light through (cheap translucency)
   const leafy = src.alphaTest > 0 || /leaves/i.test(src.name);
+  // leaves, fronds and thickets give way to the lens; bark stays solid (the spring arm keeps clear of trunks)
+  const givesWay = leafy || sway === SWAY.bush || sway === SWAY.plant;
+  const alpha = (src.map && src.alphaTest > 0 ? texture(src.map).a : float(1)) as unknown as FloatNode;
+  if (givesWay) {
+    m.opacityNode = clearedForView(alpha);
+    m.alphaTest = src.alphaTest > 0 ? src.alphaTest : 0.5;
+  } else if (src.map && src.alphaTest > 0) m.opacityNode = alpha;
   const lit = (leafy ? base.mul(vec3(1.55, 1.7, 1.3)) : base) as unknown as ColorNode;
   const living = hollowed(lit, world, look.petals ? petalMask(base) : undefined);
   if (look.floor) underCanopy(m);

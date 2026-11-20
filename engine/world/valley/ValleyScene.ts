@@ -201,6 +201,8 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
       if (!mine.length) return;
       if (kind === 'rock') for (const p of mine) if (p.scale > 0.9) boulders.push({ x: p.x, z: p.z, r: 0.45 * p.scale });
       if (kind === 'boulder') for (const p of mine) boulders.push({ x: p.x, z: p.z, r: 1.1 * p.scale });
+      // she walks through a sapling's leaves, but the camera's arm stops short of its heart
+      if (kind === 'sapling') for (const p of mine) boulders.push({ x: p.x, z: p.z, r: 0.25 * p.scale * asset.scale });
       if (asset.solid) {
         const top = topMap(part.geometry);
         for (const p of mine) standables.push({ x: p.x, z: p.z, baseY: heightfield.heightAt(p.x, p.z) - sink(p) + (p.lift ?? 0), rotY: p.rotY, scaleXZ: p.scale * asset.scale, scaleY: p.scale * asset.scale, map: top });

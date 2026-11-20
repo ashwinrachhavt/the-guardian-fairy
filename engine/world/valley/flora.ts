@@ -13,6 +13,7 @@ import type { LodPart } from '../../veg/InstancedLod';
 import { glowThrough, hollowed, instanceFoot, instanceSeed, petalMask, SWAY, swayed } from '../../veg/materials';
 import type { WorldState } from '../WorldState';
 import { underCanopy } from './groundMap';
+import { clearedForView } from '../../veg/viewClearance';
 
 type Rgb = readonly [number, number, number];
 type Corner = { at: THREE.Vector3; color: Rgb; normal?: THREE.Vector3 };
@@ -127,7 +128,7 @@ export function bloomParts(world: WorldState): NearFar {
   material.emissiveNode = living.mul(SUNLIGHT.leafGlow.mul(1.1).add(0.03)).mul(petal);
   // alive, every truss is open; hollow, the fewer that remain are paper
   material.alphaTest = 0.5;
-  material.opacityNode = max(world.hollowAt().oneMinus(), step(instanceSeed, PAPER_SHARE));
+  material.opacityNode = clearedForView(max(world.hollowAt().oneMinus(), step(instanceSeed, PAPER_SHARE)) as unknown as FloatNode);
   material.positionNode = swayed(SWAY.bush);
   return { near: { geometry: build(true), material }, far: { geometry: build(false), material } };
 }
