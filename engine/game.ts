@@ -170,6 +170,8 @@ declare global {
 
 /** where the picked bloom sits, from her head bone (m): out to her left, up, and forward of the ear */
 const HAIR_BLOOM = { out: 0.088, up: 0.1, forward: 0.025, scale: 0.85 };
+/** how far from her the carried voice circles (m): its halo is 0.22 m, so it clears her hair and shoulders */
+const WISP_ORBIT = 0.55;
 /** a level opening: how far the lens goes out toward the mist (m), how high it rides, and how long it takes to rise and to come back */
 const OPENING = { pushMetres: 16, height: 5.5, liftSeconds: 1.1, returnSeconds: 1.4, clearMetres: 4, lowHeight: 2.3 };
 const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, jumpHeld: false, zoom: 0 };
@@ -354,8 +356,9 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   };
   const chickadee = new Chickadee((x, z) => valley.heightfield.heightAt(x, z));
   const animals = new Animals((x, z) => valley.heightfield.heightAt(x, z), SITES.meadow);
-  // the voice she carries: a small wisp of rhododendron light at her shoulder, the same as the ones over the animals
-  const wisp = new THREE.PointLight(0xd98bb0, 0, 3);
+  // the voice she carries: a small wisp of rhododendron light at her shoulder, the same as the ones over the animals.
+  // It glows but casts no light: a lamp this close tinted her hair pink.
+  const wisp = new THREE.Group();
   const wispGlow = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 2), glowBall('rhodo', 4, 1.2));
   const wispHalo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 2), glowBall('rhodo', 1.1, 2.8));
   wispGlow.renderOrder = wispHalo.renderOrder = 2;
@@ -750,7 +753,6 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     animalReact: (animal, reaction) => animals.react(animal, reaction),
     setCarrying: (carrying) => {
       wisp.visible = carrying;
-      wisp.intensity = carrying ? 0.35 : 0;
     },
     setLantern: (on) => {
       lanternOn = on;
@@ -1126,7 +1128,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     // the voice she carries rides the orb she casts, and is back at her shoulder if the orb found no home
     const riding = wisp.visible ? powers.orbs.newest() : null;
     if (riding) wisp.position.copy(riding);
-    else if (wisp.visible) wisp.position.set(player.position.x + Math.sin(engine.elapsed * 1.7) * 0.35, player.position.y + 1.55 + Math.sin(engine.elapsed * 2.6) * 0.08, player.position.z + Math.cos(engine.elapsed * 1.7) * 0.35);
+    else if (wisp.visible) wisp.position.set(player.position.x + Math.sin(engine.elapsed * 1.7) * WISP_ORBIT, player.position.y + 1.6 + Math.sin(engine.elapsed * 2.6) * 0.08, player.position.z + Math.cos(engine.elapsed * 1.7) * WISP_ORBIT);
     // compass: the bird's bearing relative to where the camera looks, in 5-degree steps so the UI rarely re-renders
     const bx = chickadee.position.x - engine.camera.position.x;
     const bz = chickadee.position.z - engine.camera.position.z;
