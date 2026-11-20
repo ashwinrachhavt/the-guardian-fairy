@@ -8,7 +8,9 @@ import { CART_STAND, CLOSING_SPOTS, DONATION_BOX, ORIGIN, RETURNS } from '../eng
 import { CLOSING_PROMPTS } from '../content/bookstore';
 import { CLOSING_TASKS } from '../game/story/state';
 import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '../engine/world/valley/layout';
-import { GROVE_RIDDLES, RIVER_VERSE } from '../content/trials';
+import { GROVE_RIDDLES, RIDDLE_TEXT, RIVER_VERSE } from '../content/trials';
+import { GROVE_ANSWERS, OBJECT_NAMES } from '../game/groveObjects';
+import type { GroveObjectKind } from '../engine/fx/GroveObjects';
 import { OBJECTIVES } from '../content/objectives';
 import { joySearch, joyStand, WATERS_EDGE } from '../game/arrival';
 import type { ArrivalJoy } from '../game/story/state';
@@ -132,7 +134,7 @@ try {
   await page.waitForTimeout(1200);
   await shot('2-hollow-revealed');
 
-  // the first trial, in the world: five word-stones carried from the bank to the stepping stones, in any order
+  // the first trial, in the world: five word-stones carried from the bank to the stepping stones, in the verse's order
   await page.evaluate(([x, z]) => window.__sage!.place(x, z, -1.57), [bankX, SITES.riverBend.z] as const);
   await page.waitForTimeout(600);
   if (await page.getByText('Kneel by the water').isVisible().catch(() => false)) throw new Error('the bank offers the journal before the verse is whole');
@@ -153,8 +155,25 @@ try {
     await page.keyboard.press('e');
     await page.waitForFunction((n) => window.__story?.().stonesPlaced.includes(n) && window.__story?.().stoneInHand === null, stone, { timeout: 5000 });
   };
-  await carry(2, '2b-stone-carried');
-  await carry(0);
+  await carry(0, '2b-stone-carried');
+  // a word out of the verse's order is refused and stays in her hands
+  {
+    const { stones: lying, stand: STEPPING_STAND } = (await page.evaluate(() => window.__sage!.wordStones()))!;
+    await page.evaluate(([x, z]) => window.__sage!.place(x + 0.9, z + 0.6, -1.2), [lying[3]!.x, lying[3]!.z] as const);
+    await page.getByText(OBJECTIVES.liftStone(RIVER_VERSE.answers[3])).waitFor({ timeout: 8000 });
+    await page.keyboard.press('e');
+    await page.waitForFunction(() => window.__story?.().stoneInHand === 3, undefined, { timeout: 5000 });
+    await page.evaluate(([x, z]) => window.__sage!.place(x, z, -1.57), [STEPPING_STAND.x, STEPPING_STAND.z] as const);
+    await page.getByText(OBJECTIVES.setStone(RIVER_VERSE.answers[3])).waitFor({ timeout: 8000 });
+    await page.keyboard.press('e');
+    await page.getByText(OBJECTIVES.notYetStone(RIVER_VERSE.answers[3])).waitFor({ timeout: 5000 });
+    const after = await story();
+    if (after?.stoneInHand !== 3 || after.stonesPlaced.join() !== '0') throw new Error(`a word out of order was not refused: ${JSON.stringify(after?.stonesPlaced)}`);
+    await shot('2b2-word-refused');
+    console.log('ok  a word out of the verse\'s order is refused and stays in her hands');
+  }
+  // lifting the right one puts the refused one back on the bank
+  await carry(1);
   // a stone lifted and not yet set, then a reload: the two set stones stay set and the third is back on the bank
   const third = await page.evaluate(() => window.__sage!.wordStones()!.stones[4]!);
   await page.evaluate(([x, z]) => window.__sage!.place(x + 0.9, z + 0.6, -1.2), [third.x, third.z] as const);
@@ -162,10 +181,10 @@ try {
   await page.keyboard.press('e');
   await page.waitForFunction(() => window.__story?.().stoneInHand === 4, undefined, { timeout: 5000 });
   await open('spot=meadow');
-  await page.waitForFunction(() => { const s = window.__story?.(); return !!s && s.riverBeat === 'hollowRevealed' && s.stonesPlaced.join() === '2,0' && s.stoneInHand === null && !s.verseMended; }, undefined, { timeout: 10_000 });
+  await page.waitForFunction(() => { const s = window.__story?.(); return !!s && s.riverBeat === 'hollowRevealed' && s.stonesPlaced.join() === '0,1' && s.stoneInHand === null && !s.verseMended; }, undefined, { timeout: 10_000 });
   if ((await page.evaluate(() => window.__sage!.wordStones()?.stones.length)) !== 5) throw new Error('the stones are not laid out after a reload');
   console.log('ok  a reload mid-mission keeps the set stones and puts the carried one back');
-  for (const stone of [4, 1, 3]) await carry(stone);
+  for (const stone of [2, 3, 4]) await carry(stone);
   await page.waitForTimeout(2500);
   await shot('2c-verse-whole');
   await expectStory('five word-stones set on the stepping stones mend the verse', { verseMended: true }, 20_000);
@@ -215,19 +234,40 @@ try {
   if (kept?.memories.length !== 1 || kept.memories[0]!.text !== 'The creek behind the house, loud after rain.') throw new Error(`memory not kept once: ${JSON.stringify(kept?.memories)}`);
   console.log(`ok  one memory kept, forest replied: "${kept.memories[0]!.reply}"`);
 
-  // Chapter 2: five pages in the glass grove
-  for (const [i, spot] of NOTE_PAGE_SPOTS.entries()) {
-    await page.evaluate(([x, z]) => window.__sage!.place(x + 1.2, z + 1.2, 0.8), [spot.x, spot.z] as const);
-    await page.getByText('Pick up the page').waitFor({ timeout: 8000 });
-    if (i === 0) await shot('5b-grove-glass-with-page');
+  // Chapter 2: five glass trees, each asking its riddle; she answers with a thing from the grove's floor
+  if ((await page.getByRole('dialog').count()) > 0) throw new Error('a card is on screen in the grove');
+  const fetchThing = async (kind: GroveObjectKind) => {
+    const at = (await page.evaluate(() => window.__sage!.groveObjects())).lying.find((o) => o.kind === kind);
+    if (!at) throw new Error(`the ${kind} is not lying in the grove`);
+    await page.evaluate(([x, z]) => window.__sage!.place(x + 0.6, z + 0.6, 0.8), [at.x, at.z] as const);
+    await page.getByText(OBJECTIVES.liftObject(OBJECT_NAMES[kind])).waitFor({ timeout: 8000 });
     await page.keyboard.press('e');
-    // the second trial: the glass tree's riddle, with one wrong leaf first on the first tree
-    await page.getByRole('dialog', { name: 'A riddle' }).waitFor({ timeout: 5000 });
+    await page.waitForFunction((k) => window.__sage!.groveObjects().held === k, kind, { timeout: 5000 });
+  };
+  const toTree = async (spot: { x: number; z: number }, prompt: string) => {
+    await page.evaluate(([x, z]) => window.__sage!.place(x + 1.2, z + 1.2, 0.8), [spot.x, spot.z] as const);
+    await page.getByText(prompt).waitFor({ timeout: 8000 });
+  };
+  for (const [i, spot] of NOTE_PAGE_SPOTS.entries()) {
     if (i === 0) {
-      await shot('5b2-riddle');
-      await page.getByRole('button', { name: GROVE_RIDDLES[0]!.others[0], exact: true }).click();
+      // the tree asks its riddle as she comes near, in the world: no card
+      await toTree(spot, OBJECTIVES.listenTree);
+      await page.getByText(GROVE_RIDDLES[0]!.ask, { exact: false }).waitFor({ timeout: 5000 });
+      await page.waitForTimeout(600);
+      await shot('5b-grove-riddle-in-world');
+      // a wrong thing is gently refused and stays in her hand
+      await fetchThing('feather');
+      await toTree(spot, OBJECTIVES.offerObject(OBJECT_NAMES.feather));
+      await page.keyboard.press('e');
+      await page.getByText(RIDDLE_TEXT.wrong).waitFor({ timeout: 5000 });
+      if ((await page.evaluate(() => window.__sage!.groveObjects().held)) !== 'feather' || (await story())?.pagesFound.length) throw new Error('the tree took a wrong answer');
+      await shot('5b2-grove-refused');
+      console.log('ok  a glass tree refuses the wrong thing and she keeps it');
     }
-    await page.getByRole('button', { name: GROVE_RIDDLES[i]!.answer, exact: true }).click();
+    const answer = GROVE_ANSWERS[i]!;
+    await fetchThing(answer);
+    await toTree(spot, OBJECTIVES.offerObject(OBJECT_NAMES[answer]));
+    await page.keyboard.press('e');
     await page.getByRole('dialog', { name: "A page of Granny's note" }).waitFor({ timeout: 6000 });
     if (i === 0) await shot('5c-note-page');
     await page.waitForTimeout(700);

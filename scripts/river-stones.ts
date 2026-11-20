@@ -1,18 +1,20 @@
 /**
- * Stills of the first trial in the world (DECISIONS E17): a word-stone on the bank, Sage carrying one, its stepping
- * stone glowing, the verse as a word lands, and all five set. Needs a running server; writes to artifacts/river-stones/.
+ * Stills of the first trial in the world (DECISIONS E17): a word-stone on the bank, Sage carrying one with its word on
+ * it, a word held out of the verse's order and refused, the right stone glowing after two refusals, the verse as a word
+ * lands, and all five set in order. Needs a running server; writes to artifacts/missions/river/.
  *
- *   BASE_URL=http://localhost:3110 pnpm tsx scripts/river-stones.ts
+ *   BASE_URL=http://localhost:3123 pnpm tsx scripts/river-stones.ts
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { OBJECTIVES } from '../content/objectives';
 import { RIVER_VERSE } from '../content/trials';
+import { WATERS_EDGE } from '../game/arrival';
 import { creekX, SITES } from '../engine/world/valley/layout';
 import { launch, openGame, ROOT } from './lib/browser';
 
-// TIER=low writes beside the default stills, in artifacts/river-stones/low/
-const dir = join(ROOT, 'artifacts', 'river-stones', process.env.TIER ?? '');
+// TIER=low writes beside the default stills, in artifacts/missions/river/low/
+const dir = join(ROOT, 'artifacts', 'missions', 'river', process.env.TIER ?? '');
 mkdirSync(dir, { recursive: true });
 const { browser, newPage, console: log } = await launch();
 const page = await newPage();
@@ -20,82 +22,76 @@ const still = (name: string) => page.screenshot({ path: join(dir, `${name}.png`)
 const stand = (x: number, z: number, yaw: number) => page.evaluate(([px, pz, py]) => window.__sage!.place(px, pz, py), [x, z, yaw] as const);
 /** the camera yaw that looks from one point toward another (camera forward is (sin yaw, 0, −cos yaw)) */
 const facing = (from: { x: number; z: number }, to: { x: number; z: number }) => Math.atan2(to.x - from.x, -(to.z - from.z));
+const word = (stone: number) => RIVER_VERSE.answers[stone]!;
 try {
   await openGame(page, { story: '1', new: '1', start: 'forest', ai: 'off', hud: '1', tier: process.env.TIER ?? 'high' });
   await page.waitForFunction(() => window.__sage?.shotActive() === false && !!window.__story, undefined, { timeout: 40_000 });
   const bend = { x: creekX(SITES.riverBend.z), z: SITES.riverBend.z };
-  await stand(bend.x + 12, bend.z + 4, -1.2);
+  // the Hollowing is revealed where she reaches the water
+  await stand(WATERS_EDGE.x, WATERS_EDGE.z, facing(WATERS_EDGE, bend));
   await page.waitForFunction(() => window.__story?.().riverBeat === 'hollowRevealed', undefined, { timeout: 20_000 });
-  await page.waitForTimeout(6000);
-  await still('0-bend-from-the-trail');
-  const { stones: lying, stand: STEPPING_STAND, places } = (await page.evaluate(() => window.__sage!.wordStones()))!;
-  const round = (p: { x: number; z: number }) => [Math.round(p.x * 10) / 10, Math.round(p.z * 10) / 10];
-  console.log('stones lie at', JSON.stringify(lying.map(round)), 'line', JSON.stringify(places.map(round)), 'stand', JSON.stringify(round(STEPPING_STAND)), 'bend', JSON.stringify(round(bend)));
-
-  // 1: a stone on the bank, from three metres off and then close enough for the prompt
-  const first = lying[3]!;
-  const off = { x: first.x + 2.6, z: first.z + 2.2 };
-  // turned a little past it, so the stone is beside her in the frame and not behind her
-  await stand(off.x, off.z, facing(off, first) - 0.45);
-  await page.waitForTimeout(1500);
-  await still('1a-stone-on-the-bank');
-  const near = { x: first.x + 1.1, z: first.z + 0.9 };
-  await stand(near.x, near.z, facing(near, first) - 0.6);
-  await page.getByText(OBJECTIVES.liftStone(RIVER_VERSE.answers[3])).waitFor({ timeout: 8000 });
-  await page.waitForTimeout(800);
-  await still('1b-stone-prompt');
-
-  // 2: carrying it, walking toward the bend
-  await page.keyboard.press('e');
-  await page.waitForFunction(() => window.__story?.().stoneInHand === 3, undefined, { timeout: 5000 });
-  void page.evaluate(([x, z]) => void window.__sage!.walkTo(x, z), [STEPPING_STAND.x, STEPPING_STAND.z] as const);
-  await page.waitForTimeout(1400);
-  await still('2-carrying');
-
-  // 3: at the bend, its stepping stone glowing
-  await stand(STEPPING_STAND.x + 0.8, STEPPING_STAND.z + 0.3, facing({ x: STEPPING_STAND.x + 0.8, z: STEPPING_STAND.z + 0.3 }, places[2]!));
-  await page.getByText(OBJECTIVES.setStone(RIVER_VERSE.answers[3])).waitFor({ timeout: 8000 });
-  await page.waitForTimeout(1200);
-  await still('3-glowing-place');
-  await page.keyboard.press('e');
-  await page.waitForTimeout(1600);
-  await still('3b-word-set-verse');
-
-  // a reload with one stone set and another in her hands: the set one stays set, the carried one is back on the bank
-  await stand(lying[0]!.x + 0.9, lying[0]!.z + 0.6, -1.2);
-  await page.getByText(OBJECTIVES.liftStone(RIVER_VERSE.answers[0])).waitFor({ timeout: 8000 });
-  await page.keyboard.press('e');
-  await page.waitForFunction(() => window.__story?.().stoneInHand === 0, undefined, { timeout: 5000 });
-  await openGame(page, { story: '1', start: 'forest', ai: 'off', hud: '1', tier: process.env.TIER ?? 'high' });
-  await page.waitForFunction(() => window.__story?.().stonesPlaced.join() === '3' && window.__sage!.wordStones() !== null, undefined, { timeout: 20_000 });
-  await stand(STEPPING_STAND.x + 0.8, STEPPING_STAND.z + 0.3, facing({ x: STEPPING_STAND.x + 0.8, z: STEPPING_STAND.z + 0.3 }, places[2]!));
-  await page.waitForTimeout(1500);
-  await still('3c-after-reload');
-
-  // 4: the rest, then all five set
-  for (const stone of [0, 1, 2, 4]) {
+  await page.waitForTimeout(7000);
+  const { stones: lying, stand: STAND, places } = (await page.evaluate(() => window.__sage!.wordStones()))!;
+  const atStand = { x: STAND.x + 0.8, z: STAND.z + 0.3 };
+  const toStand = () => stand(atStand.x, atStand.z, facing(atStand, places[2]!));
+  const lift = async (stone: number) => {
     const at = lying[stone]!;
-    await stand(at.x + 0.9, at.z + 0.6, -1.2);
-    await page.getByText(OBJECTIVES.liftStone(RIVER_VERSE.answers[stone]!)).waitFor({ timeout: 8000 });
+    await stand(at.x + 0.9, at.z + 0.6, facing({ x: at.x + 0.9, z: at.z + 0.6 }, at));
+    await page.getByText(OBJECTIVES.liftStone(word(stone))).waitFor({ timeout: 8000 });
     await page.keyboard.press('e');
     await page.waitForFunction((n) => window.__story?.().stoneInHand === n, stone, { timeout: 5000 });
-    await stand(STEPPING_STAND.x + 0.8, STEPPING_STAND.z + 0.3, facing({ x: STEPPING_STAND.x + 0.8, z: STEPPING_STAND.z + 0.3 }, places[2]!));
-    await page.getByText(OBJECTIVES.setStone(RIVER_VERSE.answers[stone]!)).waitFor({ timeout: 8000 });
+  };
+
+  // 1: a stone on the bank, then lifted: its word rides on it in her palm
+  const later = 3;
+  const off = { x: lying[later]!.x + 2.6, z: lying[later]!.z + 2.2 };
+  await stand(off.x, off.z, facing(off, lying[later]!) - 0.45);
+  await page.waitForTimeout(1500);
+  await still('1a-stone-on-the-bank');
+  await lift(later);
+  await toStand();
+  await page.waitForTimeout(1500);
+  await still('1b-word-on-the-held-stone');
+
+  // 2: a later word held out over the stepping stones: refused, it stays in her hand
+  await page.getByText(OBJECTIVES.setStone(word(later))).waitFor({ timeout: 8000 });
+  await page.keyboard.press('e');
+  await page.waitForTimeout(500);
+  await still('2a-refused-stone');
+  const kept = await page.evaluate(() => window.__story!());
+  if (kept.stoneInHand !== later || kept.stonesPlaced.length) throw new Error(`a word out of order was taken: ${JSON.stringify(kept.stonesPlaced)}`);
+  // a second refusal (another wrong word) lights the stone the river wants
+  await lift(1);
+  await toStand();
+  await page.getByText(OBJECTIVES.setStone(word(1))).waitFor({ timeout: 8000 });
+  await page.keyboard.press('e');
+  await page.getByText(OBJECTIVES.stoneGlows).waitFor({ timeout: 5000 });
+  // from the water side, where nothing grows between the camera and the bank
+  const off0 = { x: lying[0]!.x - 3.2, z: lying[0]!.z + 1.5 };
+  await stand(off0.x, off0.z, facing(off0, lying[0]!));
+  await page.waitForTimeout(1500);
+  await still('2b-right-stone-glows');
+
+  // 3: in order, every word; the verse as one lands
+  for (const stone of [0, 1, 2, 3, 4]) {
+    await lift(stone);
+    await toStand();
+    await page.getByText(OBJECTIVES.setStone(word(stone))).waitFor({ timeout: 8000 });
     await page.keyboard.press('e');
     await page.waitForFunction((n) => window.__story?.().stonesPlaced.includes(n), stone, { timeout: 5000 });
+    if (stone === 1) {
+      await page.waitForTimeout(1400);
+      await still('3a-word-set-verse');
+    }
     if (stone !== 4) await page.waitForTimeout(1400);
   }
+  const order = await page.evaluate(() => window.__story!().stonesPlaced.join());
+  if (order !== '0,1,2,3,4') throw new Error(`stones set out of order: ${order}`);
   await page.waitForTimeout(3600);
-  await still('4a-all-five-authored-look');
+  await still('3b-full-verse-authored-look');
   await page.waitForFunction(() => window.__story?.().verseMended === true, undefined, { timeout: 20_000 });
-  await page.waitForTimeout(7500);
-  await still('4b-all-five-set');
-  // the same moment from the side of the line, low over the bank (a held camera, not one the player gets)
-  const mid = places[2]!;
-  const y = (await page.evaluate(() => window.__sage!.state().position[1]!)) as number;
-  await page.evaluate(([px, py, pz, tx, tz]) => window.__sage!.cameraPose([px, py + 1.3, pz], [tx, py - 0.6, tz]), [mid.x + 2.5, y, mid.z + 4.5, mid.x, mid.z] as const);
-  await page.waitForTimeout(800);
-  await still('4c-all-five-held-camera');
+  await page.waitForTimeout(2500);
+  await still('3c-full-verse-placed');
   console.log(`river stones in ${dir}`);
 } finally {
   if (log.length) console.log(log.slice(0, 8).join('\n'));

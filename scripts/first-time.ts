@@ -1,14 +1,17 @@
 /**
  * Plays the valley the way a first-time player would with guidance on: no teleports. Sage walks to wherever the
- * waypoint points, presses E when a prompt appears, and answers each page the game opens. It reports how long each
- * chapter took on foot and stops with the place and the story state if she makes no progress.
+ * waypoint points, presses E when a prompt appears, and answers each page the game opens. At the river she sets the
+ * words wherever she is led (the river refuses words out of order and then lights the right one); in the grove she
+ * hears each tree's riddle, thinks of its answer and fetches it from the floor. It reports how long each chapter took
+ * on foot and stops with the place and the story state if she makes no progress.
  *
- *   BASE_URL=http://localhost:3110 pnpm tsx scripts/first-time.ts
+ *   BASE_URL=http://localhost:3123 pnpm tsx scripts/first-time.ts
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { MEADOW_ANIMALS, TRAIL } from '../engine/world/valley/layout';
 import { GROVE_RIDDLES } from '../content/trials';
+import { GROVE_ANSWERS } from '../game/groveObjects';
 import type { StoryState } from '../game/story/state';
 import { BASE_URL, launch, ROOT } from './lib/browser';
 
@@ -24,6 +27,8 @@ const clock = () => `${((Date.now() - started) / 1000).toFixed(0)} s`;
 
 /** how many times in a row something has held her on the way to the same place */
 let held = 0;
+/** the grove: the last riddle she heard (by page) */
+let riddle: number | null = null;
 
 /** walk toward a point for a while; true when she got within reach of it */
 async function walkToward(x: number, z: number, seconds: number, reach = 1.6): Promise<boolean> {
@@ -80,14 +85,16 @@ try {
       await page.screenshot({ path: join(dir, `${step.toString().padStart(3, '0')}-reveal.png`) });
     }
 
+    // no card is ever a trial: the trials are in the world
+    if (await page.getByRole('dialog', { name: 'A riddle' }).isVisible().catch(() => false)) throw new Error('a riddle card is on screen');
+    // the grove: she listens for a tree's riddle (said in the world) and keeps it in mind
+    if (s.chapter === 'grove') {
+      for (const [p, r] of GROVE_RIDDLES.entries()) if (!s.pagesFound.includes(p) && (await visible(r.ask))) riddle = p;
+      if (riddle !== null && s.pagesFound.includes(riddle)) riddle = null;
+    }
+
     // whatever page the game has opened comes first
-    if (await page.getByRole('dialog', { name: 'A riddle' }).isVisible().catch(() => false)) {
-      // she does not know which tree is which: she reads the riddle and answers it
-      const ask = (await page.locator('[role=dialog] p').nth(1).textContent()) ?? '';
-      const riddle = GROVE_RIDDLES.find((r) => r.ask === ask);
-      if (riddle) await page.getByRole('button', { name: riddle.answer, exact: true }).click({ timeout: 3000 }).catch(() => {});
-      await page.waitForTimeout(1600);
-    } else if (await visible('Let Sage remember for me')) await page.getByRole('button', { name: 'Let Sage remember for me' }).click({ timeout: 3000 }).catch(() => {});
+    if (await visible('Let Sage remember for me')) await page.getByRole('button', { name: 'Let Sage remember for me' }).click({ timeout: 3000 }).catch(() => {});
     else if (await page.getByLabel('Your memory').isVisible().catch(() => false)) {
       await page.getByLabel('Your memory').fill('She read to me long after she forgot my name.');
       await page.getByRole('button', { name: 'Offer this memory' }).click({ timeout: 3000 }).catch(() => {});
@@ -108,6 +115,13 @@ try {
       if (s.chapter === 'river' && s.riverBeat === 'arriving') {
         const bird = await page.evaluate(() => window.__sage!.state().chickadee);
         if (bird) target = { x: bird[0]!, z: bird[2]! };
+      }
+      // the grove: once she has heard a riddle and holds nothing, she goes for its answer; holding it, she follows the
+      // waypoint back to the tree
+      if (s.chapter === 'grove' && riddle !== null) {
+        const things = await page.evaluate(() => window.__sage!.groveObjects());
+        const answer = things.lying.find((o) => o.kind === GROVE_ANSWERS[riddle!]);
+        if (things.held !== GROVE_ANSWERS[riddle] && answer) target = answer;
       }
       if (s.chapter === 'meadow' && s.voices) {
         const carried = s.voices.carried;
