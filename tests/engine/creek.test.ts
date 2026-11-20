@@ -3,6 +3,7 @@ import { buildValleyHeightfield, creekDistance, creekX, scatterValley, SITES, VA
 import { waterLevelAt } from '@/engine/world/valley/creek';
 import { CAIRN, MUSHROOMS, STONES } from '@/game/wanderFinds';
 import { GROVE_OBJECT_SPOTS } from '@/game/groveObjects';
+import { WANDER_ENTRY } from '@/game/wander';
 
 const hf = buildValleyHeightfield();
 /** where the water actually meets the ground on one side, from the heightfield (m from the creek's middle) */
@@ -33,6 +34,13 @@ describe('the creek', () => {
       const side = p.x > creekX(p.z) ? 1 : -1;
       expect(creekDistance(p.x, p.z), `${p.x.toFixed(1)}, ${p.z.toFixed(1)}`).toBeGreaterThan(waterline(p.z, side) + 0.5);
     }
+  });
+
+  it("leaves free roam's start below the falls on dry, open bank", () => {
+    const { x, z } = WANDER_ENTRY.stand;
+    expect(creekDistance(x, z)).toBeGreaterThan(waterline(z, x > creekX(z) ? 1 : -1) + 0.8);
+    const solid = scatterValley(1).filter((p) => p.kind === 'rock' && !p.loose);
+    expect(solid.some((p) => Math.hypot(p.x - x, p.z - z) < 1 + 0.6 * p.scale)).toBe(false);
   });
 
   it('lies level across the plunge pool', () => {
