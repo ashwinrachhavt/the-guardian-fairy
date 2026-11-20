@@ -1,6 +1,6 @@
 /** Versioned local save. Anything unreadable or from another version starts a fresh story instead of crashing. */
 import { powersDue } from './powers';
-import { ARRIVAL_JOYS, initialState, POWERS, SAVE_VERSION, WORD_STONE_COUNT, type StoryState } from './state';
+import { ARRIVAL_JOYS, FIND_COUNT, initialState, POWERS, SAVE_VERSION, WORD_STONE_COUNT, type StoryState } from './state';
 
 const KEY = 'sage.story';
 type Store = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
@@ -21,7 +21,9 @@ export function loadStory(store: Store): StoryState {
     // version 4 had no small joys on the way in: she simply did none of them
     if (parsed.saveVersion === 4) Object.assign(parsed, { saveVersion: 5, joys: [] });
     // version 5 had no powers: she holds every one whose trial is already behind her (read below from the story)
-    if (parsed.saveVersion === 5) Object.assign(parsed, { saveVersion: SAVE_VERSION, powers: undefined });
+    if (parsed.saveVersion === 5) Object.assign(parsed, { saveVersion: 6, powers: undefined });
+    // version 6 had no free roam: a finished story may wander, with nothing found yet
+    if (parsed.saveVersion === 6) Object.assign(parsed, { saveVersion: SAVE_VERSION, wander: { unlocked: parsed.chapter === 'end', wandering: false, mushrooms: [], stones: [] } });
     if (parsed.saveVersion !== SAVE_VERSION || !Array.isArray(parsed.memories)) return initialState();
     if (!Array.isArray(parsed.pagesFound) || !Array.isArray(parsed.booksShelved) || !Array.isArray(parsed.stonesPlaced)) return initialState();
     const state = { ...initialState(), ...parsed } as StoryState;
@@ -31,6 +33,12 @@ export function loadStory(store: Store): StoryState {
     // only powers this build knows, each a plain yes or no; a save from before them holds what its story has reached
     const saved: Partial<Record<string, unknown>> = typeof parsed.powers === 'object' && parsed.powers !== null ? parsed.powers : powersDue(state);
     state.powers = Object.fromEntries(POWERS.map((p) => [p, saved[p] === true])) as StoryState['powers'];
+    // free roam: open only once the story is over, and only finds this build knows, each once
+    const roam: Partial<Record<string, unknown>> = typeof parsed.wander === 'object' && parsed.wander !== null ? parsed.wander : {};
+    const finds = (list: unknown) => (Array.isArray(list) ? list : []).filter((n, i, all): n is number => Number.isInteger(n) && n >= 0 && n < FIND_COUNT && all.indexOf(n) === i);
+    const unlocked = state.chapter === 'end';
+    const wandering = unlocked && roam.wandering === true;
+    state.wander = { unlocked, wandering, mushrooms: wandering ? finds(roam.mushrooms) : [], stones: wandering ? finds(roam.stones) : [] };
     // a book in her hands goes back on the cart
     state.bookInHand = null;
     // and a word-stone in her hands lies back where she found it

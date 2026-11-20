@@ -1,5 +1,5 @@
 /** Story state: the single source of truth for where the player is in the tale (TECH_SPEC §4). No three.js here. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export type Chapter = 'bookstore' | 'river' | 'grove' | 'meadow' | 'keeper' | 'dawn' | 'end';
 /** Chapter 4: follow the trail, reach the den, offer the second memory */
@@ -46,6 +46,21 @@ export type StoryState = {
   memories: Memory[];
   /** the forest's gifts, one for each trial passed (DECISIONS E20) */
   powers: Powers;
+  /** free roam after the credits (DECISIONS E23) */
+  wander: Wander;
+};
+
+/** the hidden things of free roam: each is an index 0..FIND_COUNT-1 into game/wanderFinds.ts */
+export const FIND_COUNT = 20;
+export type FindKind = 'mushroom' | 'stone';
+export type Wander = {
+  /** the story is over, so the valley is hers to wander */
+  unlocked: boolean;
+  /** she chose to keep wandering: a reload returns her to free roam */
+  wandering: boolean;
+  /** found, in the order she found them */
+  mushrooms: number[];
+  stones: number[];
 };
 
 /** a new story starts in the bookstore; 'forest' skips straight to the trailhead (tests, captures) */
@@ -68,6 +83,7 @@ export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): Story
   blessed: false,
   memories: [],
   powers: { listen: false, orb: false, levitate: false },
+  wander: { unlocked: false, wandering: false, mushrooms: [], stones: [] },
 });
 
 /** Listen after the river, the ember orb after the grove, levitation at the transformation (DECISIONS E20) */
@@ -115,6 +131,9 @@ export type StoryEvent =
   | { type: 'MEMORIES_RELEASED' }
   | { type: 'POWER_EARNED'; power: Power }
   | { type: 'GRANNY_BLESSED' }
-  | { type: 'STORY_ENDED' };
+  | { type: 'STORY_ENDED' }
+  | { type: 'WANDER_BEGAN' }
+  | { type: 'MUSHROOM_FOUND'; mushroom: number }
+  | { type: 'STONE_FOUND'; stone: number };
 
 export const NOTE_PAGE_COUNT = 5;

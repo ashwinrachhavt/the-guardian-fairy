@@ -1,7 +1,7 @@
 /** Pure story transitions. An event that does not fit the current beat is ignored, so nothing can fire twice. */
 import { allRestored, initialVoices, interact } from '../puzzle/voices';
 import { powerDue } from './powers';
-import { ARRIVAL_JOYS, CLOSING_TASKS, POWERS, CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, WORD_STONE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
+import { ARRIVAL_JOYS, CLOSING_TASKS, FIND_COUNT, POWERS, CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, WORD_STONE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
 
 /** which beat each event may leave, and where it leads */
 type RiverEvent = Extract<StoryEvent, { type: 'ILLUSION_BROKEN' | 'JOURNAL_OPENED' | 'JOURNAL_CLOSED' | 'RIVER_MEMORY_OFFERED' | 'RIVER_HEALED' }>;
@@ -65,7 +65,8 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
   if (event.type === 'WORD_STONE_LIFTED' || event.type === 'WORD_STONE_PLACED' || event.type === 'VERSE_MENDED') return stones(state, event);
   if (state.chapter === 'keeper') return keeper(state, event);
   if (event.type === 'GRANNY_BLESSED') return state.chapter === 'dawn' && !state.blessed ? { ...state, blessed: true } : state;
-  if (event.type === 'STORY_ENDED') return state.chapter === 'dawn' && state.blessed ? { ...state, chapter: 'end' } : state;
+  if (event.type === 'STORY_ENDED') return state.chapter === 'dawn' && state.blessed ? { ...state, chapter: 'end', wander: { ...state.wander, unlocked: true } } : state;
+  if (event.type === 'WANDER_BEGAN' || event.type === 'MUSHROOM_FOUND' || event.type === 'STONE_FOUND') return wander(state, event);
   if (state.chapter !== 'river' || !(event.type in RIVER_STEPS)) return state;
   const step = RIVER_STEPS[event.type as RiverEvent['type']];
   if (state.riverBeat !== step.from) return state;
@@ -128,4 +129,16 @@ function keeper(state: StoryState, event: StoryEvent): StoryState {
     default:
       return state;
   }
+}
+
+/** Free roam (DECISIONS E23): open once the story is over; each hidden thing is found once, and only while wandering */
+function wander(state: StoryState, event: Extract<StoryEvent, { type: 'WANDER_BEGAN' | 'MUSHROOM_FOUND' | 'STONE_FOUND' }>): StoryState {
+  const { wander } = state;
+  if (!wander.unlocked) return state;
+  if (event.type === 'WANDER_BEGAN') return wander.wandering ? state : { ...state, wander: { ...wander, wandering: true } };
+  if (!wander.wandering) return state;
+  const [list, index] = event.type === 'MUSHROOM_FOUND' ? (['mushrooms', event.mushroom] as const) : (['stones', event.stone] as const);
+  const valid = Number.isInteger(index) && index >= 0 && index < FIND_COUNT;
+  if (!valid || wander[list].includes(index)) return state;
+  return { ...state, wander: { ...wander, [list]: [...wander[list], index] } };
 }

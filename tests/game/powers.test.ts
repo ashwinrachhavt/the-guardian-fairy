@@ -72,7 +72,7 @@ describe('save version 6', () => {
     v5(s, fresh);
     expect(loadStory(s)).toEqual(fresh);
     v5(s, afterRiver);
-    expect(loadStory(s)).toMatchObject({ saveVersion: 6, chapter: 'grove', powers: { listen: true, orb: false, levitate: false } });
+    expect(loadStory(s)).toMatchObject({ saveVersion: 7, chapter: 'grove', powers: { listen: true, orb: false, levitate: false } });
     v5(s, afterGrove);
     expect(loadStory(s).powers).toEqual({ listen: true, orb: true, levitate: false });
     v5(s, afterMeadow);
@@ -83,6 +83,6 @@ describe('save version 6', () => {
     const s = store();
     const { powers: _p, joys: _j, ...v4 } = afterGrove;
     s.setItem('sage.story', JSON.stringify({ ...v4, saveVersion: 4 }));
-    expect(loadStory(s)).toMatchObject({ saveVersion: 6, joys: [], powers: { listen: true, orb: true, levitate: false } });
+    expect(loadStory(s)).toMatchObject({ saveVersion: 7, joys: [], powers: { listen: true, orb: true, levitate: false } });
   });
 });
