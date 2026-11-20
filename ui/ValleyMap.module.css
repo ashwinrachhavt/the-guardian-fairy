@@ -84,3 +84,12 @@
 @media (prefers-reduced-motion: reduce) {
   .creekShine, .beacon, .sheet, .veil { animation: none; }
 }
+
+/* free roam: what she has found, as tiny marks, and the two counts under the legend */
+circle.foundMushroom { fill: #f7efdd; stroke: #b98a3a; stroke-width: 0.8; }
+path.foundStone { fill: var(--rhodo-400, #d98bb0); stroke: #4b2c3a; stroke-width: 0.7; }
+.counts { display: flex; justify-content: center; gap: 2.4rem; margin: 0.5rem 0 0; font-family: var(--font-display), Georgia, serif; font-size: 1.1rem; letter-spacing: 0.06em; }
+.counts > span { display: inline-flex; align-items: center; gap: 0.5rem; }
+span.foundMushroom, span.foundStone { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
+span.foundMushroom { background: #f0e6d2; box-shadow: inset 0 0 0 1.5px #b98a3a; }
+span.foundStone { background: var(--rhodo-400, #d98bb0); box-shadow: inset 0 0 0 1.5px #4b2c3a; border-radius: 1px; transform: rotate(45deg) scale(0.85); }

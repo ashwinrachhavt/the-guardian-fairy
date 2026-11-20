@@ -225,3 +225,22 @@
 .bloomShut, .bloomOpen { width: 0.95rem; height: 0.95rem; border-radius: 50% 50% 50% 8%; transform: rotate(-45deg); transition: background 1200ms var(--ease-out), box-shadow 1200ms var(--ease-out), transform 1200ms var(--ease-out); }
 .bloomShut { border: 1.5px solid rgb(236 238 234 / 0.6); background: rgb(31 42 28 / 0.35); }
 .bloomOpen { background: #d98bb0; box-shadow: 0 0 14px rgb(217 139 176 / 0.9); transform: rotate(-45deg) scale(1.25); }
+
+/* free roam's count after a find: small, warm, gone in a few seconds */
+.tally {
+  position: absolute;
+  top: 9.6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 0.3rem 1rem;
+  border-radius: 999px;
+  background: rgb(31 42 28 / 0.55);
+  color: var(--parchment-50, #f5eedd);
+  font-family: var(--font-display), Georgia, serif;
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  pointer-events: none;
+  animation: placeName 3200ms var(--ease-out) both;
+}

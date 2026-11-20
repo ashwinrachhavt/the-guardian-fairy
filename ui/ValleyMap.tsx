@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAPTER_TEXT, PLACE_TEXT, VALLEY_TEXT, type PlaceId } from '@/content/places';
 import type { StoryState } from '@/game/story/state';
 import { aliveAt, chapterIndex, knownPlaces, MAP_PLACES, valleyDrawing, valleyLook, type MapPlace } from '@/game/valleyMap';
+import { MUSHROOMS, STONES } from '@/game/wanderFinds';
+import { FIND_COUNT } from '@/game/story/state';
+import { tallyLine, WANDER_TEXT } from '@/content/wander';
 import styles from './ValleyMap.module.css';
 
 /**
@@ -163,6 +166,13 @@ export function ValleyMap({ story, sage, next, revealAll, onTravel, onClose }: {
                 </g>
               );
             })}
+            {/* free roam: only what she has found is marked; nothing still hidden is ever shown */}
+            {story.wander.wandering && (
+              <g aria-hidden>
+                {story.wander.mushrooms.map((i) => MUSHROOMS[i] && <circle key={`m${i}`} cx={mx(MUSHROOMS[i].z)} cy={my(MUSHROOMS[i].x)} r={1.9} className={styles.foundMushroom} />)}
+                {story.wander.stones.map((i) => STONES[i] && <path key={`s${i}`} d="M0 -2.3 L2 0 L0 2.3 L-2 0 Z" transform={`translate(${mx(STONES[i].z)} ${my(STONES[i].x)})`} className={styles.foundStone} />)}
+              </g>
+            )}
             {next && (
               <g className={styles.next} aria-label="The next step">
                 {sage && <line x1={mx(sage.z)} y1={my(sage.x)} x2={mx(next.z)} y2={my(next.x)} />}
@@ -194,6 +204,12 @@ export function ValleyMap({ story, sage, next, revealAll, onTravel, onClose }: {
             </li>
           ))}
         </ol>
+        {story.wander.wandering && (
+          <p className={styles.counts}>
+            <span><span className={styles.foundMushroom} aria-hidden />{tallyLine(WANDER_TEXT.mushrooms, story.wander.mushrooms.length, FIND_COUNT)}</span>
+            <span><span className={styles.foundStone} aria-hidden />{tallyLine(WANDER_TEXT.stones, story.wander.stones.length, FIND_COUNT)}</span>
+          </p>
+        )}
         <footer className={styles.foot}>
           {picked ? (
             <div className={styles.card}>

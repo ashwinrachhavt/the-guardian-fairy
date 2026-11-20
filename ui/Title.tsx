@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { CREDITS, DEDICATION, LAST_LINE } from '@/content/ending';
 import { KEEPSAKE_OPEN } from '@/content/keepsake';
+import { WANDER_TEXT } from '@/content/wander';
 import type { Film } from '@/content/films';
 import type { StoryState } from '@/game/story/state';
 import { Keepsake } from './Keepsake';
@@ -11,7 +12,7 @@ import styles from './Title.module.css';
 type Panel = 'menu' | 'memories' | 'films' | 'credits' | 'dedication';
 
 /** The title screen over the live forest (PRODUCT_SPEC §4, E9): continue or begin, and what she has kept. */
-export function Title({ save, onStart, films, onWatch }: { save: StoryState | null; onStart: (fresh: boolean) => void; films: readonly Film[]; onWatch: (film: Film) => void }) {
+export function Title({ save, onStart, films, onWatch }: { save: StoryState | null; onStart: (fresh: boolean, wander?: boolean) => void; films: readonly Film[]; onWatch: (film: Film) => void }) {
   const [panel, setPanel] = useState<Panel>('menu');
   const [confirming, setConfirming] = useState(false);
   const [keepsake, setKeepsake] = useState(false);
@@ -25,6 +26,7 @@ export function Title({ save, onStart, films, onWatch }: { save: StoryState | nu
       {panel === 'menu' && (
         <nav className={styles.menu} aria-label="Main menu">
           {save && !finished && <button type="button" onClick={() => onStart(false)}>Continue</button>}
+          {finished && <button type="button" onClick={() => onStart(false, true)}>{WANDER_TEXT.keepWandering}</button>}
           {!confirming && <button type="button" onClick={() => (save ? setConfirming(true) : onStart(true))}>{save ? 'Begin again' : 'Begin'}</button>}
           {confirming && (
             <p className={styles.confirm}>

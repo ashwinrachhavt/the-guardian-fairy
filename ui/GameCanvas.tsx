@@ -25,7 +25,7 @@ type JournalRequest = { site: ForestSite; resolve: (entry: JournalEntry | null) 
 type Line = { text: string; id: number };
 /** how each carried voice is named on screen: by its sound, never by its owner (that is the puzzle) */
 const CARRIED_WORDS: Record<string, string> = { frog: 'a croaking voice', raven: 'a cawing voice', hummingbird: 'a humming voice', deer: 'a bellowing voice' };
-type EndingRequest = { from: 'blessing' | 'memory'; memories: readonly Memory[]; onBlessed: () => void; resolve: () => void };
+type EndingRequest = { from: 'blessing' | 'memory'; memories: readonly Memory[]; onBlessed: () => void; resolve: (choice: 'wander' | null) => void };
 /** set once a slot's films have played in the story; the menus then offer them again, and not before */
 const FILMS_SEEN_KEY: Readonly<Record<FilmSlot, string>> = { opening: 'sage.films.seen', naming: 'sage.films.seen.naming' };
 const FILM_SLOTS: readonly FilmSlot[] = ['opening', 'naming'];
@@ -73,7 +73,9 @@ export function GameCanvas() {
   /** films on screen now: the story's own run after the bookstore, or one chosen for replay */
   const [films, setFilms] = useState<{ list: readonly Film[]; done: () => void } | null>(null);
   /** the title screen: null while playing; `save` is the story to continue, if any */
-  const [title, setTitle] = useState<{ save: StoryState | null; start: (fresh: boolean) => void } | null>(null);
+  const [title, setTitle] = useState<{ save: StoryState | null; start: (fresh: boolean, wander?: boolean) => void } | null>(null);
+  /** free roam's count, shown for a few seconds after each find */
+  const [tally, setTally] = useState<{ text: string; id: number } | null>(null);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -83,6 +85,7 @@ export function GameCanvas() {
     let lineTimer = 0;
     let announceTimer = 0;
     let verseTimer = 0;
+    let tallyTimer = 0;
     const query = new URLSearchParams(window.location.search);
     // captures and perf runs (?test=1) look at the bare world unless they ask for the story
     const storyOn = query.get('test') !== '1' || query.get('story') === '1';
@@ -109,7 +112,7 @@ export function GameCanvas() {
         }
         if (storyOn) {
           const store = window.localStorage;
-          const begin = (fresh: boolean) => {
+          const begin = (fresh: boolean, wander = false) => {
             if (fresh) clearStory(store);
             setTitle(null);
             handle.api.titleView(false);
@@ -152,6 +155,11 @@ export function GameCanvas() {
                         }),
                       )
                     : Promise.resolve(),
+                tally: (text) => {
+                  setTally({ text, id: Date.now() });
+                  window.clearTimeout(tallyTimer);
+                  tallyTimer = window.setTimeout(() => setTally(null), 3200);
+                },
                 say: (text, seconds) => {
                   setLine({ text, id: Date.now() });
                   window.clearTimeout(lineTimer);
@@ -162,6 +170,7 @@ export function GameCanvas() {
             );
             window.__story = () => director.current;
             storyRef.current = () => director.current;
+            if (wander) void director.keepWandering();
           };
           // captures and the playthrough skip the title; a person always sees it
           if (query.get('test') === '1') begin(query.get('new') === '1');
@@ -281,6 +290,11 @@ export function GameCanvas() {
         </p>
       )}
       {ready && !hideHud && !quiet && !prompt && !line && <p className={styles.hint}>Click to look around · WASD to walk · Shift to run · Space to jump{inValley ? ' · M for the map' : ''}</p>}
+      {ready && tally && !paused && map === null && (
+        <p key={tally.id} className={styles.tally} role="status">
+          {tally.text}
+        </p>
+      )}
       {ready && !hideHud && !quiet && placeName && (
         <p key={placeName} className={styles.placeName} role="status">
           {placeName}
@@ -340,8 +354,8 @@ export function GameCanvas() {
           from={ending.from}
           memories={ending.memories}
           onBlessed={ending.onBlessed}
-          onDone={() => {
-            ending.resolve();
+          onDone={(choice) => {
+            ending.resolve(choice);
             setEnding(null);
           }}
         />

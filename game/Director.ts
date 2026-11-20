@@ -18,6 +18,7 @@ import { RiverStones, stonesWanted } from './riverStones';
 import { GroveTrees } from './groveObjects';
 import { NOTE_PAGE_COUNT, POWERS, WORD_STONE_COUNT, type Memory, type Power, type Sense, type StoryEvent, type StoryState } from './story/state';
 import { tracesFor } from './listenTraces';
+import { Wander } from './wander';
 
 export type JournalEntry = { sense: Sense | null; text: string };
 export type StoryUi = {
@@ -41,8 +42,13 @@ export type StoryUi = {
   fade(black: boolean): Promise<void>;
   /** plays the films for one point in the story, in order; resolves at once when there are none */
   playFilms(at: FilmSlot): Promise<void>;
-  /** Dawn's screens: Granny's blessing (calls onBlessed when she has spoken), the hidden memory, dedication, credits */
-  playEnding(from: 'blessing' | 'memory', onBlessed: () => void): Promise<void>;
+  /**
+   * Dawn's screens: Granny's blessing (calls onBlessed when she has spoken), the hidden memory, dedication, credits.
+   * Resolves 'wander' if she chose to keep wandering from the credits.
+   */
+  playEnding(from: 'blessing' | 'memory', onBlessed: () => void): Promise<'wander' | null>;
+  /** a short count on screen for a few seconds (free roam: "Mushrooms 7 / 20") */
+  tally(text: string): void;
 };
 export type StoryServices = {
   /** `river` is her river memory, which the den's reply echoes */
@@ -104,6 +110,10 @@ export class Director {
   private mistHeld = false;
   /** the Listen traces the story has placed, so the next chapter's can replace them */
   private traceIds = new Set<string>();
+  /** free roam after the credits (DECISIONS E23) */
+  private readonly wander: Wander;
+  /** settles once the world is as the save describes */
+  private readonly restored: Promise<void>;
 
   constructor(
     initial: StoryState,
@@ -136,10 +146,11 @@ export class Director {
       waypointChanged: () => api.setWaypoint(this.nextPlace()),
     });
     this.arrival = new Arrival({ api, state: () => this.state, dispatch: (event) => this.dispatch(event) });
+    this.wander = new Wander({ api, state: () => this.state, dispatch: (event) => this.dispatch(event), tally: (text) => ui.tally(text), fade: (black) => ui.fade(black) });
     api.onZoneEntered((id) => void this.entered(id));
     api.onInteract((id) => void this.interacted(id));
     api.onMistTouched(() => ui.say(OBJECTIVES.mist, 6));
-    void this.restore();
+    this.restored = this.restore();
   }
 
   get current(): StoryState {
@@ -298,6 +309,33 @@ export class Director {
     api.setGuide(GRANNY_SPOT);
     if (this.state.chapter === 'dawn') api.setZones([DAWN_ZONE]);
     else api.setZones([]);
+    if (this.state.wander.wandering) await this.enterWander();
+  }
+
+  /**
+   * Free roam (DECISIONS E23): from the credits, or the title menu once the story is finished. The healed valley in
+   * morning light, every power, no mist and nothing asked of her; what is hidden is laid out.
+   */
+  async keepWandering() {
+    await this.restored;
+    if (this.state.chapter !== 'end') return;
+    const first = this.dispatch({ type: 'WANDER_BEGAN' });
+    if (!first && !this.state.wander.wandering) return;
+    await this.ui.fade(true);
+    await this.enterWander();
+    await this.ui.fade(false);
+  }
+
+  private async enterWander() {
+    const { api } = this;
+    await api.blendLight('morning', 0);
+    api.setGuide(null);
+    api.setTracks([]);
+    api.setLantern(false);
+    api.setFireflies(false);
+    this.wander.lay();
+    api.setZones(this.wander.zones());
+    this.showObjective();
   }
 
   /** Chapter 4: night, lantern, the next sign of his passing, then the den */
@@ -368,13 +406,17 @@ export class Director {
     try {
       if (!this.state.blessed) api.grannyAppear(GRANNY_SPOT, 600);
       await api.wait(this.state.blessed ? 0 : 3);
-      await ui.playEnding(this.state.blessed ? 'memory' : 'blessing', () => {
+      const choice = await ui.playEnding(this.state.blessed ? 'memory' : 'blessing', () => {
         this.dispatch({ type: 'GRANNY_BLESSED' });
         api.motif('whole');
         api.grannyAppear(GRANNY_SPOT, 4);
         api.feeBee();
       });
       this.dispatch({ type: 'STORY_ENDED' });
+      if (choice === 'wander') {
+        this.busy = false;
+        await this.keepWandering();
+      }
     } finally {
       this.busy = false;
       api.setControl(true);
@@ -613,6 +655,7 @@ export class Director {
   }
 
   private async interacted(id: string) {
+    if (await this.wander.interact(id)) return;
     if (interactInShop(this.evening, id)) return;
     if (!this.busy && (await this.arrival.interact(id))) return;
     if (id === DONATION_BOX_ZONE.id) return this.findGrannyBook();
