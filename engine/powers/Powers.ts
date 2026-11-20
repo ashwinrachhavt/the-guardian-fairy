@@ -14,7 +14,7 @@ import { OrbScatter } from '../fx/OrbScatter';
 import type { WorldState } from '../world/WorldState';
 import { EmberOrbs, type OrbProbe } from './EmberOrbs';
 import { ListenTraces } from './ListenTraces';
-import { LISTEN, listenReach, ORB, usablePowers } from './rules';
+import { LISTEN, listenReach, ORB, orbAt, orbLaunch, pickAimTarget, usablePowers } from './rules';
 
 export type PowerHost = {
   groundAt(x: number, z: number): number;
@@ -31,6 +31,11 @@ export type PowerHost = {
   levitate(levitation: { enabled: boolean; ceilingMeters: number }): void;
   /** an orb landed here: any bird near enough takes fright (the chickadee hops off and comes back) */
   startle(at: THREE.Vector3): void;
+  /**
+   * Aim assist: write the mission targets an orb may be drawn to now (animals, unbroken jars, dark stretches, glass
+   * trees) into `out`, reusing its vectors, and return how many there are.
+   */
+  aimTargets(out: THREE.Vector3[]): number;
 };
 
 /** a glass tree touched by an orb colours in this far around the touch, and the colour drains back over this long */
@@ -55,6 +60,16 @@ export class Powers {
   private readonly reducedMotion: MediaQueryList | null;
   private readonly hand = new THREE.Vector3();
   private readonly look = new THREE.Vector3();
+  private readonly eye = new THREE.Vector3();
+  private readonly ray = new THREE.Vector3();
+  private readonly targets: THREE.Vector3[] = [];
+  private targetCount = 0;
+  /** where an orb would go now: the mission target aim assist has, or where a straight cast comes down */
+  readonly aimPoint = new THREE.Vector3();
+  /** aim assist has a target (the reticle settles on it) */
+  aimLocked = false;
+  /** the orb is hers and she may act: the reticle shows */
+  aimShown = false;
 
   constructor(private readonly host: PowerHost) {
     this.traces = new ListenTraces(host.groundAt);
@@ -114,12 +129,47 @@ export class Powers {
     this.host.motes.swirl(() => position, 18, 3.4, 'rhodo');
   }
 
-  /** send an orb the way the camera looks, if she has the power and may act; false otherwise or while it recharges */
+  /**
+   * Send an orb the way the camera looks, if she has the power and may act; false otherwise or while it recharges.
+   * A mission target near the camera's ray draws it (aim assist), so aiming is never a test of reflexes.
+   */
   cast(now: number): boolean {
     if (!this.usable().orb || !this.host.canAct()) return false;
+    const target = this.assisted();
+    if (target) return this.castToward(target, now);
     this.placeHand();
     this.host.camera.getWorldDirection(this.look);
     return this.send(now);
+  }
+
+  /** the mission target nearest the camera's ray, if one is near enough to it */
+  private assisted(): THREE.Vector3 | null {
+    this.targetCount = this.host.aimTargets(this.targets);
+    if (this.targetCount === 0) return null;
+    this.host.camera.getWorldPosition(this.eye);
+    this.host.camera.getWorldDirection(this.ray);
+    const i = pickAimTarget(this.eye, this.ray, this.host.sage().position, this.targets, ORB.assistRadians, ORB.assistRange, this.targetCount);
+    return i >= 0 ? this.targets[i]! : null;
+  }
+
+  /** where the reticle goes: on the assisted target, or where a straight cast would come down */
+  private updateAim() {
+    this.aimShown = this.usable().orb && this.host.canAct();
+    if (!this.aimShown) return;
+    const target = this.assisted();
+    this.aimLocked = target !== null;
+    if (target) {
+      this.aimPoint.copy(target);
+      return;
+    }
+    this.placeHand();
+    this.host.camera.getWorldDirection(this.look);
+    const v = orbLaunch(this.look);
+    // walk the straight arc until it meets the ground (or goes out), as an orb would
+    for (let t = 0.05; t <= ORB.lifeSeconds; t += 0.05) {
+      orbAt(this.hand, v, t, this.aimPoint);
+      if (this.aimPoint.y <= this.host.groundAt(this.aimPoint.x, this.aimPoint.z)) break;
+    }
   }
 
   /** debug and the on-foot bot: an orb aimed as a player would aim it to land on `target` */
@@ -171,6 +221,7 @@ export class Powers {
     const sage = this.host.sage();
     this.traces.update(dt, elapsed, sage.position, this.listenLevel, listenReach(sage.transformed), sage.transformed, this.still);
     if (can && usable.orb && input.hit('MouseLeft')) this.cast(elapsed);
+    this.updateAim();
     this.orbs.update(dt, (hit) => this.answer(hit));
     this.scatter.update(dt);
     if (this.touchLeft > 0) {

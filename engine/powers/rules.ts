@@ -30,6 +30,10 @@ export const ORB = {
   pool: 6,
   /** sampled at least this often along its path, so it cannot pass through a trunk (m) */
   step: 0.2,
+  /** aim assist: a mission target within this angle of the camera's ray draws the orb to it (radians, about 15°) */
+  assistRadians: (15 * Math.PI) / 180,
+  /** and no further from her than a long lob carries (m) */
+  assistRange: 22,
 } as const;
 
 /** how far Listen reaches: short before the forest has changed her, wide after */
@@ -74,3 +78,35 @@ export function orbAt(from: { x: number; y: number; z: number }, velocity: { x: 
 
 /** a cast is allowed once the last one is far enough behind */
 export const orbReady = (now: number, lastCast: number) => now - lastCast >= ORB.cooldownSeconds - 1e-6;
+
+type Point = { x: number; y: number; z: number };
+
+/**
+ * Aim assist (SCOPE_PLAN §2: hard means thinking, never reflexes): the mission target the orb should go to, as the
+ * index into `targets`, or -1 to fly straight. A target counts when it lies within `maxRadians` of the camera's ray
+ * (from `eye` along unit `ray`) and within `range` of her; of those, the one nearest the ray wins, and the nearer
+ * one breaks a tie. Only the first `count` targets are read, so a caller can reuse a longer pool.
+ */
+export function pickAimTarget(eye: Point, ray: Point, sage: Point, targets: readonly Point[], maxRadians = ORB.assistRadians, range = ORB.assistRange, count = targets.length): number {
+  const minCos = Math.cos(maxRadians);
+  let best = -1;
+  let bestCos = minCos;
+  let bestDistance = Infinity;
+  for (let i = 0; i < Math.min(count, targets.length); i++) {
+    const t = targets[i]!;
+    if (Math.hypot(t.x - sage.x, t.z - sage.z) > range) continue;
+    const dx = t.x - eye.x;
+    const dy = t.y - eye.y;
+    const dz = t.z - eye.z;
+    const distance = Math.hypot(dx, dy, dz);
+    if (distance < 1e-6) continue;
+    const cos = (dx * ray.x + dy * ray.y + dz * ray.z) / distance;
+    if (cos < minCos) continue;
+    if (cos > bestCos + 1e-4 || (Math.abs(cos - bestCos) <= 1e-4 && distance < bestDistance)) {
+      best = i;
+      bestCos = cos;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}

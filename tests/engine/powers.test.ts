@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LISTEN, listenFlicker, listenReach, ORB, orbAt, orbLaunch, orbReady, traceGlow, usablePowers } from '@/engine/powers/rules';
+import { LISTEN, listenFlicker, listenReach, ORB, orbAt, orbLaunch, orbReady, pickAimTarget, traceGlow, usablePowers } from '@/engine/powers/rules';
 import { ambienceLevels } from '@/engine/audio/mix';
 import { POWER_CUES } from '@/engine/audio/powerCues';
 import type { Power } from '@/game/story/state';
@@ -99,5 +99,39 @@ describe('power sounds', () => {
       expect(parts.length).toBeGreaterThan(0);
       for (const p of parts) expect(p.level).toBeLessThanOrEqual(0.06);
     }
+  });
+});
+
+describe('orb aim assist', () => {
+  const eye = { x: 0, y: 2, z: 0 };
+  const ahead = { x: 0, y: 0, z: 1 };
+  const sage = { x: 0, y: 0, z: 3 };
+  const at = (degrees: number, metres: number, y = 2) => ({ x: Math.sin((degrees * Math.PI) / 180) * metres, y, z: Math.cos((degrees * Math.PI) / 180) * metres });
+
+  it('flies straight when nothing is near the ray', () => {
+    expect(pickAimTarget(eye, ahead, sage, [])).toBe(-1);
+    expect(pickAimTarget(eye, ahead, sage, [at(30, 10), at(-25, 8)])).toBe(-1);
+  });
+
+  it('snaps to a target within about 15° of the camera ray', () => {
+    expect(pickAimTarget(eye, ahead, sage, [at(12, 10)])).toBe(0);
+    expect(pickAimTarget(eye, ahead, sage, [at(-14, 10)])).toBe(0);
+    expect(pickAimTarget(eye, ahead, sage, [at(17, 10)])).toBe(-1);
+  });
+
+  it('counts the angle above and below the ray as well as across it', () => {
+    expect(pickAimTarget(eye, ahead, sage, [{ x: 0, y: 2 - Math.tan((10 * Math.PI) / 180) * 10, z: 10 }])).toBe(0);
+    expect(pickAimTarget(eye, ahead, sage, [{ x: 0, y: 2 - Math.tan((20 * Math.PI) / 180) * 10, z: 10 }])).toBe(-1);
+  });
+
+  it('prefers the target nearest the ray, then the nearer one', () => {
+    expect(pickAimTarget(eye, ahead, sage, [at(10, 8), at(3, 14), at(-8, 6)])).toBe(1);
+    expect(pickAimTarget(eye, ahead, sage, [at(5, 14), at(5, 7)])).toBe(1);
+  });
+
+  it('never reaches behind the camera or beyond a long lob', () => {
+    expect(pickAimTarget(eye, ahead, sage, [at(180, 6)])).toBe(-1);
+    expect(pickAimTarget(eye, ahead, sage, [at(0, ORB.assistRange + 6)])).toBe(-1);
+    expect(pickAimTarget(eye, ahead, sage, [at(0, ORB.assistRange)])).toBe(0);
   });
 });

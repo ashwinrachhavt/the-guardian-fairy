@@ -40,7 +40,8 @@ import { VoiceWisps } from './fx/VoiceWisps';
 import { buildDenLedge } from './world/valley/denLedge';
 import { ledgeDressing } from './world/valley/ledgeDressing';
 import { glowBall } from './powers/glow';
-import { listenReach, traceGlow } from './powers/rules';
+import { listenReach, ORB, traceGlow } from './powers/rules';
+import { Reticle } from './powers/Reticle';
 import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
 import { Powers } from './powers/Powers';
 import type { OrbProbe } from './powers/EmberOrbs';
@@ -469,7 +470,28 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     probe,
     levitate: (levitation) => player.setLevitation(levitation),
     startle: (at) => void chickadee.startle(at),
+    aimTargets: (out) => {
+      if (place !== 'forest') return 0;
+      let n = 0;
+      const put = (x: number, y: number, z: number) => {
+        const v = out[n] ?? (out[n] = new THREE.Vector3());
+        v.set(x, y, z);
+        n++;
+      };
+      // each at the height the probe meets it: an animal's body, a jar itself, the ground of a dark stretch, a trunk
+      if (animals.group.visible) for (const spot of Object.values(MEADOW_ANIMALS)) put(spot.x, valley.heightfield.heightAt(spot.x, spot.z) + 0.8, spot.z);
+      if (den.group.visible) den.jarPositions.forEach((j, i) => void (den.broken.has(i) || put(j.x, j.y, j.z)));
+      for (const d of darkPlaces) put(d.x, valley.heightfield.heightAt(d.x, d.z) + 0.2, d.z);
+      if (world.glass.value > 0) {
+        for (const t of canopyTrees) {
+          if (Math.abs(t.x - player.position.x) > ORB.assistRange || Math.abs(t.z - player.position.z) > ORB.assistRange) continue;
+          if (world.glassAtPoint(t.x, t.z) > 0.4) put(t.x, valley.heightfield.heightAt(t.x, t.z) + 1.3, t.z);
+        }
+      }
+      return n;
+    },
   });
+  const reticle = params.hud ? new Reticle(container) : null;
   if (params.allPowers) powers.grant('all');
   engine.scene.add(...powers.objects);
   let sparkles: { at: THREE.Vector3; color: 'rhodo' | 'ember' }[] = [];
@@ -1171,6 +1193,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     bookstore.update(dt, { x: handAt.x, y: handAt.y, z: handAt.z, heading: player.heading });
     rig.floating = player.floating;
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
+    // the reticle follows the camera as it is this frame
+    reticle?.update(powers.aimShown, powers.aimPoint, powers.aimLocked, engine.camera, container.clientWidth, container.clientHeight);
     lighting.follow(player.position);
     const { x, z } = player.position;
     ambience.update({
@@ -1324,6 +1348,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     debug: debugApi,
     api,
     dispose() {
+      reticle?.dispose();
       groveObjects.dispose();
       finds.dispose();
       input.dispose();
