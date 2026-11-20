@@ -201,13 +201,13 @@ export class Powers {
       case 'tree':
         // a healed tree: a few leaves and petals shaken loose from its crown
         ambience.power('land');
-        this.scatter.shake(at);
+        this.scatter.shake(at, world.hollowAtPoint(at.x, at.z));
         if (!this.still) motes.swirl(() => at, 4, 0.9, 'ember');
         break;
       case 'rhodo':
         // a thicket answers with a little burst of its own blossom
         ambience.power('land');
-        this.scatter.bloom(at);
+        this.scatter.bloom(at, world.hollowAtPoint(at.x, at.z));
         if (!this.still) motes.swirl(() => at, 10, 1.4, 'rhodo');
         break;
       case 'animal':
