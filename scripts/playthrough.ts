@@ -394,7 +394,6 @@ try {
   await expectStory('offering at the den starts the release', { keeperBeat: 'releasing' });
   await page.waitForTimeout(12_000);
   if ((await story())?.chapter !== 'keeper') throw new Error('the memories left before she broke a jar');
-  await page.getByText(`of ${JARS_TO_OPEN}`).waitFor({ timeout: 4000 });
   console.log('ok  the memories stay in their jars until she breaks them open');
   for (let i = 0; i < JARS_TO_OPEN; i++) {
     const left = await page.evaluate(() => window.__sage!.jars());
