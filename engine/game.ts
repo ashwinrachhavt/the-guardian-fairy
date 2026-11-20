@@ -7,6 +7,7 @@ import { Engine, type FrameStats } from './core/Engine';
 import { Input, type Intent } from './core/Input';
 import { Assets } from './core/assets';
 import { drawBreakdown, type DrawRow } from './core/drawBreakdown';
+import { Reach } from './core/reach';
 import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/params';
 import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
 import { Lighting } from './sky/Lighting';
@@ -449,6 +450,15 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let grannyUntil = 0;
   let grannyPetals = 0;
   engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, voiceWisps.group, orbGlow, den.group, lantern, tracks, granny, spirit.group, beacon, sageFill);
+  // set pieces are drawn only within reach of the camera, scaled by the tier as the trees' distances are; past it the
+  // mist has them, and the GPU would still draw every part
+  const fallsMist = valley.group.getObjectByName('falls-mist');
+  const reaches = [
+    new Reach(den.group, DEN, 150 * knobs.lodScale),
+    new Reach(animals.group, SITES.meadow, 110 * knobs.lodScale),
+    new Reach(groveObjects.group, SITES.glassGrove, 90 * knobs.lodScale + SITES.glassGrove.radius),
+    ...(fallsMist ? [new Reach(fallsMist, SITES.falls, 120 * knobs.lodScale)] : []),
+  ];
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
   const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
@@ -1192,6 +1202,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     animals.update(dt);
     den.night.value += ((tod === 'night' ? 1 : 0) - den.night.value) * (1 - Math.exp(-dt * 0.5));
     den.update(dt, engine.camera.position);
+    for (const reach of reaches) reach.update(engine.camera.position);
     // lantern: warm light at her side, brighter as she nears the next sign
     const near = lanternTarget ? Math.max(0, 1 - Math.hypot(player.position.x - lanternTarget.x, player.position.z - lanternTarget.z) / 14) : 0;
     // in a dark stretch it gutters almost out
