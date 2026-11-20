@@ -1,0 +1,147 @@
+/**
+ * Sage's powers in the world (SCOPE_PLAN §3, DECISIONS E20): Listen (hold Q) and the ember orb (left click). It
+ * gates each on what the story has given her, turns input into the effect, and gives the world its own small answer
+ * to every orb. Missions use `traces` (ListenApi) and `orbs` (OrbApi) through EngineApi. Levitation lives in Player.
+ */
+import * as THREE from 'three/webgpu';
+import type { OrbHit } from '@/game/EngineApi';
+import { POWERS, type Power, type Powers as StoryPowers } from '@/game/story/state';
+import type { Ambience } from '../audio/Ambience';
+import type { Input } from '../core/Input';
+import { GRADE } from '../core/grade';
+import type { Motes } from '../fx/Motes';
+import type { WorldState } from '../world/WorldState';
+import { EmberOrbs, type OrbProbe } from './EmberOrbs';
+import { ListenTraces } from './ListenTraces';
+import { LISTEN, listenReach, usablePowers } from './rules';
+
+export type PowerHost = {
+  groundAt(x: number, z: number): number;
+  input: Input;
+  ambience: Ambience;
+  motes: Motes;
+  world: WorldState;
+  camera: THREE.Camera;
+  /** she can act now: in the valley, her controls hers, nothing over the screen */
+  canAct(): boolean;
+  sage(): { position: THREE.Vector3; heading: number; transformed: boolean };
+  probe: OrbProbe;
+};
+
+/** a glass tree touched by an orb colours in this far around the touch, and the colour drains back over this long */
+const GLASS_TOUCH = { radius: 2.8, seconds: 2.6 };
+const NONE: StoryPowers = { listen: false, orb: false, levitate: false };
+
+export class Powers {
+  readonly traces: ListenTraces;
+  readonly orbs: EmberOrbs;
+  /** 0..1 how far Listen has come in; the ambience reads it */
+  listenLevel = 0;
+  /** debug: hold Listen without the key */
+  forceListen = false;
+  private story: StoryPowers = NONE;
+  private readonly granted = new Set<Power>();
+  private wasHolding = false;
+  private touchLeft = 0;
+  private readonly reducedMotion: MediaQueryList | null;
+  private readonly hand = new THREE.Vector3();
+  private readonly look = new THREE.Vector3();
+
+  constructor(private readonly host: PowerHost) {
+    this.traces = new ListenTraces(host.groundAt);
+    this.orbs = new EmberOrbs(host.probe);
+    this.reducedMotion = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  }
+
+  /** what the scene draws for the powers */
+  get objects(): THREE.Object3D[] {
+    return [this.traces.group, this.orbs.group, this.orbs.light];
+  }
+
+  setStory(powers: StoryPowers) {
+    this.story = powers;
+  }
+
+  /** debug and tests: a power without its trial ('all' for every one) */
+  grant(power: Power | 'all') {
+    for (const p of power === 'all' ? POWERS : [power]) this.granted.add(p);
+  }
+
+  usable(): StoryPowers {
+    return usablePowers(this.story, this.granted);
+  }
+
+  private get still() {
+    return this.reducedMotion?.matches ?? false;
+  }
+
+  /** a power is hers: light gathers around her with a soft chime (a fade, with reduced motion) */
+  earned() {
+    const { position } = this.host.sage();
+    this.host.ambience.power('earned');
+    const chest = position.clone().setY(position.y + 1.1);
+    this.orbs.flashAt(chest);
+    if (this.still) return;
+    this.host.motes.swirl(() => position, 46, 3.4, 'ember');
+    this.host.motes.swirl(() => position, 18, 3.4, 'rhodo');
+  }
+
+  /** send an orb the way the camera looks, if she has the power and may act; false otherwise or while it recharges */
+  cast(now: number): boolean {
+    if (!this.usable().orb || !this.host.canAct()) return false;
+    const { position, heading } = this.host.sage();
+    // from just in front of her right shoulder
+    this.hand.set(position.x + Math.sin(heading) * 0.35 - Math.cos(heading) * 0.22, position.y + 1.35, position.z + Math.cos(heading) * 0.35 + Math.sin(heading) * 0.22);
+    this.host.camera.getWorldDirection(this.look);
+    if (!this.orbs.cast(this.hand, this.look, now)) return false;
+    this.host.ambience.power('cast');
+    return true;
+  }
+
+  update(dt: number, elapsed: number) {
+    const { input, ambience, world } = this.host;
+    const usable = this.usable();
+    const can = this.host.canAct();
+    const holding = can && usable.listen && (input.held('KeyQ') || this.forceListen);
+    if (holding && !this.wasHolding) ambience.power('listenIn');
+    this.wasHolding = holding;
+    const step = dt / LISTEN.fadeSeconds;
+    this.listenLevel = THREE.MathUtils.clamp(this.listenLevel + (holding ? step : -step), 0, 1);
+    GRADE.listen.value = this.listenLevel * this.listenLevel * (3 - 2 * this.listenLevel);
+    const sage = this.host.sage();
+    this.traces.update(dt, elapsed, sage.position, this.listenLevel, listenReach(sage.transformed), sage.transformed, this.still);
+    if (can && usable.orb && input.hit('MouseLeft')) this.cast(elapsed);
+    this.orbs.update(dt, (hit) => this.answer(hit));
+    if (this.touchLeft > 0) {
+      this.touchLeft = Math.max(0, this.touchLeft - dt);
+      world.touch.value.w = Math.min(1, (this.touchLeft / GLASS_TOUCH.seconds) * 1.6);
+    }
+  }
+
+  /** the world's own answer to an orb, whatever a mission makes of it */
+  private answer(hit: OrbHit) {
+    const { ambience, motes, world } = this.host;
+    const at = new THREE.Vector3(hit.point.x, hit.point.y, hit.point.z);
+    switch (hit.target) {
+      case 'glassTree':
+        ambience.power('glass');
+        world.touch.value.set(at.x, at.z, GLASS_TOUCH.radius, 1);
+        this.touchLeft = GLASS_TOUCH.seconds;
+        if (!this.still) motes.swirl(() => at, 10, 1.6, 'rhodo');
+        break;
+      case 'water':
+        ambience.power('water');
+        if (!this.still) motes.swirl(() => at, 12, 1.2, 'ember');
+        break;
+      case 'jar':
+        ambience.power('glass');
+        break;
+      case 'animal':
+      case 'tree':
+      case 'ground':
+        ambience.power('land');
+        if (!this.still) motes.swirl(() => at, 5, 1, 'ember');
+        break;
+    }
+  }
+}

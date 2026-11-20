@@ -14,7 +14,7 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, inPlayArea, scatterValley, SITES, SPOTS, TRAIL, VALLEY } from './world/valley/layout';
+import { creekDistance, creekX, DEN, inPlayArea, MEADOW_ANIMALS, scatterValley, SITES, SPOTS, TRAIL, VALLEY } from './world/valley/layout';
 import { WATER_ABOVE_BED } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
@@ -34,9 +34,12 @@ import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
 import { Den } from './actors/Den';
 import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
+import { Powers } from './powers/Powers';
+import type { OrbProbe } from './powers/EmberOrbs';
 import { buildBookstore } from './interiors/Bookstore';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
-import type { EngineApi, WordStonesLaid, Zone } from '@/game/EngineApi';
+import type { EngineApi, OrbHit, WordStonesLaid, Zone } from '@/game/EngineApi';
+import type { Power } from '@/game/story/state';
 import { loadSettings } from '@/game/settings';
 
 export type GameStatus =
@@ -119,6 +122,18 @@ export type DebugApi = {
   /** give or take the levitation power (the story does this at the transformation); the ceiling is in metres */
   levitation(enabled: boolean, ceilingMeters?: number): void;
   stats(): FrameStats & { cpuMs: number; tier: string; gpu: string; world: ReturnType<Valley['stats']> };
+  /** a power without its trial, for testing ('all' for every one); ?powers=all does the same from the start */
+  grantPower(power: Power | 'all'): void;
+  /** what she may use now: the story's powers plus any granted */
+  powers(): Record<Power, boolean>;
+  /** hold Listen (true) or let it go (false), as if Q were held */
+  listen(on: boolean): void;
+  /** every Listen trace and whether it is glowing now */
+  traces(): { id: string; kind: string; x: number; z: number; revealed: boolean }[];
+  /** send an ember orb the way the camera looks, as a click would; false if she cannot (no power, recharging, held) */
+  castOrb(): boolean;
+  /** what the last orb landed on */
+  lastOrbHit(): OrbHit | null;
 };
 
 declare global {
@@ -355,6 +370,42 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     }
     return best;
   };
+  /** an ember orb's path, sampled: the first solid thing at a point, nearest kinds first */
+  const probe: OrbProbe = (p) => {
+    if (place !== 'forest') return null;
+    const earth = valley.heightfield.heightAt(p.x, p.z);
+    for (const [id, spot] of Object.entries(MEADOW_ANIMALS)) {
+      if (Math.hypot(p.x - spot.x, p.z - spot.z) < 0.9 && p.y < earth + 1.8) return { target: 'animal', id };
+    }
+    if (den.group.visible && Math.hypot(p.x - DEN.x, p.z - DEN.z) < 14) {
+      const jar = den.jarPositions.findIndex((j) => j.distanceToSquared(p) < 0.2);
+      if (jar >= 0) return { target: 'jar', id: String(jar) };
+    }
+    const water = valley.heightfield.heightAt(creekX(p.z), p.z) + WATER_ABOVE_BED;
+    if (creekDistance(p.x, p.z) < 2.6 && p.y <= water) return { target: 'water', id: null };
+    for (let i = 0; i < canopyTrees.length; i++) {
+      const t = canopyTrees[i]!;
+      const r = 0.5 * t.scale * (t.girth ?? 1) + 0.12;
+      if (Math.abs(p.x - t.x) < r && Math.abs(p.z - t.z) < r && Math.hypot(p.x - t.x, p.z - t.z) < r && p.y < earth + 16) {
+        return { target: world.glassAtPoint(t.x, t.z) > 0.4 ? 'glassTree' : 'tree', id: String(i) };
+      }
+    }
+    if (p.y <= Math.max(earth, standables.topUnder(p.x, p.z, 0.05))) return { target: 'ground', id: null };
+    return null;
+  };
+  const powers = new Powers({
+    groundAt: (x, z) => valley.heightfield.heightAt(x, z),
+    input,
+    ambience,
+    motes,
+    world,
+    camera: engine.camera,
+    canAct: () => controlEnabled && !engine.frozen && !shots.active && !letterboxed && place === 'forest',
+    sage: () => ({ position: player.position, heading: player.heading, transformed: outfit === 'fairy' }),
+    probe,
+  });
+  if (params.allPowers) powers.grant('all');
+  engine.scene.add(...powers.objects);
   let sparkles: { at: THREE.Vector3; color: 'rhodo' | 'ember' }[] = [];
   let sparkleClock = 0;
   /**
@@ -785,6 +836,10 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     setSparkles: (points) => {
       sparkles = points.map((p) => ({ at: new THREE.Vector3(p.x, valley.heightfield.heightAt(p.x, p.z) + p.height, p.z), color: p.color }));
     },
+    setPowers: (given) => powers.setStory(given),
+    powerEarned: () => powers.earned(),
+    listen: powers.traces,
+    orbs: powers.orbs,
     setPaused: (paused) => {
       engine.frozen = paused;
       controlBeforePause = paused ? controlEnabled : controlBeforePause;
@@ -901,6 +956,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     }
     updateZones();
     if (controlEnabled && promptZone && input.hit('KeyE')) interacted(promptZone.id);
+    powers.update(dt, engine.elapsed);
     player.update(dt, intent, directed?.yaw ?? walking?.yaw ?? rig.yaw, ground);
     // what she carries rides in her right palm: after her pose for this frame, or it trails the hand
     player.handAnchor.getWorldPosition(handAt);
@@ -916,6 +972,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       flow: world.flowAtZ(z),
       hollow: world.hollowAtPoint(x, z),
       night: tod === 'night',
+      listen: powers.listenLevel,
     });
     engine.camera.getWorldDirection(viewForward).setY(0).normalize();
     valley.update(engine.camera.position, viewForward);
@@ -1021,6 +1078,14 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       }),
       levitation: (enabled, ceilingMeters = 4) => player.setLevitation({ enabled, ceilingMeters }),
       stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu, world: valley.stats() }),
+      grantPower: (power) => powers.grant(power),
+      powers: () => powers.usable(),
+      listen: (on) => {
+        powers.forceListen = on;
+      },
+      traces: () => powers.traces.list(),
+      castOrb: () => powers.cast(engine.elapsed),
+      lastOrbHit: () => powers.orbs.lastHit,
     };
   }
 

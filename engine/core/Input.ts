@@ -52,6 +52,10 @@ export class Input {
     canvas.addEventListener('click', () => {
       if (allowPointerLock && document.pointerLockElement !== canvas) void canvas.requestPointerLock?.();
     }, { signal });
+    // the left button is the ember orb, but only once the pointer is hers: the click that takes the lock casts nothing
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && (this.locked || !allowPointerLock)) this.pressedSinceRead.add('MouseLeft');
+    }, { signal });
     document.addEventListener('pointerlockchange', () => {
       this.locked = document.pointerLockElement === canvas;
     }, { signal });
@@ -68,6 +72,11 @@ export class Input {
   /** a key went down during the last frame (valid after read()) */
   hit(code: string): boolean {
     return this.downThisFrame.has(code);
+  }
+
+  /** a key is down now (held powers such as Listen) */
+  held(code: string): boolean {
+    return this.keys.has(code);
   }
 
   read(dt: number): Intent {

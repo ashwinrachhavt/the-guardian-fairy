@@ -4,7 +4,8 @@
  * the same levels. The context starts on the first user gesture (browser autoplay rules).
  */
 import { ambienceLevels, type Surroundings } from './mix';
-import { SHOP_CUES, type ShopCue } from './shopCues';
+import { SHOP_CUES, type ShopCue, type ShopPart } from './shopCues';
+import { POWER_CUES, type PowerCue } from './powerCues';
 
 type Bed = { gain: GainNode };
 
@@ -238,10 +239,19 @@ export class Ambience {
 
   /** the bookstore's small sounds: taking a book, sliding it home, the sign, the switches */
   shop(cue: ShopCue) {
+    this.play(SHOP_CUES[cue]);
+  }
+
+  /** the powers' sounds: Listen drawing in, an orb leaving her hand and landing, a power given */
+  power(cue: PowerCue) {
+    this.play(POWER_CUES[cue]);
+  }
+
+  private play(parts: readonly ShopPart[]) {
     const ctx = this.ctx;
     if (!ctx) return;
     const t = ctx.currentTime + 0.02;
-    for (const part of SHOP_CUES[cue]) {
+    for (const part of parts) {
       const at = t + part.at;
       const gain = ctx.createGain();
       gain.gain.setValueAtTime(part.level, at);

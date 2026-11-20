@@ -1,4 +1,26 @@
-import type { ClosingTask } from './story/state';
+import type { ClosingTask, Power, Powers } from './story/state';
+
+/**
+ * Listen (hold Q, SCOPE_PLAN §3): memory traces that glow ember while she listens and is near enough. Missions place
+ * them and ask whether one is showing.
+ */
+export type TraceKind = 'grove' | 'wisp' | 'track' | 'mushroom';
+export type ListenApi = {
+  /** a trace at a point on the ground (or `y` metres above the world origin); the same id moves it */
+  addTrace(id: string, position: { x: number; z: number; y?: number }, kind: TraceKind): void;
+  removeTrace(id: string): void;
+  /** the trace is glowing now: she is listening and it is within her reach */
+  isRevealed(id: string): boolean;
+  /** she is holding Listen (and has it) */
+  isListening(): boolean;
+};
+/** what an ember orb met; `id` names it where it has a name (the animal, the jar's index, the tree's index) */
+export type OrbTarget = 'glassTree' | 'tree' | 'animal' | 'water' | 'jar' | 'ground';
+export type OrbHit = { point: { x: number; y: number; z: number }; target: OrbTarget; id: string | null };
+export type OrbApi = {
+  /** called for every orb that lands, after the world's own small reaction; returns a function that stops it */
+  onHit(handler: (hit: OrbHit) => void): () => void;
+};
 
 /**
  * Everything the story may ask of the engine (TECH_SPEC §3). The Director talks only through this; the engine
@@ -135,6 +157,12 @@ export type EngineApi = {
    * Letterboxed; her controls are held for the duration. Resolves when the camera is back.
    */
   regard(target: { x: number; z: number; height?: number }, seconds: number): Promise<void>;
+  /** the powers the story has given her; the engine lets her use only these (DECISIONS E20) */
+  setPowers(powers: Powers): void;
+  /** a power is hers: light gathers around her and a soft chime, no words */
+  powerEarned(power: Power): void;
+  readonly listen: ListenApi;
+  readonly orbs: OrbApi;
   /** stop the world's clock and her controls (the pause screen) */
   setPaused(paused: boolean): void;
   setVolume(volume: number): void;
