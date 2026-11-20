@@ -18,7 +18,11 @@ const RETURN_CASES = [0, 3, 1] as const;
 const READING_LAMP = 0;
 const CEILING_LAMPS = [2, 3];
 const SHELVE_SECONDS = 0.9;
-const HELD_SCALE = 1.3;
+/**
+ * The shelf books are drawn a little large (0.3 m tall) so their spines read across the shop; in her hand that reads
+ * as a board, so a carried book shrinks to a real novel's size (about 21 × 14 cm).
+ */
+const HELD_SCALE = 0.72;
 const EMBER = 0xf2c46d;
 
 function signTexture(word: string): THREE.CanvasTexture {
@@ -170,7 +174,7 @@ export function buildClosingProps(group: THREE.Group, lamps: ShopLamp[]) {
         sign.rotation.x = Math.sin(signTurn.t * Math.PI * 3) * 0.12 * (1 - signTurn.t);
       } else sign.rotation.y = signTurn.to;
       for (const r of returned) {
-        // a carried book grows a little so its cover colour reads from the follow camera
+        // a carried book is a real book in her hand
         const size = r.mesh.scale.x + ((r.held ? HELD_SCALE : 1) - r.mesh.scale.x) * (1 - Math.exp(-dt * 8));
         r.mesh.scale.setScalar(size);
         if (r.held) {
