@@ -1,7 +1,8 @@
 /**
  * Ember orbs (SCOPE_PLAN §3): a ball of ember light sent from her hand on a soft arc. It is sampled finely along its
  * path and lands on the first thing it meets; every landing is told to whoever listens (missions) after the world's
- * own small reaction. The orbs, their trails and their flashes are three instanced meshes and one shared light.
+ * own small reaction. The orbs, their trails and their flashes are three instanced meshes. No light of its own: one
+ * more light in the scene is paid by every lit fragment, every frame, even when no orb flies.
  */
 import * as THREE from 'three/webgpu';
 import type { OrbApi, OrbHit, OrbTarget } from '@/game/EngineApi';
@@ -19,8 +20,6 @@ const FLASH_SECONDS = 0.7;
 
 export class EmberOrbs implements OrbApi {
   readonly group = new THREE.Group();
-  /** one warm light rides the newest orb, so it lights the ground it passes over */
-  readonly light = new THREE.PointLight(0xf2c46d, 0, 7);
   private readonly flights: Flight[] = [];
   private readonly flashes: Flash[] = [];
   private readonly handlers = new Set<(hit: OrbHit) => void>();
@@ -141,9 +140,5 @@ export class EmberOrbs implements OrbApi {
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
-    const newest = this.flights[this.flights.length - 1];
-    this.light.intensity = newest ? 3.2 : this.flashes.length ? 2.2 * (1 - (this.flashes[this.flashes.length - 1]!.t / FLASH_SECONDS)) : 0;
-    if (newest) this.light.position.copy(newest.at);
-    else if (this.flashes.length) this.light.position.copy(this.flashes[this.flashes.length - 1]!.at);
   }
 }

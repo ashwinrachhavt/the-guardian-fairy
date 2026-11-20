@@ -59,7 +59,7 @@ export class Powers {
 
   /** what the scene draws for the powers */
   get objects(): THREE.Object3D[] {
-    return [this.traces.group, this.orbs.group, this.orbs.light];
+    return [this.traces.group, this.orbs.group];
   }
 
   setStory(powers: StoryPowers) {
