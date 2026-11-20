@@ -57,7 +57,7 @@ async function listenPair(page: Page, name: string, stand: { x: number; z: numbe
 try {
   // the grove, before the transformation: a short, wavering reach
   let page = await open('grove');
-  const groveTrace = (await page.evaluate(() => window.__sage!.traces())).find((t) => t.id === 'grove-2')!;
+  const groveTrace = (await page.evaluate(() => window.__sage!.traces())).find((t) => t.id === 'grove-feather')!;
   const grove = besideTrace(groveTrace, Math.atan2(NOTE_PAGE_SPOTS[2]!.z - SITES.glassGrove.z, NOTE_PAGE_SPOTS[2]!.x - SITES.glassGrove.x) + 0.9);
   await listenPair(page, 'grove', grove.stand, grove.look);
 

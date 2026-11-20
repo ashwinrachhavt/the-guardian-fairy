@@ -215,14 +215,14 @@ try {
   await shot('5-transformed');
   await expectPowers('the river trial gives Listen, and only Listen', { listen: true, orb: false, levitate: false });
   if (await page.evaluate(() => window.__sage!.castOrb())) throw new Error('an orb was cast in the grove before its trial');
-  // Listen shows the trace by a glass tree when she is near it, and only while she listens
-  const groveTrace = (await page.evaluate(() => window.__sage!.traces())).find((t) => t.id === 'grove-0');
-  if (!groveTrace) throw new Error('the grove has no Listen trace by its first tree');
+  // Listen shows the trace under a thing on the grove floor when she is near it, and only while she listens
+  const groveTrace = (await page.evaluate(() => window.__sage!.traces())).find((t) => t.id === 'grove-stone');
+  if (!groveTrace) throw new Error('the river stone on the grove floor has no Listen trace');
   await page.evaluate(([x, z]) => window.__sage!.place(x + 2.5, z + 1.5, 0.8), [groveTrace.x, groveTrace.z] as const);
   await page.waitForTimeout(600);
   if (await page.evaluate(() => window.__sage!.traces().some((t) => t.revealed))) throw new Error('a trace shows without Listen');
   await page.keyboard.down('q');
-  await page.waitForFunction(() => window.__sage!.traces().some((t) => t.id === 'grove-0' && t.revealed), undefined, { timeout: 3000 }).catch(() => {
+  await page.waitForFunction(() => window.__sage!.traces().some((t) => t.id === 'grove-stone' && t.revealed), undefined, { timeout: 3000 }).catch(() => {
     throw new Error('holding Q does not reveal the trace beside her');
   });
   await shot('5a-listen');
