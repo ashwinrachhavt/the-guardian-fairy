@@ -116,7 +116,8 @@ try {
         const a = MEADOW_ANIMALS[target];
         const toCentre = { x: SITES.meadow.x - a.x, z: SITES.meadow.z - a.z };
         const len = Math.hypot(toCentre.x, toCentre.z);
-        const from = { x: a.x + (toCentre.x / len) * 5.5, z: a.z + (toCentre.z / len) * 5.5 };
+        // a little to one side, as a player aiming past her own shoulder would stand, so she does not hide it
+        const from = { x: a.x + (toCentre.x / len) * 5 - (toCentre.z / len) * 1.8, z: a.z + (toCentre.z / len) * 5 + (toCentre.x / len) * 1.8 };
         await place(page, from.x, from.z, facing(from.x, from.z, a.x, a.z));
         await page.waitForTimeout(1400);
         const lift = target === 'hummingbird' ? 1.4 : target === 'deer' ? 1.0 : 0.5;
@@ -125,6 +126,16 @@ try {
           await page.waitForTimeout(220);
           await shot(page, reactDir, `${target}-${i}`);
         }
+        // the same reaction again, seen from beside the animal
+        await page.waitForTimeout(1500);
+        const g = await ground(page, a.x, a.z);
+        await pose(page, [a.x + (toCentre.x / len) * 2.6 + (toCentre.z / len) * 1.6, g + 1.4, a.z + (toCentre.z / len) * 2.6 - (toCentre.x / len) * 1.6], [a.x, g + (target === 'hummingbird' ? 1.3 : 0.5), a.z]);
+        await page.evaluate(([x, z, l]) => window.__sage!.castOrbToward(x, window.__sage!.groundAt(x, z) + l, z), [a.x, a.z, lift] as const);
+        for (let i = 0; i < 5; i++) {
+          await page.waitForTimeout(200);
+          await shot(page, reactDir, `${target}-side-${i}`);
+        }
+        await page.evaluate(() => window.__sage!.cameraFollow());
         const hit = await page.evaluate(() => window.__sage!.lastOrbHit());
         console.log(target, 'hit', JSON.stringify(hit), 'misses', (await page.evaluate(() => window.__story!().voices?.misses)));
         await page.waitForTimeout(1500);
@@ -201,7 +212,7 @@ try {
       else {
         await page.waitForTimeout(2500);
         bird = (await page.evaluate(() => window.__sage!.state().chickadee))!;
-        await pose(page, [bird[0]! + 2.5, bird[1]! + 1.3, bird[2]! + 2], [bird[0]!, bird[1]! + 0.1, bird[2]!]);
+        await pose(page, [bird[0]! + 3, bird[1]! + 4, bird[2]! + 3], [bird[0]!, bird[1]!, bird[2]!]);
         await page.waitForTimeout(300);
         await shot(page, dir, 'a-pre-orb');
         const g = await ground(page, bird[0]! + 1, bird[2]!);
@@ -213,7 +224,7 @@ try {
           fled = Math.max(fled, Math.hypot(now[0]! - bird[0]!, now[2]! - bird[2]!));
           await shot(page, dir, `b-post-orb-${i}`);
         }
-        console.log(`chickadee moved ${fled.toFixed(2)} m after the orb (guiding: it should hold its perch)`);
+        console.log(`chickadee moved ${fled.toFixed(2)} m after the orb (guiding: it should hold its perch); orb hit ${JSON.stringify(await page.evaluate(() => window.__sage!.lastOrbHit()))} bird at ${bird.map((v) => v.toFixed(1)).join(',')}`);
       }
     }
   }
