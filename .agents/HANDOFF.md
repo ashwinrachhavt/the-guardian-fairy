@@ -1,7 +1,44 @@
 # Handoff
 
-**Last updated:** 2026-11-18 (reconciliation with the author; films updated).
-**State:** on branch `feat/p10-valley-map`, pushed 2026-11-17 (not merged). Preview: https://the-guardian-fairy-luldz09h2-ashwinrachhaunar-9455.vercel.app (Vercel login needed). Production is still the older build. `pnpm check` passes (80 tests, 1 release-gate test skipped) and `pnpm playthrough` passes (27 checks, run with `BASE_URL=http://localhost:3110`: port 3100 was held by Docker on the author's machine, so `.claude/launch.json` has a second entry `game-3110`).
+**Last updated:** 2026-11-19 (scope grill; powers, world missions and free roam built by six helpers).
+**State:** branch `feat/p10-valley-map` at 8d7ac9f; pushed up to db83808 only, so the work below is local. Production is still the older build. `pnpm check` passes (191 tests, 1 skipped). Helper D's full `pnpm playthrough` passed, from the bookstore through to the end of free roam, on the final combined code. Port 3100 may be held by Docker; helpers used 3121 to 3126.
+
+## 2026-11-19: scope plan and the powers (read `specs/SCOPE_PLAN.md` first)
+
+**Agreed with the author:** decisions E20 to E24. Sage earns a power at each trial and needs it in the next chapter; she starts missions herself; hard means thinking, never reflexes; levitation, not flight; free roam after the credits with 20 mushrooms and 20 stones; no retention mechanics in the gift. The gift studio idea is parked in `docs/ideas/gift-studio-brief.md`. Film guidance for ChatGPT (fewer, longer takes chained on shared frames) is in `prompts/chatgpt-film-context-v3.md`.
+
+**Built and merged today:**
+- **Movement and levitation** (`engine/player/movement.ts`, `floatPose.ts`, `CameraRig`): five explicit states; hold Space in the air to rise to the ceiling (4 m, 8 m after dawn), release to glide. She floats upright with her legs trailing, and the camera pulls back about 1 m. The mist wall, trunks and thickets still block her at any height.
+- **Powers** (`engine/powers/*`, `game/story/powers.ts`, save v6): Listen (hold Q; ember traces within 6 m, or 18 m after the transformation), ember orb (click; `api.orbs.onHit`), levitation. Earned at the river, the grove and the transformation. Shaders compile behind the loading screen.
+- **River:** word-stones go in verse order. The bank stones are laid 4 to 9 m from the bend (`WORD_STONE_*` in `layout.ts`). The on-foot bot takes 106 s including the arrival.
+- **Grove:** no riddle cards remain. Each tree says its riddle in the world, and she carries the right object to it (`game/groveObjects.ts`). Listen traces sit under each object.
+- **Meadow:** catch a voice with E and send it home on an orb; Listen shows marks toward each owner (`game/meadowVoices.ts`).
+- **Keeper:** signs only count once seen under Listen; two dark stretches need an orb's light; the den sits on a ledge about 3.1 m up, reached only by levitating (`denLedge.ts`); six jars are broken by orb (`game/keeperTrail.ts`). Shared hint ladder in `game/hints.ts` (60 / 90 / 120 s).
+- **Free roam** (`game/wander.ts`, `wanderFinds.ts`, `engine/fx/Finds.ts`, save v7): "Keep wandering" on the credits; 20 mushrooms (glow under Listen), 20 stones (7 on high rocks, reached by levitating); the fairy ring at the sitting rock (river bend clearing) and the cairn at the falls plunge pool; counts on the map.
+- **Orb reactions everywhere:** thicket petals, leaves from healed trees, and the chickadee flits off.
+- The held book is at real size (`HELD_SCALE` 0.72).
+
+**Open for the author:**
+- Wording to teach Q and click; on-screen names for the orb and levitation.
+- The weak riddles: echo → feather, footsteps → frond.
+- All new lines are draft: `content/objectives.ts`, `content/wander.ts`, `OBJECT_NAMES`.
+- A line at the fairy ring or cairn, or none.
+- **Canon check:** the den is now on an open ledge beside the falls, not a cave behind it.
+
+**Known gaps (Nov 21 polish):**
+- The den ledge reads as one big flat blue slab.
+- The raven's wrong-voice reaction is too small to read.
+- The wisp's glow tints her hair pink at the shoulder.
+- The Listen thread is dotted, not continuous.
+- The chickadee flits off during the meadow puzzle.
+- Thickets throw pink petals in the Hollow.
+- Leaves are ovals.
+- The low tier was already slightly over budget at the ending (meadow 221 draws).
+- B measured p95 at about 33 ms headless under shared GPU load: needs a headed run on the Mac and in Safari.
+- No critic pass yet.
+- The false trail (a Could) is not done.
+
+**Exact next step:** push, deploy a preview, have the author play it. Then the Nov 21 day from SCOPE_PLAN §8: the polish list above, a headed fps check in Chrome and Safari plus the low tier, and a critic pass. **Run browser jobs one at a time:** three headless Chromes at once overheated the author's Mac.
 
 ## 2026-11-18: reconciliation with the author (what was wanted against what is built)
 
