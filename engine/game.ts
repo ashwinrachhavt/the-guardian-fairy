@@ -38,6 +38,7 @@ import { Animals } from './actors/Animals';
 import { Den } from './actors/Den';
 import { VoiceWisps } from './fx/VoiceWisps';
 import { buildDenLedge } from './world/valley/denLedge';
+import { ledgeDressing } from './world/valley/ledgeDressing';
 import { glowBall } from './powers/glow';
 import { listenReach, traceGlow } from './powers/rules';
 import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
@@ -208,7 +209,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const world = new WorldState();
   world.setLook(params.look);
   const [valley, character, clipInfo] = await Promise.all([
-    buildValley(assets, knobs, world, perchRocks()),
+    buildValley(assets, knobs, world, [...perchRocks(), ...ledgeDressing()]),
     assets.loadGLTF('/assets/character/sage.glb'),
     fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);

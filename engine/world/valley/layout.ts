@@ -103,6 +103,31 @@ export function denLedgeDistance(x: number, z: number): number {
   return box - (Math.sin(a * 5 + 0.6) * 0.42 + Math.sin(a * 11 + 2.1) * 0.2 + Math.sin(a * 19 + 0.9) * 0.08);
 }
 
+/**
+ * The keeper's hoard lies in heaps, not strewn: against the stones at the back of the ledge and close at his sides,
+ * clear of where she sits with him. `dx`/`dz` from DEN, `jars` in each; `stone` heaps lean on a boulder behind them.
+ */
+export const HOARD_HEAPS: readonly { dx: number; dz: number; jars: number; stone: boolean }[] = [
+  { dx: -2.5, dz: -3.3, jars: 22, stone: true },
+  { dx: 1.1, dz: -4.1, jars: 22, stone: true },
+  { dx: 3.1, dz: -2.4, jars: 16, stone: true },
+  { dx: -3.3, dz: 0.7, jars: 16, stone: false },
+  { dx: -1.3, dz: 1.3, jars: 14, stone: false },
+  { dx: 1.7, dz: -0.3, jars: 12, stone: false },
+];
+
+/** how far from the ledge's middle its edge lies along `angle` (radians from +x toward +z), found by halving (m) */
+export function ledgeRimRadius(angle: number): number {
+  let lo = 0;
+  let hi = 14;
+  for (let i = 0; i < 30; i++) {
+    const r = (lo + hi) / 2;
+    if (denLedgeDistance(DEN_LEDGE.x + Math.cos(angle) * r, DEN_LEDGE.z + Math.sin(angle) * r) < 0) lo = r;
+    else hi = r;
+  }
+  return lo;
+}
+
 /** on the ledge, or within `pad` metres of its edge */
 export const onDenLedge = (x: number, z: number, pad = 0) => denLedgeDistance(x, z) < pad;
 
@@ -181,8 +206,8 @@ export type PlacementKind =
   | 'dandelion' | 'periwinkle' | 'nettle' | 'seedling' | 'sapling' | 'boulder' | 'brokenLog' | 'rottedStump' | 'branch'
   // the low leaf cover of the forest floor (made in flora.ts, not scanned)
   | 'carpet';
-/** girth widens a trunk without making the tree taller (1 = as baked) */
-export type Placement = { kind: PlacementKind; variant: number; x: number; z: number; rotY: number; scale: number; girth?: number };
+/** girth widens a trunk without making the tree taller (1 = as baked); lift raises it off the ground, onto a ledge (m) */
+export type Placement = { kind: PlacementKind; variant: number; x: number; z: number; rotY: number; scale: number; girth?: number; lift?: number };
 
 /** deterministic scatter: every placement rule for the valley in one place */
 export function scatterValley(density = 1, seed = 42): Placement[] {

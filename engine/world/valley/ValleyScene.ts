@@ -145,7 +145,7 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
     const s = p.scale;
     const xz = s * stretch * (p.girth ?? 1);
     return new THREE.Matrix4().compose(
-      new THREE.Vector3(p.x, heightfield.heightAt(p.x, p.z) - sink, p.z),
+      new THREE.Vector3(p.x, heightfield.heightAt(p.x, p.z) - sink + (p.lift ?? 0), p.z),
       new THREE.Quaternion().setFromAxisAngle(UP, p.rotY),
       new THREE.Vector3(xz, s, xz),
     );
@@ -203,7 +203,7 @@ export async function buildValley(assets: Assets, knobs: Knobs, world: WorldStat
       if (kind === 'boulder') for (const p of mine) boulders.push({ x: p.x, z: p.z, r: 1.1 * p.scale });
       if (asset.solid) {
         const top = topMap(part.geometry);
-        for (const p of mine) standables.push({ x: p.x, z: p.z, baseY: heightfield.heightAt(p.x, p.z) - sink(p), rotY: p.rotY, scaleXZ: p.scale * asset.scale, scaleY: p.scale * asset.scale, map: top });
+        for (const p of mine) standables.push({ x: p.x, z: p.z, baseY: heightfield.heightAt(p.x, p.z) - sink(p) + (p.lift ?? 0), rotY: p.rotY, scaleXZ: p.scale * asset.scale, scaleY: p.scale * asset.scale, map: top });
       }
       const far = farOf(part, vi);
       // a set whose far model is one shared plant draws it once for the whole kind (below), not once per variant

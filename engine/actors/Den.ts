@@ -7,8 +7,35 @@ import * as THREE from 'three/webgpu';
 import { attribute, dot, float, hash, instanceIndex, mix, normalView, positionView, pow, saturate, sin, smoothstep, texture, time, uniform, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../core/random';
-import { DEN } from '../world/valley/layout';
+import { DEN, HOARD_HEAPS } from '../world/valley/layout';
 import type { Vec3Node } from '../core/tsl';
+
+/**
+ * Where each jar stands: heap by heap (HOARD_HEAPS), spiralling out from the middle of the heap, the middle ones a tier
+ * or two up on the others; the rest stray a little way from him. Shuffled so both kinds of light mix in every heap.
+ */
+function hoardSpots(rand: () => number): { x: number; z: number; tier: number }[] {
+  const spots: { x: number; z: number; tier: number }[] = [];
+  for (const heap of HOARD_HEAPS) {
+    for (let k = 0; k < heap.jars; k++) {
+      const r = 0.2 * Math.sqrt(k + 0.4) + rand() * 0.05;
+      const a = k * 2.4 + rand() * 0.3;
+      // a heap against a stone is pushed up against it: its jars lie on the side away from the stone
+      const back = heap.stone ? 0.35 : 0;
+      spots.push({ x: DEN.x + heap.dx + Math.cos(a) * r, z: DEN.z + heap.dz + back + Math.sin(a) * r, tier: k < 2 ? 2 : k < 7 ? 1 : 0 });
+    }
+  }
+  while (spots.length < JARS) {
+    const a = rand() * Math.PI * 2;
+    const r = 1.7 + rand() * 1.6;
+    spots.push({ x: DEN.x + Math.cos(a) * r, z: DEN.z + Math.sin(a) * r * 0.8 - 0.5, tier: 0 });
+  }
+  for (let i = spots.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [spots[i], spots[j]] = [spots[j]!, spots[i]!];
+  }
+  return spots;
+}
 
 export type KeeperPose = 'hunched' | 'turned' | 'open';
 const JARS = 110;
@@ -99,8 +126,9 @@ export class Den {
     keeper.add(torso, shoulders, this.head);
     this.group.add(keeper);
 
-    // the hoard: jars and shards around him, more of them close in
+    // the hoard: jars heaped against the stones behind him and at his sides, the last few strayed between
     const rand = mulberry32(17);
+    const spots = hoardSpots(rand);
     const geo = jarGeometry();
     const ember = vec3(0.95, 0.77, 0.43);
     const rhodo = vec3(0.85, 0.55, 0.69);
@@ -110,13 +138,9 @@ export class Den {
       const q = new THREE.Quaternion();
       const euler = new THREE.Euler();
       for (let i = 0; i < count; i++) {
-        const a = rand() * Math.PI * 2;
-        // close in around him: the hoard stays on the ledge
-        const r = 1.6 + rand() * rand() * 2.8;
-        const x = DEN.x + Math.cos(a) * r;
-        const z = DEN.z + Math.sin(a) * r * 0.8 + 1.5;
-        const stack = rand() < 0.25 ? 0.26 : 0;
-        const s = 0.7 + rand() * 1.1;
+        const { x, z, tier } = spots.shift()!;
+        const s = 0.7 + rand() * 0.9;
+        const stack = tier * 0.24;
         // a few lie on their sides, the rest stand with a little lean
         const lying = rand() < 0.14;
         if (lying) euler.set(0, rand() * Math.PI * 2, (rand() < 0.5 ? 1 : -1) * (Math.PI / 2 + (rand() - 0.5) * 0.3), 'YXZ');
