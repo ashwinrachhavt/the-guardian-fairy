@@ -27,7 +27,9 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
   const atTheBend = (z: number) => Math.abs(z - SITES.riverBend.z) < 9;
 
   // cobbles in drifts at the waterline, half in the water and half on the wet bank
-  for (let i = 0; i < count(180); i++) {
+  // (none on the low tier: far off, a few hundred small stones are triangles it cannot spare)
+  const cobbleDrifts = density < 0.6 ? 0 : count(180);
+  for (let i = 0; i < cobbleDrifts; i++) {
     const z0 = alongCreek();
     const s0 = side();
     const stones = 3 + Math.floor(rand() * 5);
