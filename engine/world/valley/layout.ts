@@ -39,6 +39,16 @@ export const NOTE_PAGE_SPOTS: readonly { x: number; z: number }[] = [
   [-9, 9], [8, 12], [13, -3], [2, -13], [-12, -6],
 ].map(([dx, dz]) => ({ x: SITES.glassGrove.x + dx!, z: SITES.glassGrove.z + dz! }));
 
+/**
+ * Where the river's five word-stones lie, in the order of its verse: [metres along the valley from the bend (+ = back
+ * toward the trailhead), metres out from the creek on the trail's side]. She carries each one back to the stepping
+ * stones at the bend before she fetches the next, so the walk is a fan of short trips that alternate upstream and
+ * downstream, each a little further than the last. The fourth lies tucked low by the water below the bend, the one
+ * she has to look for. The scatter keeps every one of them clear of trunks, thickets and boulders.
+ */
+export const WORD_STONE_OFFSETS: readonly (readonly [number, number])[] = [[5.5, 6.5], [-4.5, 5], [9, 6.8], [-8.5, 4.2], [12.5, 5.5]];
+export const WORD_STONE_SPOTS: readonly { x: number; z: number }[] = WORD_STONE_OFFSETS.map(([along, out]) => ({ x: creekX(SITES.riverBend.z + along) + out, z: SITES.riverBend.z + along }));
+
 /** where the four animals of Chapter 3 wait around the meadow */
 export const MEADOW_ANIMALS = {
   deer: { x: SITES.meadow.x - 7, z: SITES.meadow.z - 5 },
@@ -280,8 +290,19 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
   const canopy = buildCanopy(out);
   scatterSecondSet(out, density, seed, blocked, canopy);
   scatterFloor(out, density, seed, blocked, canopy);
-  return out;
+  // cleared last, so the random streams above are untouched and the rest of the valley stays where it was
+  return out.filter((p) => !hidesWordStone(p));
 }
+
+/** how far each kind keeps from a word-stone: solid or concealing things far enough to leave it on open bank */
+const WORD_STONE_CLEARANCE: Partial<Record<PlacementKind, number>> = {
+  rhodo: 3.6, poplar: 2.6, birch: 2.6, hemlock: 3, rock: 1.6, boulder: 2.4, log: 2.6, brokenLog: 2.8, stump: 1.6, rottedStump: 1.8,
+  sapling: 1.6, nettle: 1.2, fern: 0.9, seedling: 0.8, branch: 1.2,
+};
+const hidesWordStone = (p: Placement) => {
+  const reach = WORD_STONE_CLEARANCE[p.kind];
+  return reach !== undefined && WORD_STONE_SPOTS.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < reach * Math.max(1, p.scale));
+};
 
 /** canopy cover below which a patch of floor counts as sunny: flowers gather there */
 const SUNNY = 0.5;

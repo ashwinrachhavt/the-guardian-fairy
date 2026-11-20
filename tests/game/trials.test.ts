@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GROVE_RIDDLES, RIVER_VERSE } from '@/content/trials';
 import { initialState, NOTE_PAGE_COUNT, WORD_STONE_COUNT } from '@/game/story/state';
 import { trialsPassed } from '@/game/trials';
-import { creekX, NOTE_PAGE_SPOTS, SITES } from '@/engine/world/valley/layout';
+import { creekX, NOTE_PAGE_SPOTS, scatterValley, SITES, trailDistance } from '@/engine/world/valley/layout';
 import { GROVE_OBJECT_KINDS } from '@/engine/fx/GroveObjects';
 import { givenSpot, GROVE_ANSWERS, GROVE_OBJECT_SPOTS, objectsLying, offerToTree, treesAsking } from '@/game/groveObjects';
 import { mistFrontFor } from '@/game/Director';
@@ -78,6 +78,33 @@ describe('the three trials', () => {
     }
     // she sets them down from her own bank
     expect(STEPPING_STAND.x - creekX(STEPPING_STAND.z)).toBeGreaterThan(3);
+  });
+
+  it('makes fetching the words in verse order a short walk that turns about, not a zig-zag down the bank', () => {
+    const trip = (s: { x: number; z: number }) => 2 * Math.hypot(s.x - STEPPING_STAND.x, s.z - STEPPING_STAND.z);
+    const walk = WORD_STONE_SPOTS.reduce((sum, s) => sum + trip(s), 0);
+    expect(walk).toBeLessThan(90);
+    // each trip a little longer than the one before, so she learns the bank as she goes
+    const trips = WORD_STONE_SPOTS.map(trip);
+    for (let i = 1; i < trips.length; i++) expect(trips[i]!).toBeGreaterThan(trips[i - 1]! - 1);
+    // not a straight line: the stones lie both upstream and downstream of where she sets them down
+    const sides = new Set(WORD_STONE_SPOTS.map((s) => Math.sign(s.z - STEPPING_STAND.z)));
+    expect(sides.size).toBe(2);
+  });
+
+  it('keeps every word-stone on open bank at every quality tier: no thicket, trunk or boulder over it, and off the trail', () => {
+    for (const density of [1, 0.7, 0.45]) {
+      const placed = scatterValley(density);
+      for (const spot of WORD_STONE_SPOTS) {
+        const nearest = (kinds: string[]) => Math.min(...placed.filter((p) => kinds.includes(p.kind)).map((p) => Math.hypot(p.x - spot.x, p.z - spot.z)));
+        expect(nearest(['rhodo'])).toBeGreaterThan(3.5);
+        expect(nearest(['poplar', 'birch', 'hemlock'])).toBeGreaterThan(2.5);
+        expect(nearest(['boulder', 'log', 'brokenLog'])).toBeGreaterThan(2.3);
+        expect(trailDistance(spot.x, spot.z)).toBeGreaterThan(1.8);
+        // near enough the trail to be seen from it
+        expect(trailDistance(spot.x, spot.z)).toBeLessThan(8);
+      }
+    }
   });
 
   it('counts the stones still on the bank: not the set ones, not the one in her hands', () => {

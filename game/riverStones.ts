@@ -5,19 +5,14 @@
  */
 import { OBJECTIVES } from '@/content/objectives';
 import { RIVER_VERSE } from '@/content/trials';
-import { creekX, SITES } from '@/engine/world/valley/layout';
+import { creekX, SITES, WORD_STONE_SPOTS } from '@/engine/world/valley/layout';
 import type { EngineApi, WordStoneLayout, WordStonesLaid, Zone } from './EngineApi';
 import { nextWordStone } from './story/reducer';
 import { WORD_STONE_COUNT, type StoryEvent, type StoryState } from './story/state';
 
 const BEND_Z = SITES.riverBend.z;
-/**
- * Where the stones lie: the trail side of the creek, upstream and downstream of the bend, each in sight of the last or
- * of the bend itself. [metres along the valley from the bend (+ = back toward the trailhead), metres from the creek].
- * The engine moves a stone to the nearest clear ground if a rock or a trunk has landed on its spot.
- */
-const STONE_OFFSETS: readonly (readonly [number, number])[] = [[13, 5.5], [-9, 4.5], [20, 6.5], [6.5, 4.2], [-16, 5]];
-export const WORD_STONE_SPOTS: readonly { x: number; z: number }[] = STONE_OFFSETS.map(([along, out]) => ({ x: creekX(BEND_Z + along) + out, z: BEND_Z + along }));
+/** where the stones lie (the layout keeps the scatter off them); the engine moves one to the nearest clear ground if need be */
+export { WORD_STONE_SPOTS };
 /**
  * The stepping stones: a line slanting out across the still water at the bend, the first word nearest her bank. The
  * slant keeps every stone in view from where she stands to set one down.
