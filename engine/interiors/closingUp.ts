@@ -18,6 +18,11 @@ const RETURN_CASES = [0, 3, 1] as const;
 const READING_LAMP = 0;
 const CEILING_LAMPS = [2, 3];
 const SHELVE_SECONDS = 0.9;
+/**
+ * The shelf books are drawn a little large (0.3 m tall) so their spines read across the shop; in her hand that reads
+ * as a board, so a carried book shrinks to a real novel's size (about 21 × 14 cm).
+ */
+const HELD_SCALE = 0.72;
 const EMBER = 0xf2c46d;
 
 function signTexture(word: string): THREE.CanvasTexture {
@@ -130,7 +135,8 @@ export function buildClosingProps(group: THREE.Group, lamps: ShopLamp[]) {
       }
       if (task === 'lights') toggle.position.y = sw.y - 0.015;
     },
-    highlight(next: ShopTarget | null) {
+    /** lights the next thing and returns where it is, in room coordinates, for the camera to keep in view */
+    highlight(next: ShopTarget | null): { x: number; z: number } | null {
       target = next;
       const at = (() => {
         if (!next) return null;
@@ -154,6 +160,7 @@ export function buildClosingProps(group: THREE.Group, lamps: ShopLamp[]) {
         // just in front of the back panel, behind where the spine will sit
         gapGlow.translateZ(-0.09);
       }
+      return at ? { x: at.x, z: at.z } : null;
     },
     update(dt: number, time: number, hand: Hand) {
       const pulse = 0.5 + 0.5 * Math.sin(time * 2.4);
@@ -167,11 +174,14 @@ export function buildClosingProps(group: THREE.Group, lamps: ShopLamp[]) {
         sign.rotation.x = Math.sin(signTurn.t * Math.PI * 3) * 0.12 * (1 - signTurn.t);
       } else sign.rotation.y = signTurn.to;
       for (const r of returned) {
+        // a carried book is a real book in her hand
+        const size = r.mesh.scale.x + ((r.held ? HELD_SCALE : 1) - r.mesh.scale.x) * (1 - Math.exp(-dt * 8));
+        r.mesh.scale.setScalar(size);
         if (r.held) {
-          // held against her front at waist height, spine out to the side
-          local.set(hand.x - ORIGIN.x + Math.sin(hand.heading) * 0.3, hand.y - ORIGIN.y + 1.0, hand.z - ORIGIN.z + Math.cos(hand.heading) * 0.3);
+          // in her right palm
+          local.set(hand.x - ORIGIN.x, hand.y - ORIGIN.y, hand.z - ORIGIN.z);
           r.mesh.position.lerp(local, 1 - Math.exp(-dt * 14));
-          r.mesh.rotation.set(0, hand.heading + Math.PI / 2, 0.15);
+          r.mesh.rotation.set(0, hand.heading + Math.PI, 0.2);
           continue;
         }
         if (!r.moving || r.t >= 1) continue;

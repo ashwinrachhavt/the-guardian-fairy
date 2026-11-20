@@ -1,6 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "game", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev"], "port": 3100 }
+    { "name": "game", "runtimeExecutable": "pnpm", "runtimeArgs": ["dev"], "port": 3100 },
+    { "name": "game-3110", "runtimeExecutable": "pnpm", "runtimeArgs": ["exec", "next", "dev", "--turbopack", "-p", "3110"], "port": 3110 }
   ]
 }

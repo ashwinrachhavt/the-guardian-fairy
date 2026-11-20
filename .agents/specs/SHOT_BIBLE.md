@@ -12,7 +12,8 @@ Every film shot, with its approved references, reproducible camera and continuit
 | Sage | Character sheets in `references/character/` plus in-engine renders (`pnpm character-shots`) | Attach the sheet for the outfit to every generation | A prompt-only Sage; a real photo |
 | Kitchen (night film) | One approved **kitchen master** staged in Intangible | Built in Intangible's Build mode (free), cameras saved by name, 1K stills | Re-describing the kitchen per shot |
 | Car interior (drive) | One approved **car master** still | Intangible stage or one approved image | A new car per clip |
-| Granny | Petals and ember light only, from the in-engine `grannyAppear` figure | In-engine plate, optionally restyled | A face, hands or body |
+| Granny, in the forest and the dream | Petals and ember light only, from the in-engine `grannyAppear` figure | In-engine plate, optionally restyled | A face, hands or body |
+| Granny, as she was | A still photograph only: the framed portrait in the kitchen (author's film shot B04, 2026-11-17). It never moves or comes to life. Her look follows the author's Granny sheet (grey-streaked curls, wire glasses, green embroidered cardigan, book locket) | Generated with the Granny sheet as the reference | Granny alive in a scene; a moving or speaking portrait |
 
 **Outfit sheets:**
 

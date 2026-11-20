@@ -3,9 +3,13 @@
  * `forceWebGL` makes the fallback testable. Pattern follows Island's core/Engine.ts (MIT).
  */
 import * as THREE from 'three/webgpu';
-import { pass } from 'three/tsl';
+import { mix, pass, renderOutput, screenUV, smoothstep, vec4 } from 'three/tsl';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { graded } from './grade';
+import { VIEW } from './view';
 import type { Knobs } from './quality';
+import type { Vec3Node } from './tsl';
 
 export type Updater = (dt: number, elapsed: number) => void;
 
@@ -29,6 +33,7 @@ export class Engine {
   private readonly updaters: Updater[] = [];
   private readonly frameMs: number[] = [];
   private readonly resizeObserver: ResizeObserver;
+  private readonly lookDirection = new THREE.Vector3();
   private lastTime = -1;
   elapsed = 0;
   frames = 0;
@@ -52,7 +57,26 @@ export class Engine {
     this.pipeline = new THREE.RenderPipeline(renderer);
     const scenePass = pass(this.scene, this.camera);
     const color = scenePass.getTextureNode('output');
-    this.pipeline.outputNode = knobs.bloom ? color.add(bloom(color, 0.18, 0.35, 0.9)) : color;
+    let image: THREE.Node = color;
+    if (knobs.ao) {
+      // occlusion from the scene's own depth (no second geometry pass): it settles plants and stones onto the ground
+      const occlusion = ao(scenePass.getTextureNode('depth'), null as unknown as THREE.Node, this.camera); // the types omit the documented null: normals come from depth
+      occlusion.resolutionScale = 0.5;
+      occlusion.radius.value = 0.55;
+      occlusion.distanceExponent.value = 1.4;
+      // occlusion belongs in the shade: on bright mist and sky it only shows as grain
+      const brightness = color.r.mul(0.3).add(color.g.mul(0.59)).add(color.b.mul(0.11));
+      image = color.mul(mix(1, occlusion.getTextureNode().r, smoothstep(1.1, 0.35, brightness).mul(0.8)));
+    }
+    const hdr = image as typeof color;
+    const lit = knobs.bloom ? hdr.add(bloom(hdr, 0.18, 0.35, 0.9)) : hdr;
+    // a lens's soft falloff toward the corners
+    const vignette = smoothstep(0.92, 0.38, screenUV.sub(0.5).length());
+    // tone mapping and the display transfer happen here and not after the chain, so the grade works on the picture
+    // as it will be seen; it is a few instructions in this same pass, on every tier
+    this.pipeline.outputColorTransform = false;
+    const display = renderOutput(lit.mul(mix(0.78, 1, vignette)));
+    this.pipeline.outputNode = vec4(graded(display.rgb as unknown as Vec3Node), display.a);
 
     this.resizeObserver = new ResizeObserver(() => this.resize());
     this.resizeObserver.observe(container);
@@ -74,6 +98,11 @@ export class Engine {
     this.updaters.push(fn);
   }
 
+  /** draw one frame through the whole chain without running the world: builds every pipeline that frame needs */
+  renderOnce() {
+    this.pipeline.render();
+  }
+
   start() {
     void this.renderer.setAnimationLoop((now: number) => this.frame(now));
   }
@@ -86,6 +115,7 @@ export class Engine {
     if (!this.frozen) this.elapsed += dt;
     const t0 = performance.now();
     for (const fn of this.updaters) fn(this.frozen ? 0 : dt, this.elapsed);
+    VIEW.pitch = Math.asin(THREE.MathUtils.clamp(this.camera.getWorldDirection(this.lookDirection).y, -1, 1));
     this.pipeline.render();
     this.frames++;
     this.frameMs.push(rawDt * 1000);

@@ -1,0 +1,18 @@
+.verse { font-family: var(--font-display), Georgia, serif; font-size: clamp(1.35rem, 2.4vw, 1.9rem); line-height: 1.9; text-align: center; }
+.verse p { margin: 0; }
+/* the verse over the world while she carries its words home: a slip of parchment, nothing to press */
+.standing { position: absolute; z-index: 3; left: 50%; top: 5.6rem; transform: translateX(-50%); width: max-content; max-width: 92vw; padding: 1rem 2.2rem 1.1rem; color: var(--moss-900); background: radial-gradient(ellipse at 30% 20%, rgb(255 251 238 / 0.9), transparent 60%), var(--parchment-50); border-radius: 6px; box-shadow: 0 18px 60px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(75 55 38 / 0.35); font-size: clamp(1.15rem, 1.9vw, 1.55rem); line-height: 1.75; pointer-events: none; }
+.fading { animation: standing 6500ms var(--ease-out) both; }
+.held { animation: held 500ms var(--ease-out) both; }
+/* every word is home: the page takes on the ember of her own light */
+.whole { box-shadow: 0 0 70px rgb(242 196 109 / 0.55), inset 0 0 0 1px rgb(201 143 42 / 0.6); }
+.gap { display: inline-block; min-width: 4.6rem; margin: 0 0.3rem; padding: 0 0.5rem; border-bottom: 2px dashed rgb(75 55 38 / 0.5); }
+.filled { font-family: var(--font-hand), cursive; font-size: 1.15em; border-bottom-style: solid; border-bottom-color: var(--moss-600); }
+.arriving { animation: arriving 1800ms var(--ease-out) both; }
+/* where the song breaks off: the gap the next word fills */
+.waiting { border-bottom: 2px solid #c98f2a; background: linear-gradient(to top, rgb(242 196 109 / 0.45), transparent 75%); animation: waiting 2400ms ease-in-out infinite; }
+@keyframes standing { 0% { opacity: 0; } 8% { opacity: 1; } 86% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes held { from { opacity: 0; } }
+@keyframes arriving { from { color: #c98f2a; text-shadow: 0 0 18px rgb(242 196 109 / 0.9); opacity: 0; } 35% { opacity: 1; } to { color: var(--moss-900); text-shadow: none; } }
+@keyframes waiting { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .waiting { animation: none; } }

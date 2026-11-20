@@ -3,6 +3,8 @@
 > A girl inherits the responsibility of remembering a world that is forgetting itself.
 
 **Owner:** the author. **Status:** approved 2026-11-16. **Ship:** freeze Nov 22, gift Nov 24, 2026.
+**Changed 2026-11-18, not yet folded into the sections below (DECISIONS E16 to E19, V1a win where they differ):** forest play comes first and the opening is frozen as it is; the Dream film is made by the author with ChatGPT (shots D00 to D08); the river and grove trials become world missions with carried objects, not screen cards; the arrival is about two minutes before the Hollowing is revealed and each level opens as a moment; a fourth film plays in the meadow before the transformation; the look is a storybook-ideal Smokies.
+
 Core document, loaded every session. Decision IDs in brackets (e.g. [S5]) point to `specs/DECISIONS.md`, the source of truth when anything here is unclear.
 
 ---
@@ -46,7 +48,7 @@ The author writes a separate ~5,000-word short story, delivered alongside the ga
 
 **Boundaries:**
 - No Cherokee names or lore [S15].
-- No realistic Granny face.
+- Granny is seen as she was only in **a photograph** (the framed portrait in the kitchen film) [S14]. As a presence in the forest she has no face: she is petals and light.
 - The illness is never named.
 
 ## 4. Experience flow
@@ -76,7 +78,7 @@ Videos are skippable after the first viewing and replayable from the menu.
   4. Open the donation box.
   5. Recognize Granny's book.
   6. Pick it up, which fades into the night film.
-- **Controls taught:** move, look, interact (E), jump (Space). Jumping is a hop for joy: it never lifts Sage over a gate or onto anything (author, 2026-11-17).
+- **Controls taught:** move, look, interact (E), jump (Space). Jumping is a hop: trunks and thickets stay walls at any height, so it never lifts Sage over a gate, but rocks, logs and stumps are solid and she can jump up onto them (author, 2026-11-17, evening).
 - **Outfit:** pink-and-cream knit cardigan, pale pink top, jeans, cream sneakers [V3].
 
 ### 5.2 Films (video)
@@ -94,7 +96,7 @@ Generated with free credits and played full-screen with letterboxing, subtitles 
   Trails connect the sites, and side spots hold small secrets: a sitting rock, a skipping-stone pool, a rhododendron tunnel, a lookout.
 - **Soft gating:** the story opens areas in order through fallen logs, deep water, thickets that part, and the chickadee leading the way. There are no invisible walls in the middle of open ground. The valley edges are steep slopes and dense rhododendron.
 - **Free verbs** (Michi-Neko-style "small joys"): sit, skip stones at the pool, open the journal, whistle for the chickadee. None of these are required.
-- **HUD:** minimal. A place name fades in when entering a site, interaction prompts appear only near targets, and there's a subtle top compass with a chickadee marker. Esc pauses.
+- **HUD:** minimal. A place name fades in when entering a site, interaction prompts appear only near targets, and there's a subtle top compass with a chickadee marker. Esc pauses. **M opens the valley map** (author, 2026-11-17): the whole valley drawn from the world's own layout, places named as the story reaches them, the rest under mist, healed ground in colour. Choosing a place she has reached takes her there.
 
 ### 5.4 Chapter 1: The River Bend (morning mist → overcast)
 
@@ -102,14 +104,14 @@ Generated with free credits and played full-screen with letterboxing, subtitles 
 2. Approaching the creek, the illusion flickers. The water is still and glassy, makes no sound, and shows no reflection of her. The light drains to grey overcast. **The Hollowing is revealed.**
 3. Interacting at the bank opens **the Journal**. The forest asks, in AI text with a fallback: *"The river has forgotten its song. Perhaps you could remind it of something it once knew."* She picks a sense (*the sound of water*, *being carried somewhere*, *a warm moment beside a river*) and **writes a memory** (free text, optional; a prepared Sage memory is used if she skips). The journal shows *"Your memories will be kept."*
 4. Her **actual words lift off the page** as light, drift down and dissolve into the riverbed. Flow starts upstream and travels down. Sound returns layer by layer, rhododendrons bloom along the bank, and the forest replies in 1–3 sentences (AI with a fallback).
-5. **Transformation:** the light from her words returns and spirals around her in petals, and she steps out in her fairy clothes [S9]. The chickadee arrives and the story's guide is now active.
+5. The chickadee arrives and the story's guide is now active. **The first of the forest's three trials is passed** [S9]: before she could offer her memory she had to mend the river's verse (set its lost words back in order). A bud opens on the HUD for each trial passed.
 
 ### 5.5 Chapter 2: The Glass Grove (overcast → breaking light)
 
 1. Hemlocks and poplars here are turning to glass: refractive, pale and ringing faintly.
 2. **Five note pages** from Granny's book are scattered through the grove, under roots, on a stump and in a hollow log. The chickadee hints at them.
 3. Each page found **thaws the nearest trees** (glass → bark and leaves, a ripple of color) and shows a page of **Granny's folk tale** about the keeper who trusted the timber men. The author writes this text [B4].
-4. With all five pages found, the sun breaks through and the grove is restored. The player now knows who the keeper was.
+4. Each glass tree asks **a riddle** before it gives up its page (the second trial). With all five pages found, the sun breaks through and the grove is restored. The player now knows who the keeper was.
 
 ### 5.6 Chapter 3: Meadow Hollow (golden afternoon)
 
@@ -120,7 +122,7 @@ Generated with free credits and played full-screen with letterboxing, subtitles 
    - the hummingbird bellows (deer call)
 2. Interacting with an animal plays the voice it has now. Voice wisps float in the air. The player picks up a wisp and carries it to the animal it belongs to. Each correct match brings a short happy animation and that animal's real call.
 3. Wrong matches get a funny confused reaction with no penalty. After two misses a gentle hint highlights the right animal.
-4. When all four are restored, the meadow fills with sound and the light turns golden.
+4. When all four are restored (the third trial), the meadow fills with sound and the light turns golden. The forest names her the one, and **she transforms on screen**: the camera circles her, petals and embers rise, and the guardian's clothes weave onto her piece by piece [S9].
 
 ### 5.7 Chapter 4: The Keeper (dusk → night)
 
@@ -133,7 +135,7 @@ Generated with free credits and played full-screen with letterboxing, subtitles 
 ### 5.8 Dawn (epilogue)
 
 1. Sage walks out to the creek at sunrise. The whole valley is healed and singing.
-2. Petals gather into **Granny's figure of light** [S14]. Her words appear as text, written by the author. She blesses Sage.
+2. Petals gather, and **Granny rises over the water as a vast forest spirit of light**, many times Sage's height [S14]. Her words appear as text, written by the author. She blesses Sage.
 3. The chickadee lands on Sage's hand.
 4. The river returns a **hidden memory written by the author** [E10]. It writes itself onto the journal page, then turns into the **dedication**.
 5. Credits roll over the dawn valley, with the Granny motif played in full.

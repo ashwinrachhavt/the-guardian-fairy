@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ambienceLevels } from '@/engine/audio/mix';
+import { SHOP_CUES } from '@/engine/audio/shopCues';
 
 const here = { creekDistance: 3, fallsDistance: 200, flow: 1, hollow: 0, night: false };
 
@@ -21,5 +22,18 @@ describe('ambience mix', () => {
     const night = ambienceLevels({ ...here, night: true });
     expect(night.birds).toBe(0);
     expect(night.insects).toBeGreaterThan(0);
+  });
+});
+
+describe('bookstore foley', () => {
+  it('keeps every cue short and soft', () => {
+    for (const parts of Object.values(SHOP_CUES)) {
+      expect(parts.length).toBeGreaterThan(0);
+      for (const p of parts) {
+        expect(p.level).toBeGreaterThan(0);
+        expect(p.level).toBeLessThanOrEqual(0.12);
+        expect(p.at + p.seconds).toBeLessThan(1.3);
+      }
+    }
   });
 });

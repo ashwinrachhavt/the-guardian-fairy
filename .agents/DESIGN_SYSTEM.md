@@ -6,7 +6,7 @@ Core document, loaded every session. It is the visual and audio contract: every 
 
 ## 1. North star
 
-**Painterly realism in a Smokies cove** [V1]: the warmth and density of Michi-Neko, rendered with Island's craft (real light, real sound, a moving day). The forest should feel *believable first, magical second*. Magic is restrained, warm and organic, never neon.
+**A storybook-ideal Smokies cove** [V1, V1a]: the warmth and density of Michi-Neko, rendered with Island's craft (real light, real sound, a moving day). The forest is the real cove, *heightened*: its own plants and shapes in an ideal, luminous version, with fuller blooms, richer colour, glowing water and light drifting in the air. She should still know it as home. Magic is warm and organic, never neon and never cartoon.
 
 Three words for every review: **warm, dense, tender.**
 
@@ -20,7 +20,7 @@ Three words for every review: **warm, dense, tender.**
 - floating objects
 - pure black shadows
 - generic fantasy pine forest
-- realistic Granny face
+- a realistic Granny face on the forest spirit (her face is seen only in a photograph, in the films)
 - wings
 
 ## 2. World states (the Hollowing language)
@@ -80,7 +80,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 - Damped follow, with the time constant given in seconds (never per frame). Spring-arm obstruction pull-in. Never clip through trees.
 - Gentle auto-recenter behind Sage after 2 s of no mouse input while moving.
 - **Authored shots:** each healing, the transformation, the den reveal and dawn use a scripted camera move of 3–8 s, with ease-in-out and letterbox bars. Control returns smoothly.
-- **Movement:** walk 2.4 m/s, run 5.8 m/s (Shift). Acceleration is about 0.14 s, so movement has weight and never snaps. Jump (Space): a hop of about 0.8 m lasting about 0.7 s, with take-off, fall and landing clips; it never clears an obstacle sideways. Footsteps are synced to the animation, with one on landing.
+- **Movement:** walk 2.4 m/s, run 5.8 m/s (Shift). Acceleration is about 0.14 s, so movement has weight and never snaps. Jump (Space): a hop of about 0.8 m lasting about 0.7 s, with take-off, fall and landing clips; trunks and thickets block her at any height, while rocks, logs and stumps are solid: low ones she walks up (0.35 m), taller ones she jumps onto, and she falls off their edges. Footsteps are synced to the animation, with one on landing.
 
 ## 6. Characters
 
@@ -92,7 +92,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 |---|---|
 | Bookstore | Pink-and-cream knit cardigan, pale pink top, jeans, cream sneakers |
 | Forest before transformation | Sage-green cardigan, white tee, dark jeans, brown boots |
-| Fairy | Long moss-green layered skirt, umber cloak embroidered with rhododendron and fern, leather satchel, boots, leaves woven into half-up hair |
+| Fairy (the forest's guardian) | After the author's reference sheet (2026-11-17): long ragged layers of gauze, cream underneath, bark and olive over it, moss outermost, with lichen and moss caught in them; a short mantle over the shoulders; torn open sleeves; a bark-brown wrapped sash; a thin vine with rhododendron and leaves woven into her loose curls. No wings |
 
 - **Animation set:** idle (with occasional glasses-push and look-around variants), walk, run, start and stop, turn in place, kneel and reach (pick up, interact), sit, write in journal, hold lantern, a small surprised step-back.
 
@@ -102,7 +102,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 
 **Chickadee:** a small grey, black and white bird that hops and flits. It always lands within view of the camera when guiding.
 
-**Granny at dawn:** a human-height swirl of petals and warm light. She suggests a figure without detail: no face, no hands.
+**Granny at dawn:** a towering spirit of the forest, about 13 m tall, made of thousands of small lights in `rhodo-400`, `ember-300` and warm white: a bowed head in a cloud of curls, shoulders, a robe of light that thins into the mist, one hand raised with a light in it, the other cupping a great rhododendron bloom. Petals still rise at her feet. No features on her face. The camera drops low behind Sage and looks up, so Sage is small in a corner of the frame.
 
 ## 7. Environment craft
 
@@ -144,6 +144,7 @@ Used for the UI, VFX tints and grading targets. Defined once in `ui/tokens.ts` a
 - Interaction prompt: a key glyph plus a verb in a soft pill near the bottom center, e.g. `E  Kneel by the water`.
 - Place names fade in at the top center for 3 s.
 - The top compass is a thin line with a chickadee icon. It shows only when guidance is active.
+- **The valley map (M):** a full-screen parchment sheet, never a minimap on the HUD. Ink and wash: `moss` greens where the forest is alive, pale `glass-200` silver where it is hollow, `rhodo-400` thickets, `creek-500` water, Sage as an ember-ringed arrow. Places not yet reached lie under parchment mist.
 - No health, no inventory, no minimap.
 
 **Menus:** a title over a live forest shot. Items are text-only, with a hover underline in `ember-300`. Settings:
@@ -218,3 +219,8 @@ Each spot is shot at its chapter time of day.
 - 2026-11-17 (P03): author asked for a snappier walk: walk 1.9 m/s, run 4.6 m/s, acceleration 0.14 s, turn rate 15. Stride sync speeds the clips up to match.
 - 2026-11-17: author asked for faster movement and a jump: walk 2.4 m/s, run 5.8 m/s, Space to jump (hop only).
 - 2026-11-17 (P10): author asked for longer hair: mid-back curls, and dark thin glasses, after the Tripo references.
+- 2026-11-17 (evening): author asked for a map, solid rocks and a more magical forest: the valley map (M), standable rocks/logs/stumps, motes in the air that follow the Hollowing (ember pollen and petals where alive, pale ash where hollow, fireflies at night), and an ember seam at the edge of every healing.
+- 2026-11-17 (night): the fairy outfit follows the author's guardian reference sheet: layered gauze dress, mantle, torn sleeves, rhododendron in her hair (`engine/player/guardian.ts`).
+- 2026-11-17 (night): author asked for Granny as a vast forest spirit (reference: a towering figure of light over a small person). `engine/actors/GrannySpirit.ts`; S14 updated.
+- 2026-11-17 (night): the author kept film shot B04, which shows a framed photograph of Granny. Her face may appear in a photograph in the films; the spirit at dawn stays without features (S14).
+- 2026-11-18: the author changed the north star from "believable first, magical second" to a storybook-ideal Smokies (V1a): heightened and luminous, still real plants, still only pink and ember magic. The rejected list is unchanged.

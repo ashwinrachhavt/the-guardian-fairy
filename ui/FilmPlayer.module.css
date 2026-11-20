@@ -1,4 +1,11 @@
-.screen { position: absolute; inset: 0; display: grid; place-items: center; background: #000; }
-.video { width: 100%; max-height: 78vh; object-fit: contain; }
-.skip { position: absolute; right: 2rem; bottom: 1.6rem; font: inherit; font-size: 1rem; font-style: italic; color: var(--mist-100); background: none; border: none; opacity: 0.6; cursor: pointer; }
+.screen { position: absolute; inset: 0; z-index: 6; display: grid; place-items: center; background: #000; }
+/* the picture: 16:9, letterboxed on taller windows, with both shot layers stacked inside it */
+.frame { position: relative; width: min(100vw, calc(78vh * 16 / 9)); aspect-ratio: 16 / 9; transition: opacity 1.1s ease-in-out; }
+.video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0s linear; }
+.title { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-family: var(--font-display), Georgia, serif; font-size: clamp(2rem, 4.5vw, 3.6rem); letter-spacing: 0.12em; color: var(--mist-100); pointer-events: none; animation: title 2400ms var(--ease-out) both; }
+/* Sage's line under the picture, in the letterbox: the story in words, and later the narration's subtitle */
+.line { position: absolute; left: 50%; bottom: 4.2vh; z-index: 3; transform: translateX(-50%); width: min(52rem, 86vw); margin: 0; text-align: center; font-style: italic; font-size: clamp(1.2rem, 2vw, 1.7rem); line-height: 1.4; color: var(--mist-100); text-shadow: 0 2px 14px rgb(0 0 0 / 0.9); pointer-events: none; animation: line 900ms var(--ease-out) both; }
+@keyframes line { from { opacity: 0; } }
+.skip { position: absolute; right: 2rem; bottom: 1.6rem; z-index: 3; font: inherit; font-size: 1rem; font-style: italic; color: var(--mist-100); background: none; border: none; opacity: 0.6; cursor: pointer; }
 .skip:hover, .skip:focus-visible { opacity: 1; outline: none; }
+@keyframes title { 0% { opacity: 0; } 25% { opacity: 1; } 78% { opacity: 1; } 100% { opacity: 0; } }

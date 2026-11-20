@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { reduce } from '@/game/story/reducer';
+import { nextWordStone, reduce } from '@/game/story/reducer';
 import { loadStory, saveStory } from '@/game/story/save';
 import { CLOSING_TASKS, initialState, type Memory, type StoryEvent } from '@/game/story/state';
 import { nextClosingStep } from '@/game/story/bookstore';
 
 const memory: Memory = { site: 'river', sense: 'sound', text: 'the creek behind the house', reply: 'We remember.', at: '2026-11-17T00:00:00Z' };
 const play = (events: StoryEvent[]) => events.reduce(reduce, initialState('forest'));
-const toOffering: StoryEvent[] = [{ type: 'ILLUSION_BROKEN' }, { type: 'JOURNAL_OPENED' }];
+const carryStone = (stone: number): StoryEvent[] => [{ type: 'WORD_STONE_LIFTED', stone }, { type: 'WORD_STONE_PLACED', stone }];
+const allStones: StoryEvent[] = [0, 1, 2, 3, 4].flatMap(carryStone);
+const toOffering: StoryEvent[] = [{ type: 'ILLUSION_BROKEN' }, ...allStones, { type: 'VERSE_MENDED' }, { type: 'JOURNAL_OPENED' }];
 
 describe('story reducer, the bookstore', () => {
   const run = (events: StoryEvent[]) => events.reduce(reduce, initialState());
@@ -44,9 +46,9 @@ describe('story reducer, the bookstore', () => {
 });
 
 describe('story reducer, Chapter 1', () => {
-  it('walks arriving → revealed → offering → healing → transformed, ending in the fairy outfit and the grove chapter', () => {
+  it('walks arriving → revealed → offering → healing, ending in the grove chapter still in her own clothes', () => {
     const s = play([...toOffering, { type: 'RIVER_MEMORY_OFFERED', memory }, { type: 'RIVER_HEALED' }, { type: 'TRANSFORMED' }]);
-    expect(s).toMatchObject({ chapter: 'grove', riverBeat: 'transformed', outfit: 'fairy' });
+    expect(s).toMatchObject({ chapter: 'grove', riverBeat: 'transformed', outfit: 'forest' });
     expect(s.memories).toEqual([memory]);
   });
 
@@ -62,6 +64,24 @@ describe('story reducer, Chapter 1', () => {
   it('lets her close the journal without offering and open it again', () => {
     expect(play([...toOffering, { type: 'JOURNAL_CLOSED' }]).riverBeat).toBe('hollowRevealed');
     expect(play([...toOffering, { type: 'JOURNAL_CLOSED' }, { type: 'JOURNAL_OPENED' }]).riverBeat).toBe('offering');
+  });
+});
+
+describe('story reducer, the arrival', () => {
+  it('lets her find each small joy once, in any order, while the forest is still beautiful', () => {
+    expect(play([{ type: 'JOY_FOUND', joy: 'canopy' }, { type: 'JOY_FOUND', joy: 'bloom' }, { type: 'JOY_FOUND', joy: 'canopy' }]).joys).toEqual(['canopy', 'bloom']);
+  });
+
+  it('needs none of them: the illusion breaks with no joy found, and keeps the ones she did find', () => {
+    expect(play([{ type: 'ILLUSION_BROKEN' }])).toMatchObject({ riverBeat: 'hollowRevealed', joys: [] });
+    expect(play([{ type: 'JOY_FOUND', joy: 'bloom' }, { type: 'ILLUSION_BROKEN' }])).toMatchObject({ riverBeat: 'hollowRevealed', joys: ['bloom'] });
+  });
+
+  it('ignores a joy in the bookstore, after the Hollow is revealed, or one that does not exist', () => {
+    expect(reduce(initialState(), { type: 'JOY_FOUND', joy: 'bloom' }).joys).toEqual([]);
+    expect(play([{ type: 'ILLUSION_BROKEN' }, { type: 'JOY_FOUND', joy: 'bloom' }]).joys).toEqual([]);
+    expect(reduce({ ...initialState('forest'), chapter: 'grove' }, { type: 'JOY_FOUND', joy: 'canopy' }).joys).toEqual([]);
+    expect(play([{ type: 'JOY_FOUND', joy: 'swing' as never }]).joys).toEqual([]);
   });
 });
 
@@ -141,10 +161,49 @@ describe('save', () => {
 
   it('migrates a version 2 save, and puts a book she was carrying back on the cart', () => {
     const s = store();
-    s.setItem('sage.story', JSON.stringify({ ...initialState(), saveVersion: 2, closing: undefined, bookInHand: undefined, booksShelved: [0] }));
-    expect(loadStory(s)).toMatchObject({ saveVersion: 3, booksShelved: [0], closing: [], bookInHand: null });
+    s.setItem('sage.story', JSON.stringify({ ...initialState(), saveVersion: 2, closing: undefined, bookInHand: undefined, stoneInHand: undefined, stonesPlaced: undefined, booksShelved: [0] }));
+    expect(loadStory(s)).toMatchObject({ saveVersion: 7, joys: [], booksShelved: [0], closing: [], bookInHand: null, stoneInHand: null, stonesPlaced: [] });
     saveStory(s, [{ type: 'BOOK_TAKEN', book: 1 } as const].reduce(reduce, initialState()));
     expect(loadStory(s).bookInHand).toBeNull();
+  });
+
+  it('migrates a version 3 save: a verse mended on the old card has every stone set, an unmended one has none', () => {
+    const s = store();
+    const v3 = (over: object) => s.setItem('sage.story', JSON.stringify({ ...initialState('forest'), saveVersion: 3, stoneInHand: undefined, stonesPlaced: undefined, ...over }));
+    v3({ riverBeat: 'hollowRevealed', verseMended: false });
+    expect(loadStory(s)).toMatchObject({ saveVersion: 7, joys: [], riverBeat: 'hollowRevealed', verseMended: false, stonesPlaced: [], stoneInHand: null });
+    v3({ riverBeat: 'hollowRevealed', verseMended: true });
+    expect(loadStory(s)).toMatchObject({ verseMended: true, stonesPlaced: [0, 1, 2, 3, 4] });
+    // a save from before the trials existed, already past the river
+    v3({ chapter: 'meadow', riverBeat: 'transformed', verseMended: undefined });
+    expect(loadStory(s)).toMatchObject({ chapter: 'meadow', verseMended: true, stonesPlaced: [0, 1, 2, 3, 4] });
+  });
+
+  it('migrates a version 4 save: no small joys done, everything else as it was', () => {
+    const s = store();
+    const v4 = (over: object) => s.setItem('sage.story', JSON.stringify({ ...initialState('forest'), saveVersion: 4, joys: undefined, ...over }));
+    v4({});
+    expect(loadStory(s)).toEqual(initialState('forest'));
+    v4({ chapter: 'grove', riverBeat: 'transformed', verseMended: true, stonesPlaced: [0, 1, 2, 3, 4], pagesFound: [2] });
+    expect(loadStory(s)).toMatchObject({ saveVersion: 7, chapter: 'grove', pagesFound: [2], joys: [] });
+  });
+
+  it('resumes the arrival with the joys she found, dropping anything it does not know', () => {
+    const s = store();
+    saveStory(s, play([{ type: 'JOY_FOUND', joy: 'canopy' }]));
+    expect(loadStory(s)).toMatchObject({ riverBeat: 'arriving', joys: ['canopy'] });
+    s.setItem('sage.story', JSON.stringify({ ...initialState('forest'), joys: ['bloom', 'swing', 'bloom'] }));
+    expect(loadStory(s).joys).toEqual(['bloom']);
+    s.setItem('sage.story', JSON.stringify({ ...initialState('forest'), joys: 'all' }));
+    expect(loadStory(s).joys).toEqual([]);
+  });
+
+  it('resumes mid-mission with the set stones set and the one she carried back on the bank', () => {
+    const s = store();
+    saveStory(s, play([{ type: 'ILLUSION_BROKEN' }, ...carryStone(0), ...carryStone(1), { type: 'WORD_STONE_LIFTED', stone: 3 }]));
+    expect(loadStory(s)).toMatchObject({ riverBeat: 'hollowRevealed', stonesPlaced: [0, 1], stoneInHand: null, verseMended: false });
+    s.setItem('sage.story', JSON.stringify({ ...initialState('forest'), stonesPlaced: 'none' }));
+    expect(loadStory(s)).toEqual(initialState());
   });
 
   it('resumes a reload mid-offering at the revealed river, and mid-healing after the memory is kept', () => {
@@ -153,5 +212,52 @@ describe('save', () => {
     expect(loadStory(s).riverBeat).toBe('hollowRevealed');
     saveStory(s, play([...toOffering, { type: 'RIVER_MEMORY_OFFERED', memory }]));
     expect(loadStory(s).riverBeat).toBe('transformed');
+  });
+});
+
+describe('the transformation', () => {
+  const base = initialState('forest');
+  it('waits for the three trials: not at the river, only once the meadow is behind her', () => {
+    expect(reduce({ ...base, chapter: 'grove' }, { type: 'TRANSFORMED' }).outfit).toBe('forest');
+    expect(reduce({ ...base, chapter: 'meadow' }, { type: 'TRANSFORMED' }).outfit).toBe('forest');
+    expect(reduce({ ...base, chapter: 'keeper' }, { type: 'TRANSFORMED' }).outfit).toBe('fairy');
+  });
+  it('carries one word-stone at a time, only at the still river, and sets down only the one in her hands', () => {
+    const still = { ...base, riverBeat: 'hollowRevealed' as const };
+    const run = (events: StoryEvent[]) => events.reduce(reduce, still);
+    expect(reduce(base, { type: 'WORD_STONE_LIFTED', stone: 0 })).toBe(base);
+    // lifting another puts the first back on the bank
+    expect(run([{ type: 'WORD_STONE_LIFTED', stone: 2 }, { type: 'WORD_STONE_LIFTED', stone: 3 }]).stoneInHand).toBe(3);
+    expect(run([{ type: 'WORD_STONE_PLACED', stone: 0 }]).stonesPlaced).toEqual([]);
+    expect(run([{ type: 'WORD_STONE_LIFTED', stone: 0 }, { type: 'WORD_STONE_PLACED', stone: 1 }]).stonesPlaced).toEqual([]);
+    expect(run([...carryStone(0), ...carryStone(0), { type: 'WORD_STONE_LIFTED', stone: 5 }, { type: 'WORD_STONE_LIFTED', stone: 1.5 }])).toMatchObject({ stonesPlaced: [0], stoneInHand: null });
+  });
+  it('takes the words back only in the order of the verse: a later word stays in her hands', () => {
+    const still = { ...base, riverBeat: 'hollowRevealed' as const };
+    const holdingLater = reduce(still, { type: 'WORD_STONE_LIFTED', stone: 2 });
+    const refused = reduce(holdingLater, { type: 'WORD_STONE_PLACED', stone: 2 });
+    expect(refused).toBe(holdingLater);
+    expect(refused).toMatchObject({ stoneInHand: 2, stonesPlaced: [] });
+    const inOrder = [0, 1, 2].flatMap(carryStone).reduce(reduce, still);
+    expect(inOrder.stonesPlaced).toEqual([0, 1, 2]);
+    expect(nextWordStone(inOrder.stonesPlaced)).toBe(3);
+    expect(nextWordStone([0, 1, 2, 3, 4])).toBeNull();
+    // a save from before the rule, set in any order, still has a next word on the bank
+    expect(nextWordStone([2, 0])).toBe(1);
+    expect(carryStone(1).reduce(reduce, { ...still, stonesPlaced: [2, 0] }).stonesPlaced).toEqual([2, 0, 1]);
+  });
+  it('mends the verse once, only when all five stones are set, and opens the journal only after', () => {
+    const still = { ...base, riverBeat: 'hollowRevealed' as const };
+    const four = [0, 1, 2, 3].flatMap(carryStone).reduce(reduce, still);
+    expect(reduce(four, { type: 'VERSE_MENDED' })).toBe(four);
+    expect(reduce(four, { type: 'JOURNAL_OPENED' })).toBe(four);
+    const five = carryStone(4).reduce(reduce, four);
+    expect(reduce(five, { type: 'JOURNAL_OPENED' })).toBe(five);
+    const mended = reduce(five, { type: 'VERSE_MENDED' });
+    expect(mended.verseMended).toBe(true);
+    expect(reduce(mended, { type: 'VERSE_MENDED' })).toBe(mended);
+    expect(reduce(mended, { type: 'WORD_STONE_LIFTED', stone: 0 })).toBe(mended);
+    expect(reduce(mended, { type: 'JOURNAL_OPENED' }).riverBeat).toBe('offering');
+    expect(reduce(base, { type: 'VERSE_MENDED' })).toBe(base);
   });
 });

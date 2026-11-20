@@ -1,0 +1,95 @@
+.veil { position: absolute; inset: 0; display: grid; place-items: center; background: radial-gradient(ellipse at center, rgb(20 26 18 / 0.55), rgb(10 14 9 / 0.9)); animation: in 400ms var(--ease-out); z-index: 5; }
+.sheet {
+  position: relative;
+  width: min(96vw, 1500px);
+  max-height: 94vh;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1.4rem 2rem 1.2rem;
+  color: var(--moss-900);
+  background:
+    radial-gradient(ellipse at 30% 20%, rgb(255 251 238 / 0.9), transparent 60%),
+    radial-gradient(ellipse at center, transparent 55%, rgb(120 96 60 / 0.22)),
+    var(--parchment-50);
+  border-radius: 6px;
+  box-shadow: 0 30px 90px rgb(0 0 0 / 0.6), inset 0 0 0 1px rgb(75 55 38 / 0.35), inset 0 0 0 7px var(--parchment-50), inset 0 0 0 8px rgb(75 55 38 / 0.28);
+  animation: open 400ms var(--ease-out);
+}
+.head { display: flex; align-items: baseline; gap: 0.8rem; }
+.kicker { margin: 0; font-style: italic; font-size: 1.05rem; opacity: 0.65; }
+.title { margin: 0; font-family: var(--font-display), Georgia, serif; font-weight: 500; font-size: clamp(1.8rem, 3vw, 2.6rem); letter-spacing: 0.08em; }
+
+.map { width: 100%; height: auto; max-height: 62vh; cursor: grab; touch-action: none; user-select: none; border-top: 1px solid rgb(75 55 38 / 0.22); border-bottom: 1px solid rgb(75 55 38 / 0.22); }
+.map:active { cursor: grabbing; }
+.contour path { fill: none; stroke: #4b3726; stroke-width: 0.35; stroke-dasharray: 5 2.2; }
+.floorAlive { fill: #d5dfb4; }
+.floorHollow { fill: #dbe2e4; }
+.healed { fill: #cbdc9f; }
+.rim { fill: none; stroke: #4b3726; stroke-width: 0.55; opacity: 0.55; }
+.poplar, .birch, .hemlock, .rhodo, .drained, .glass { stroke: rgb(31 42 28 / 0.3); stroke-width: 0.22; }
+.poplar, .birch, .hemlock, .drained { opacity: 0.88; }
+.poplar { fill: #7e9b5c; }
+.birch { fill: #9db46c; }
+.hemlock { fill: #4a5d3a; }
+.rhodo { fill: #d98bb0; stroke: rgb(120 50 80 / 0.35); }
+.drained { fill: #b7c3c9; stroke: rgb(70 86 96 / 0.3); }
+.glass { fill: #eaf3f7; stroke: #8fb0c0; stroke-width: 0.4; }
+.cliff { stroke: #4b3726; stroke-width: 2.2; stroke-dasharray: 0.7 1.1; opacity: 0.7; }
+.creekBank, .creek, .creekStill, .creekShine { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.creekBank { stroke: #f5eedd; stroke-width: 6.4; opacity: 0.75; }
+.creek { stroke: #5e7f86; stroke-width: 4; }
+.creekStill { stroke: #c3d3da; stroke-width: 4; }
+.creekShine { stroke: #e6f1f2; stroke-width: 0.7; stroke-dasharray: 3 9; animation: flow 3.2s linear infinite; }
+.pool { fill: #5e7f86; }
+.poolStill { fill: #c3d3da; }
+.trail { fill: none; stroke: #4b3726; stroke-width: 0.9; stroke-dasharray: 2.4 1.8; stroke-linecap: round; opacity: 0.85; }
+.creekName { font-family: var(--font-body), Georgia, serif; font-style: italic; font-size: 5px; fill: #2c4a51; letter-spacing: 0.16em; paint-order: stroke; stroke: #f5eedd; stroke-width: 1.6px; stroke-linejoin: round; }
+.unremembered { font-family: var(--font-body), Georgia, serif; font-style: italic; font-size: 5px; letter-spacing: 0.3em; fill: #4b3726; opacity: 0.5; text-anchor: middle; }
+
+.place { cursor: pointer; outline: none; }
+.mark { fill: var(--parchment-50); stroke: #1f2a1c; stroke-width: 0.7; transition: fill 300ms var(--ease-out); }
+.place:hover .mark, .place:focus-visible .mark, .placeOn .mark { fill: var(--ember-300); }
+.numeral { font-family: var(--font-display), Georgia, serif; font-size: 5px; text-anchor: middle; fill: #1f2a1c; pointer-events: none; }
+.name { font-family: var(--font-display), Georgia, serif; font-size: 6.4px; letter-spacing: 0.08em; text-anchor: middle; fill: #1f2a1c; paint-order: stroke; stroke: #f5eedd; stroke-width: 2.2px; stroke-linejoin: round; }
+.beacon { fill: none; stroke: #c98f2a; stroke-width: 0.8; animation: beacon 2.4s var(--ease-out) infinite; transform-box: fill-box; transform-origin: center; }
+.next line { stroke: #c98f2a; stroke-width: 0.7; stroke-dasharray: 1.6 1.8; stroke-linecap: round; }
+.next path { fill: var(--ember-300); stroke: #7a5310; stroke-width: 0.5; stroke-linejoin: round; }
+.nextRing { fill: none; stroke: #c98f2a; stroke-width: 0.8; animation: beacon 2.4s var(--ease-out) infinite; transform-box: fill-box; transform-origin: center; }
+.sage path { fill: #c2452d; stroke: #f5eedd; stroke-width: 0.6; stroke-linejoin: round; }
+.sageGlow { fill: var(--ember-300); opacity: 0.85; }
+.scale path { fill: none; stroke: #1f2a1c; stroke-width: 0.45; }
+.scale text { font-family: var(--font-body), Georgia, serif; font-size: 3.6px; font-style: italic; text-anchor: middle; fill: #1f2a1c; }
+
+.chapters { display: flex; justify-content: space-between; gap: 1rem; margin: 0.3rem 0 0; padding: 0; list-style: none; font-family: var(--font-display), Georgia, serif; font-size: 1.15rem; letter-spacing: 0.06em; }
+.chapters li { display: flex; align-items: center; gap: 0.5rem; }
+.dot { width: 0.6rem; height: 0.6rem; border-radius: 50%; border: 1px solid var(--moss-900); }
+.done .dot { background: var(--moss-600); }
+.now .dot { background: var(--ember-300); box-shadow: 0 0 0 3px rgb(242 196 109 / 0.35); }
+.ahead { opacity: 0.45; }
+
+.foot { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; min-height: 3.6rem; }
+.help { margin: 0; font-style: italic; font-size: 1.05rem; opacity: 0.6; }
+.card { display: flex; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+.cardName { margin: 0; font-family: var(--font-display), Georgia, serif; font-size: 1.5rem; letter-spacing: 0.06em; }
+.cardLine { margin: 0; font-style: italic; font-size: 1.2rem; }
+.go { font: inherit; font-size: 1.1rem; color: var(--moss-900); background: var(--ember-300); border: none; border-radius: 999px; padding: 0.35rem 1.3rem; cursor: pointer; }
+.close { display: flex; align-items: center; gap: 0.6rem; font: inherit; font-size: 1.05rem; color: inherit; background: none; border: none; cursor: pointer; white-space: nowrap; }
+.close kbd { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 5px; border: 1px solid var(--moss-900); font: 600 0.85rem/1 ui-sans-serif, system-ui, sans-serif; }
+
+@keyframes in { from { opacity: 0; } }
+@keyframes open { from { opacity: 0; transform: scale(0.97); } }
+@keyframes flow { to { stroke-dashoffset: 24; } }
+@keyframes beacon { from { transform: scale(0.7); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .creekShine, .beacon, .sheet, .veil { animation: none; }
+}
+
+/* free roam: what she has found, as tiny marks, and the two counts under the legend */
+circle.foundMushroom { fill: #f7efdd; stroke: #b98a3a; stroke-width: 0.8; }
+path.foundStone { fill: var(--rhodo-400, #d98bb0); stroke: #4b2c3a; stroke-width: 0.7; }
+.counts { display: flex; justify-content: center; gap: 2.4rem; margin: 0.5rem 0 0; font-family: var(--font-display), Georgia, serif; font-size: 1.1rem; letter-spacing: 0.06em; }
+.counts > span { display: inline-flex; align-items: center; gap: 0.5rem; }
+span.foundMushroom, span.foundStone { display: inline-block; width: 0.7rem; height: 0.7rem; border-radius: 50%; }
+span.foundMushroom { background: #f0e6d2; box-shadow: inset 0 0 0 1.5px #b98a3a; }
+span.foundStone { background: var(--rhodo-400, #d98bb0); box-shadow: inset 0 0 0 1.5px #4b2c3a; border-radius: 1px; transform: rotate(45deg) scale(0.85); }

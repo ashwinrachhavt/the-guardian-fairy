@@ -8,7 +8,8 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "next dev --turbopack -p 3100",
+    "dev": "tsx tools/films/sync.mts && next dev --turbopack -p 3100",
+    "films:sync": "tsx tools/films/sync.mts",
     "build": "next build",
     "start": "next start -p 3101",
     "typecheck": "tsc --noEmit",

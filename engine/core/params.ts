@@ -20,6 +20,8 @@ export type Params = {
   debug: boolean;
   /** automated capture: no pointer lock, deterministic start */
   test: boolean;
+  /** ?powers=all: every power usable whatever the story has given (testing) */
+  allPowers: boolean;
 };
 
 function oneOf<T extends string>(value: string | null, options: readonly T[]): T | null {
@@ -44,5 +46,6 @@ export function readParams(search: string, production: boolean): Params {
     hud: get('hud') !== '0',
     debug: honored,
     test: get('test') === '1',
+    allPowers: get('powers') === 'all',
   };
 }

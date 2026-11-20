@@ -4,6 +4,8 @@
  * the same levels. The context starts on the first user gesture (browser autoplay rules).
  */
 import { ambienceLevels, type Surroundings } from './mix';
+import { SHOP_CUES, type ShopCue, type ShopPart } from './shopCues';
+import { POWER_CUES, type PowerCue } from './powerCues';
 
 type Bed = { gain: GainNode };
 
@@ -233,6 +235,51 @@ export class Ambience {
     gain.gain.value = (running ? 0.2 : 0.12) * (0.8 + Math.random() * 0.4);
     src.connect(filter).connect(gain).connect(this.world);
     src.start(t);
+  }
+
+  /** the bookstore's small sounds: taking a book, sliding it home, the sign, the switches */
+  shop(cue: ShopCue) {
+    this.play(SHOP_CUES[cue]);
+  }
+
+  /** the powers' sounds: Listen drawing in, an orb leaving her hand and landing, a power given */
+  power(cue: PowerCue) {
+    this.play(POWER_CUES[cue]);
+  }
+
+  private play(parts: readonly ShopPart[]) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    const t = ctx.currentTime + 0.02;
+    for (const part of parts) {
+      const at = t + part.at;
+      const gain = ctx.createGain();
+      gain.gain.setValueAtTime(part.level, at);
+      gain.gain.exponentialRampToValueAtTime(0.0001, at + part.seconds);
+      if (part.kind === 'noise') {
+        const length = Math.max(1, Math.floor(ctx.sampleRate * part.seconds));
+        const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < length; i++) data[i] = Math.random() * 2 - 1;
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        const filter = ctx.createBiquadFilter();
+        filter.type = part.filter;
+        filter.Q.value = part.q;
+        filter.frequency.setValueAtTime(part.hz, at);
+        if (part.toHz) filter.frequency.exponentialRampToValueAtTime(part.toHz, at + part.seconds);
+        src.connect(filter).connect(gain).connect(this.world);
+        src.start(at);
+      } else {
+        const osc = ctx.createOscillator();
+        osc.type = part.wave;
+        osc.frequency.setValueAtTime(part.hz, at);
+        osc.frequency.exponentialRampToValueAtTime(part.toHz, at + part.seconds);
+        osc.connect(gain).connect(this.world);
+        osc.start(at);
+        osc.stop(at + part.seconds + 0.02);
+      }
+    }
   }
 
   dispose() {

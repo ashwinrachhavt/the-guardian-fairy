@@ -44,6 +44,9 @@
 .row dt { text-align: right; opacity: 0.6; }
 .row dd { margin: 0; }
 
+.keep { margin-top: 2rem; font: inherit; font-size: 1.2rem; font-style: italic; color: var(--ember-300); background: none; border: none; border-bottom: 1px solid transparent; padding: 0.3rem 0.8rem; cursor: pointer; transition: border-color 300ms var(--ease-out); }
+.keep:hover, .keep:focus-visible { border-bottom-color: var(--ember-300); outline: none; }
+
 .hint { position: absolute; bottom: 2.2vh; margin: 0; font-size: 0.95rem; font-style: italic; opacity: 0.5; }
 
 @keyframes arrive { from { opacity: 0; transform: translateY(10px); } }

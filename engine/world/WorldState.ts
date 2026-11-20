@@ -34,6 +34,11 @@ export class WorldState {
   /** the creek runs where z < flowFront (healing travels downstream, toward +z) */
   readonly flowFront = uniform(HEALED_RADIUS);
   readonly healRadius = Object.fromEntries(HEAL_SITES.map((site) => [site, uniform(0)])) as Record<HealSite, FloatUniform>;
+  /**
+   * A small passing touch of life (an ember orb landing): x, z, radius (m) and how strongly it is there (0..1). It
+   * heals like any ring while it lasts; the powers fade it out again.
+   */
+  readonly touch = uniform(new THREE.Vector4(0, 0, 0, 0));
 
   /** 0..1 healed at a world position: the max over every site's growing ring */
   healAt(p: Vec3Node): Node {
@@ -44,7 +49,9 @@ export class WorldState {
       const r = this.healRadius[site];
       healed = max(healed, smoothstep(r, r.sub(RING), d)) as unknown as Node;
     }
-    return healed;
+    const t = this.touch;
+    const touched = smoothstep(t.z, t.z.mul(0.35), vec2(p.x, p.z).sub(t.xy).length()).mul(t.w);
+    return max(healed, touched) as unknown as Node;
   }
 
   hollowAt(p: Vec3Node = positionWorld as unknown as Vec3Node): Node {
@@ -61,13 +68,25 @@ export class WorldState {
 
   /** CPU mirrors of the shader rules, for audio and game logic */
   hollowAtPoint(x: number, z: number): number {
+    return this.hollow.value * (1 - this.healedAtPoint(x, z));
+  }
+
+  /** CPU mirror of healAt, without the passing touch */
+  private healedAtPoint(x: number, z: number): number {
     let healed = 0;
     for (const site of HEAL_SITES) {
       const c = HEAL_CENTERS[site];
       const r = this.healRadius[site].value;
       healed = Math.max(healed, 1 - THREE.MathUtils.smoothstep(Math.hypot(x - c.x, z - c.y), r - RING, r));
     }
-    return this.hollow.value * (1 - healed);
+    return healed;
+  }
+
+  /** CPU mirror of glassAt: how much a tree standing here is glass */
+  glassAtPoint(x: number, z: number): number {
+    const g = HEAL_CENTERS.grove;
+    const inGrove = 1 - THREE.MathUtils.smoothstep(Math.hypot(x - g.x, z - g.y), SITES.glassGrove.radius, SITES.glassGrove.radius + 15);
+    return this.glass.value * inGrove * (1 - this.healedAtPoint(x, z));
   }
 
   flowAtZ(z: number): number {

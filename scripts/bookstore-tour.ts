@@ -87,7 +87,16 @@ try {
     if (task === 'sign') await still('05-sign-closed');
   }
   await look('06-blue-hour', [-3.6, 1.8, 1.5], [ROOM.halfX, 1.0, sun.z - 1.0]);
-  // arrive from the door side and turn to face the box
+  // her back to the door wall, walking away from it: the arm behind her has almost no room
+  await walk({ x: -2, z: 5.6 });
+  await page.waitForTimeout(1200);
+  await walk({ x: -2, z: 5.1 });
+  await still('06b-back-to-the-wall');
+  // arrive from the window side, so the follow camera starts out facing away from the box
+  await walk({ x: 2.4, z: 3.0 }, { x: DONATION_BOX.x + 0.95, z: DONATION_BOX.z + 0.2 });
+  await page.waitForTimeout(2500);
+  await still('07a-donation-box-from-the-east');
+  await page.getByText('Look in the donation box').waitFor({ timeout: 8000 });
   await walk({ x: 0.6, z: 4.9 }, { x: DONATION_BOX.x + 0.3, z: DONATION_BOX.z + 1.0 }, { x: DONATION_BOX.x, z: DONATION_BOX.z + 0.45 });
   await page.getByText('Look in the donation box').waitFor({ timeout: 8000 });
   await page.waitForTimeout(800);

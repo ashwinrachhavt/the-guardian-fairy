@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { FOREST_ASKS, SENSES, type ForestSite } from '@/content/forest';
+import { DEN_OPENER, FOREST_ASKS, SENSES, type ForestSite } from '@/content/forest';
 import type { JournalEntry } from '@/game/Director';
 import type { Sense } from '@/game/story/state';
 import styles from './Journal.module.css';
@@ -37,6 +37,11 @@ export function Journal({ site, onDone }: { site: ForestSite; onDone: (entry: Jo
               Offer this memory
             </button>
             <p className={styles.kept}>Your memories will be kept.</p>
+            {site === 'den' && (
+              <button type="button" className={styles.quiet} disabled={offered || text.trim() !== ''} onClick={() => setText((current) => (current.trim() === '' ? `${DEN_OPENER.text} ` : current))}>
+                Help me begin
+              </button>
+            )}
             {site === 'river' && (
               <button type="button" className={styles.quiet} disabled={offered} onClick={() => offer({ sense, text: '' })}>
                 Let Sage remember for me

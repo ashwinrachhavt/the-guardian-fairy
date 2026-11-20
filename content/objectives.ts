@@ -1,0 +1,48 @@
+/**
+ * The one line at the top of the screen that says what to do next in the valley, so she is never left wondering.
+ * Written by Claude (2026-11-17) after the author stood at the trailhead with no idea what to do. Drafts: the
+ * author approves or rewrites each one.
+ */
+export const OBJECTIVES = {
+  status: 'draft' as const,
+  /** the arrival (DECISIONS E18): the chickadee hops ahead down the trail; the small joys are prompts only, never asked for */
+  arriving: 'Follow the chickadee down to the creek',
+  pickBloom: 'Pick a rhododendron bloom',
+  lookUp: 'Look up into the trees',
+  /** the first trial (DECISIONS E17): the river's words lie on stones along the bank */
+  stones: (placed: number, total: number) => `Bring the river its lost words · ${placed} of ${total}`,
+  liftStone: (word: string) => `Pick up “${word}”`,
+  setStone: (word: string) => `Set “${word}” in the river`,
+  /** a word set out of the verse's order: it stays in her hand */
+  notYetStone: (word: string) => `The river is not ready for “${word}” yet. Listen to where its song breaks off.`,
+  /** after two words out of order: the right stone on the bank glows */
+  stoneGlows: 'A stone on the bank is glowing. That word comes next.',
+  toTheWater: 'Kneel by the still water',
+  pages: (found: number, total: number) => `Find the pages from Granny’s book · ${found} of ${total}`,
+  /** the second trial (DECISIONS E17): the glass trees ask, and she answers with something from the grove's floor */
+  listenTree: 'Listen to the glass tree',
+  liftObject: (thing: string) => `Pick up the ${thing}`,
+  offerObject: (thing: string) => `Offer the ${thing}`,
+  listen: 'Listen to the animals in the meadow',
+  /** the third trial (SCOPE_PLAN §4): she catches a wandering voice by hand and sends it home on an ember orb */
+  catchVoice: 'Catch the wandering voice',
+  hearAnimal: (animal: string) => `Listen to the ${animal}`,
+  carrying: 'Send the voice home: aim at the one who lost it and click',
+  /** E at an animal while she holds a voice: it will not go by hand */
+  sendByOrb: 'A voice will not go by hand. Aim at the one it belongs to and click to send it on an ember orb.',
+  meadowCatchHint: 'Each animal holds a voice that is not its own. Go to one and catch it.',
+  meadowSendHint: 'Hold Q to listen: a thread runs from where each voice was toward its home.',
+  /** Chapter 4 (SCOPE_PLAN §4): his trail shows only to one who listens; dark stretches want light; the den is up a ledge */
+  tracking: 'Follow his trail up the valley',
+  listenForTrail: 'His trail is there for one who listens. Hold Q.',
+  trackingHint: 'Hold Q and look for the glow of his tracks. The next sign is near.',
+  darkStretch: 'Too dark to see his trail here. Light it with an ember orb.',
+  toTheKeeper: 'Rise up to the keeper’s ledge: jump, then hold Space',
+  ledgeHint: 'The den is up on the ledge. Jump, and keep holding Space to rise.',
+  sitWithKeeper: 'Sit with the keeper',
+  jars: (open: number, total: number) => `Break the jars with ember orbs · ${open} of ${total}`,
+  jarsHint: 'Aim at the jars around him and click to break them open.',
+  dawn: 'Walk down to the creek',
+  /** when she walks up against the mist that hides the chapters ahead */
+  mist: 'The way ahead is lost in mist. Something nearer is waiting to be remembered.',
+};
