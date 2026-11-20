@@ -4,7 +4,7 @@
  * he turns to look, and at the end he opens his hands.
  */
 import * as THREE from 'three/webgpu';
-import { attribute, dot, float, hash, instanceIndex, mix, normalView, positionView, pow, saturate, sin, smoothstep, texture, time, uniform, vec3 } from 'three/tsl';
+import { attribute, dot, float, hash, instanceIndex, min, mix, normalView, positionView, pow, saturate, sin, smoothstep, texture, time, uniform, uv, vec2, vec3 } from 'three/tsl';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mulberry32 } from '../core/random';
 import { DEN, HOARD_HEAPS } from '../world/valley/layout';
@@ -38,6 +38,8 @@ function hoardSpots(rand: () => number): { x: number; z: number; tier: number }[
 }
 
 export type KeeperPose = 'hunched' | 'turned' | 'open';
+/** how far the portrait turns either way from his own facing toward whoever looks at him (radians, about 55°) */
+const PORTRAIT_TURN = 0.95;
 const JARS = 110;
 /** vertex tag read by the jar shader */
 const GLASS = 0;
@@ -80,6 +82,8 @@ export class Den {
   /** the painted keeper, once his portraits have loaded: a tall card that always turns to face her */
   private portrait: THREE.Mesh | null = null;
   private readonly portraitMix = { turned: uniform(0), open: uniform(0) };
+  /** 0 by day, 1 at night: how strongly the moon rims his outline (game sets it from the time of day) */
+  readonly night = uniform(1);
 
   constructor(groundAt: (x: number, z: number) => number) {
     this.group.name = 'den';
@@ -186,14 +190,33 @@ export class Den {
   setPortraits(maps: Record<KeeperPose, THREE.Texture>) {
     // seated he is still taller than she is standing
     const height = 3.1;
-    const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, alphaTest: 0.5, side: THREE.DoubleSide });
+    // soft-edged: blended, not cut, so the card's border never shows (critic 2026-11-21); depth still written
+    const material = new THREE.MeshStandardNodeMaterial({ roughness: 1, transparent: true, alphaTest: 0.04, side: THREE.DoubleSide });
     const { turned, open } = this.portraitMix;
-    const [h, t, o] = [texture(maps.hunched), texture(maps.turned), texture(maps.open)];
-    material.colorNode = mix(mix(h.rgb, t.rgb, turned), o.rgb, open);
-    material.opacityNode = mix(mix(h.a, t.a, turned), o.a, open);
+    const pick = (at: Parameters<typeof texture>[1] = uv()) => {
+      const [h, t, o] = [texture(maps.hunched, at), texture(maps.turned, at), texture(maps.open, at)];
+      return { rgb: mix(mix(h.rgb, t.rgb, turned), o.rgb, open), a: mix(mix(h.a, t.a, turned), o.a, open) };
+    };
+    const here = pick();
+    // the photograph is lit like a sunny day; take it down and draw some colour out, so the scene's own light (moon,
+    // lantern, the hoard) does the lighting and he sits in the night like everything else
+    const luma = dot(here.rgb, vec3(0.2126, 0.7152, 0.0722));
+    const albedo = mix(vec3(luma), here.rgb, 0.78).mul(0.62);
+    // a fringe of the cut-out is often a lighter halo: fade it into the dark first
+    const inside = smoothstep(0.35, 0.95, here.a);
+    material.colorNode = albedo.mul(inside.mul(0.6).add(0.4));
+    // the outline: where the figure ends within a few texels, a cool moon rim (and a little ember from the jars below)
+    const step = 2.5 / 1024;
+    const around = min(min(pick(uv().add(vec2(step, 0))).a, pick(uv().sub(vec2(step, 0))).a), min(pick(uv().add(vec2(0, step))).a, pick(uv().sub(vec2(0, step))).a));
+    const edge = saturate(here.a.sub(around).mul(2.2));
+    const low = smoothstep(0.45, 0.05, uv().y);
+    material.emissiveNode = mix(vec3(0.62, 0.71, 0.85), vec3(0.95, 0.77, 0.43), low).mul(edge).mul(mix(float(0.12), float(0.55), this.night));
+    // soft at the bottom too, so he settles into the ground rather than standing on a line
+    material.opacityNode = smoothstep(0.08, 0.7, here.a).mul(smoothstep(0.0, 0.025, uv().y));
     const card = new THREE.Mesh(new THREE.PlaneGeometry(height, height).translate(0, height / 2 - 0.06, 0), material);
     card.position.copy(this.keeper.position);
     card.castShadow = true;
+    card.renderOrder = 1;
     card.name = 'keeper-portrait';
     this.portrait = card;
     this.group.add(card);
@@ -239,7 +262,12 @@ export class Den {
     });
     this.portraitMix.turned.value = this.amount.turned;
     this.portraitMix.open.value = this.amount.open;
-    if (this.portrait && viewer) this.portrait.rotation.y = Math.atan2(viewer.x - this.portrait.position.x, viewer.z - this.portrait.position.z);
+    if (this.portrait && viewer) {
+      // he turns to her, but only so far either way from where he faces: a card is never seen edge-on
+      const toViewer = Math.atan2(viewer.x - this.portrait.position.x, viewer.z - this.portrait.position.z);
+      const off = Math.atan2(Math.sin(toViewer - this.keeper.rotation.y), Math.cos(toViewer - this.keeper.rotation.y));
+      this.portrait.rotation.y = this.keeper.rotation.y + THREE.MathUtils.clamp(off, -PORTRAIT_TURN, PORTRAIT_TURN);
+    }
     const light = this.group.getObjectByName('hoard-light') as THREE.PointLight;
     light.intensity = 3 * this.glow.value;
   }

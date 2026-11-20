@@ -233,8 +233,9 @@ export class Director {
       this.api.setMistFront(mistFrontFor(this.state), this.mistSet ? 9 : 0);
       this.mistSet = true;
     }
-    // he is not in the valley's open view until she has tracked him: before that there is only the cliff
-    this.api.showKeeper(chapter === 'keeper' || chapter === 'dawn' || chapter === 'end');
+    // he is there only for his own chapter and the dawn he opened: not before she tracks him, and not sitting on the
+    // ledge in free roam's daylight once the story is over (critic 2026-11-21)
+    this.api.showKeeper(chapter === 'keeper' || chapter === 'dawn');
     // levitation lifts her higher once the valley is whole (DECISIONS E22); setPowers turns it on when it is hers
     this.api.setLevitationCeiling(chapter === 'dawn' || chapter === 'end' ? 8 : 4);
     this.api.setPowers(this.state.powers);
