@@ -194,6 +194,8 @@ export class Director {
     }
     // he is not in the valley's open view until she has tracked him: before that there is only the cliff
     this.api.showKeeper(chapter === 'keeper' || chapter === 'dawn' || chapter === 'end');
+    // levitation lifts her higher once the valley is whole (DECISIONS E22); setPowers turns it on when it is hers
+    this.api.setLevitationCeiling(chapter === 'dawn' || chapter === 'end' ? 8 : 4);
     this.api.setPowers(this.state.powers);
     this.placeTraces();
   }

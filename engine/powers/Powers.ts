@@ -26,6 +26,8 @@ export type PowerHost = {
   canAct(): boolean;
   sage(): { position: THREE.Vector3; heading: number; transformed: boolean };
   probe: OrbProbe;
+  /** Player.setLevitation: the powers decide when it is hers and how high */
+  levitate(levitation: { enabled: boolean; ceilingMeters: number }): void;
 };
 
 /** a glass tree touched by an orb colours in this far around the touch, and the colour drains back over this long */
@@ -42,6 +44,8 @@ export class Powers {
   private story: StoryPowers = NONE;
   private readonly granted = new Set<Power>();
   private wasHolding = false;
+  /** how high levitation lifts her (DECISIONS E22): about 4 m, about 8 m after dawn */
+  private ceilingMeters = 4;
   private touchLeft = 0;
   private readonly reducedMotion: MediaQueryList | null;
   private readonly hand = new THREE.Vector3();
@@ -60,11 +64,22 @@ export class Powers {
 
   setStory(powers: StoryPowers) {
     this.story = powers;
+    this.applyLevitation();
+  }
+
+  setLevitationCeiling(metres: number) {
+    this.ceilingMeters = metres;
+    this.applyLevitation();
+  }
+
+  private applyLevitation() {
+    this.host.levitate({ enabled: this.usable().levitate, ceilingMeters: this.ceilingMeters });
   }
 
   /** debug and tests: a power without its trial ('all' for every one) */
   grant(power: Power | 'all') {
     for (const p of power === 'all' ? POWERS : [power]) this.granted.add(p);
+    this.applyLevitation();
   }
 
   usable(): StoryPowers {

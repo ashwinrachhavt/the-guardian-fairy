@@ -161,6 +161,8 @@ export type EngineApi = {
   setPowers(powers: Powers): void;
   /** a power is hers: light gathers around her and a soft chime, no words */
   powerEarned(power: Power): void;
+  /** how high levitation lifts her once it is hers (m): about 4, about 8 after dawn (DECISIONS E22) */
+  setLevitationCeiling(metres: number): void;
   readonly listen: ListenApi;
   readonly orbs: OrbApi;
   /** stop the world's clock and her controls (the pause screen) */

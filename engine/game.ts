@@ -403,6 +403,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     canAct: () => controlEnabled && !engine.frozen && !shots.active && !letterboxed && place === 'forest',
     sage: () => ({ position: player.position, heading: player.heading, transformed: outfit === 'fairy' }),
     probe,
+    levitate: (levitation) => player.setLevitation(levitation),
   });
   if (params.allPowers) powers.grant('all');
   engine.scene.add(...powers.objects);
@@ -837,6 +838,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       sparkles = points.map((p) => ({ at: new THREE.Vector3(p.x, valley.heightfield.heightAt(p.x, p.z) + p.height, p.z), color: p.color }));
     },
     setPowers: (given) => powers.setStory(given),
+    setLevitationCeiling: (metres) => powers.setLevitationCeiling(metres),
     powerEarned: () => powers.earned(),
     listen: powers.traces,
     orbs: powers.orbs,
