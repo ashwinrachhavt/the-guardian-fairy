@@ -49,7 +49,8 @@ export async function launch(): Promise<Session> {
   // a fresh page per capture: each game holds a GPU device, and headless Chrome runs out after a few navigations
   const newPage = async () => {
     await current?.close();
-    const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: 1 });
+    // DPR=2: a Retina screen's pixel count (the high tier renders at up to 2x)
+    const page = await browser.newPage({ viewport: VIEWPORT, deviceScaleFactor: Number(process.env.DPR ?? 1) });
     page.on('console', (m) => {
       if (m.type() === 'error' || m.type() === 'warning') lines.push(`[${m.type()}] ${m.text()}`);
     });

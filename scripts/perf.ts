@@ -43,14 +43,19 @@ try {
       // the worst frame of the walk and of a slow look around where it ends, not only its last frame
       let { drawCalls, triangles } = s;
       await page.evaluate(() => window.__sage?.walk(4, { moveY: 0, moveX: 0, lookX: 0.026 }));
+      // the breakdown kept is the worst frame's, so the number over budget can be explained
+      let breakdown = await page.evaluate(() => window.__sage?.drawBreakdown());
+      let worst = 0;
       for (let i = 0; i < 16; i++) {
         await page.waitForTimeout(250);
         const now = await page.evaluate(() => window.__sage?.stats());
         if (!now) continue;
         drawCalls = Math.max(drawCalls, now.drawCalls);
         triangles = Math.max(triangles, now.triangles);
+        const rows = await page.evaluate(() => window.__sage?.drawBreakdown());
+        const draws = rows?.reduce((n, r) => n + r.draws, 0) ?? 0;
+        if (draws > worst) [worst, breakdown] = [draws, rows];
       }
-      const breakdown = await page.evaluate(() => window.__sage?.drawBreakdown());
       const over = [s.frameMsP95 > BUDGET_P95_MS[tier] && 'frame time', drawCalls > BUDGET_DRAWS[tier] && 'draw calls', triangles > BUDGET_TRIANGLES[tier] && 'triangles'].filter(Boolean);
       const ok = over.length === 0;
       failed ||= !ok;
