@@ -25,6 +25,8 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
   const alongCreek = () => VALLEY.zMin + 2 + rand() * (VALLEY.zMax - VALLEY.zMin - 4);
   /** the stepping stones' stretch of water at the bend stays as the river trial lays it */
   const atTheBend = (z: number) => Math.abs(z - SITES.riverBend.z) < 9;
+  /** the plunge pool and the water below it stay open: Granny rises beside it at dawn, and the camera looks across it */
+  const belowTheFalls = (z: number) => z < PLUNGE_POOL.z + PLUNGE_POOL.halfLength + 8;
 
   // cobbles in drifts at the waterline, half in the water and half on the wet bank
   // the low tier keeps the creek's water and banks but not its stones and bank ferns: in free roam at the meadow it
@@ -39,7 +41,7 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
       const z = z0 + (rand() - 0.5) * 2.4;
       const x = creekX(z) + s0 * (waterHalfWidth(z) + (rand() - 0.62) * 1.5);
       const placement: Placement = { kind: 'rock', variant: Math.floor(rand() * 7), x, z, rotY: turn(), scale: 0.16 + rand() * rand() * 0.38, loose: true };
-      if (trailDistance(x, z) < 1.4 || keep.nearStoryPlace(x, z, 1.2)) continue;
+      if (trailDistance(x, z) < 1.4 || keep.nearStoryPlace(x, z, 1.2) || belowTheFalls(z)) continue;
       out.push(placement);
     }
   }
@@ -48,7 +50,7 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
     const z = rand() < 0.65 ? RIFFLES[Math.floor(rand() * RIFFLES.length)]![0] + (rand() - 0.5) * 7 : alongCreek();
     const x = creekX(z) + (rand() - 0.5) * 2 * waterHalfWidth(z) * 0.85;
     const placement: Placement = { kind: 'rock', variant: Math.floor(rand() * 7), x, z, rotY: turn(), scale: 0.55 + rand() * 0.8 };
-    if (atTheBend(z) || trailDistance(x, z) < 2.6 || keep.nearStoryPlace(x, z, 2.5) || z < PLUNGE_POOL.z - 2) continue;
+    if (atTheBend(z) || trailDistance(x, z) < 2.6 || keep.nearStoryPlace(x, z, 2.5) || belowTheFalls(z)) continue;
     out.push(placement);
   }
   // ferns on the damp banks, in beds, leaning out over the water
@@ -60,7 +62,7 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
       const z = z0 + (rand() - 0.5) * 3;
       const x = creekX(z) + s0 * (waterHalfWidth(z) + 0.35 + rand() * 2.6);
       const placement: Placement = { kind: 'fern', variant: Math.floor(rand() * 4), x, z, rotY: turn(), scale: 0.7 + rand() * 0.7 };
-      if (!inPlayArea(x, z) || trailDistance(x, z) < 1.4 || keep.inMissionStrip(x, z) || keep.nearStoryPlace(x, z, 1.4) || atTheBend(z)) continue;
+      if (!inPlayArea(x, z) || trailDistance(x, z) < 1.4 || keep.inMissionStrip(x, z) || keep.nearStoryPlace(x, z, 1.4) || atTheBend(z) || belowTheFalls(z)) continue;
       out.push(placement);
     }
   }
@@ -98,7 +100,8 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
     const z = grove.z + (rand() - 0.5) * 90;
     return [creekX(z) + wallSide * (halfWidth(z) + from + rand() * (to - from)), z];
   };
-  for (let i = 0; i < count(24); i++) {
+  // big far stones are what the low tier cannot spare: in free roam at the meadow they are still in view
+  for (let i = 0; i < (density < 0.6 ? 0 : count(24)); i++) {
     const [x, z] = onWall(3, 20);
     const placement: Placement = { kind: 'rock', variant: Math.floor(rand() * 7), x, z, rotY: turn(), scale: 1.6 + rand() * 1.8 };
     if (trailDistance(x, z) < 4 || keep.nearStoryPlace(x, z, 4)) continue;
