@@ -11,11 +11,11 @@ import { material, part, within, type Rig } from './animalRig';
 
 type V3 = readonly [number, number, number];
 /** the late-year coat: warm grey-brown, darker along the spine, white beneath */
-const TAWNY = hex(0x84705c);
-const BACK = hex(0x5a4a3c);
+const TAWNY = hex(0x9c8a76);
+const BACK = hex(0x6c5b4a);
 const BELLY = hex(0xe9e5dc);
 const CREAM = hex(0xf1eee6);
-const LOWER_LEG = hex(0x9a8670);
+const LOWER_LEG = hex(0xa89683);
 const HOOF = hex(0x1e1916);
 const NOSE = hex(0x141110);
 const EAR_INNER = hex(0xd8cbbd);
@@ -47,7 +47,7 @@ function torsoGeometry() {
       coat,
     ),
   ];
-  parts.push(paint(blob([0.15, 0.19, 0.14], [0, 0.77, 0.38]), coat));
+  parts.push(paint(blob([0.14, 0.17, 0.16], [0, 0.78, 0.33]), coat));
   for (const s of [-1, 1]) {
     parts.push(paint(blob([0.07, 0.15, 0.15], [s * 0.075, 0.71, -0.34]), coat));
     parts.push(paint(blob([0.06, 0.14, 0.12], [s * 0.08, 0.74, 0.28]), coat));
@@ -62,7 +62,7 @@ function neckGeometry() {
     out.lerp(CREAM, smooth(0.35, 0.7, -n.y * 0.8 + n.z * 0.6) * smooth(1.06, 1.14, p.y) * smooth(1.3, 1.24, p.y));
   };
   return paint(
-    tube([[0, 0.84, 0.2], [0, 0.95, 0.35], [0, 1.1, 0.48], [0, 1.22, 0.57], [0, 1.3, 0.62]], [0.12, 0.1, 0.085, 0.07, 0.066], { flat: 0.85, sides: 20, density: 7 }),
+    tube([[0, 0.76, 0.1], [0, 0.86, 0.26], [0, 0.97, 0.37], [0, 1.1, 0.48], [0, 1.22, 0.57], [0, 1.3, 0.62]], [0.15, 0.135, 0.105, 0.085, 0.07, 0.066], { flat: 0.85, sides: 20, density: 7 }),
     throat,
   );
 }
@@ -147,16 +147,16 @@ export function deer(): Rig {
   tail.position.set(TAIL[0], TAIL[1], TAIL[2]);
   const front = part(
     legsGeometry(
-      (s) => [[s * 0.09, 0.72, 0.3], [s * 0.09, 0.55, 0.28], [s * 0.085, 0.3, 0.31], [s * 0.085, 0.07, 0.32], [s * 0.085, 0.02, 0.335], [s * 0.085, 0.003, 0.345]],
-      [0.075, 0.055, 0.032, 0.024, 0.027, 0.01],
+      (s) => [[s * 0.085, 0.8, 0.28], [s * 0.09, 0.6, 0.29], [s * 0.09, 0.5, 0.28], [s * 0.085, 0.3, 0.31], [s * 0.085, 0.07, 0.32], [s * 0.085, 0.02, 0.335], [s * 0.085, 0.003, 0.345]],
+      [0.09, 0.07, 0.05, 0.032, 0.024, 0.027, 0.01],
     ),
     mat,
     FORE_HIP,
   );
   const hind = part(
     legsGeometry(
-      (s) => [[s * 0.095, 0.74, -0.36], [s * 0.1, 0.52, -0.26], [s * 0.085, 0.3, -0.4], [s * 0.085, 0.07, -0.375], [s * 0.085, 0.02, -0.355], [s * 0.085, 0.003, -0.345]],
-      [0.1, 0.062, 0.034, 0.022, 0.026, 0.01],
+      (s) => [[s * 0.09, 0.82, -0.32], [s * 0.1, 0.62, -0.3], [s * 0.1, 0.5, -0.27], [s * 0.085, 0.3, -0.4], [s * 0.085, 0.07, -0.375], [s * 0.085, 0.02, -0.355], [s * 0.085, 0.003, -0.345]],
+      [0.13, 0.1, 0.06, 0.034, 0.022, 0.026, 0.01],
     ),
     mat,
     HIND_HIP,
