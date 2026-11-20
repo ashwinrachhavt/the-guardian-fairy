@@ -53,8 +53,14 @@ export function ledgeDressing(seed = 77): Placement[] {
   around(26, (angle) => {
     const fern = rand() < 0.55;
     const p = fromEdge(angle, -(fern ? 0.45 + rand() * 0.5 : 0.25 + rand() * 0.7));
-    const scale = fern ? 0.7 + rand() * 0.4 : 0.6 + rand() * 0.5;
+    const scale = fern ? 1.0 + rand() * 0.6 : 0.7 + rand() * 0.6;
     out.push({ kind: fern ? 'fern' : 'moss', variant: Math.floor(rand() * 8), x: p.x, z: p.z, rotY: rand() * Math.PI * 2, scale, lift: top - valleyHeight(p.x, p.z) });
+  });
+  // a few stones on the rim away from where she rises, so its top edge is never one straight line
+  around(9, (angle) => {
+    const p = fromEdge(angle, -(0.5 + rand() * 0.4));
+    if (onApproach(p.x, p.z + 3) || rand() < 0.35) return;
+    out.push({ kind: 'boulder', variant: Math.floor(rand() * 4), x: p.x, z: p.z, rotY: rand() * Math.PI * 2, scale: 0.45 + rand() * 0.3, lift: top - valleyHeight(p.x, p.z) });
   });
   // the stones the keeper's heaps lean on, at the back of the top
   HOARD_HEAPS.forEach((heap, i) => {

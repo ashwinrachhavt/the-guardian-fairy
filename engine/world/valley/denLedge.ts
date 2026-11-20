@@ -34,7 +34,7 @@ const BEDS = [0, 0.27, 0.58, 1] as const;
 /** how wide a block of stone is along the face (m), give or take a third */
 const BLOCK_METRES = 1.7;
 /** the deepest the face ever sets back from the outline she collides with (m) */
-const DEEPEST = 0.62;
+const DEEPEST = 0.8;
 const ROOTS = 7;
 /** the foot of the falls, where the spray is heaviest */
 const FALLS = { x: creekX(VALLEY.fallsZ), z: VALLEY.fallsZ };
@@ -52,22 +52,37 @@ type RimPoint = { a: number; r: number; s: number };
  * face (0 at the lip, 1 at the buried foot). Each bed juts at its top and is undercut toward its bottom; each block
  * sits a little in or out of its neighbours, and its bed lines wander. It is never negative, so she never walks into rock.
  */
-function faceRecess(s: number, t: number): { recess: number; bed: number; under: number } {
-  const blockAt = (bed: number) => Math.floor(s / BLOCK_METRES + hash(bed, 7) * 3 + Math.sin(s * 0.37 + bed) * 0.35);
+function faceRecess(s: number, t: number): { recess: number; bed: number; under: number; joint: number } {
+  const along = (bed: number) => s / BLOCK_METRES + hash(bed, 7) * 3 + Math.sin(s * 0.37 + bed) * 0.45;
+  const blockAt = (bed: number) => Math.floor(along(bed));
+  // where a bed line lies under this block: it wanders block to block, and now and then a block runs through it
+  const lineAt = (line: number) => {
+    const h = hash(blockAt(line), line + 5);
+    return h < 0.22 ? null : BEDS[line]! + (h - 0.6) * 0.22 + Math.sin(s * 0.9 + line * 2) * 0.03;
+  };
+  let from = 0;
+  let to = 1;
   let bed = 0;
-  while (bed < BEDS.length - 2) {
-    const shift = (hash(blockAt(bed + 1), bed + 1) - 0.5) * 0.08;
-    if (t < BEDS[bed + 1]! + shift) break;
-    bed++;
+  for (let line = 1; line < BEDS.length - 1; line++) {
+    const y = lineAt(line);
+    if (y === null) continue;
+    if (t >= y) {
+      from = y;
+      bed = line;
+    } else {
+      to = y;
+      break;
+    }
   }
   const block = blockAt(bed);
-  const from = BEDS[bed]! + (bed > 0 ? (hash(block, bed) - 0.5) * 0.08 : 0);
-  const to = BEDS[bed + 1]! + (bed < BEDS.length - 2 ? (hash(blockAt(bed + 1), bed + 1) - 0.5) * 0.08 : 0);
   const u = Math.min(1, Math.max(0, (t - from) / Math.max(0.05, to - from)));
   const under = Math.pow(u, 1.7);
-  const set = hash(block, bed + 11) * 0.22 + bed * 0.04;
-  const grain = Math.sin(s * 3.1 + t * 17) * 0.025 + Math.sin(s * 7.7 - t * 9) * 0.015;
-  return { recess: Math.min(DEEPEST, Math.max(0.03, 0.05 + set + under * 0.3 + grain)), bed, under };
+  const set = hash(block, bed + 11) * 0.34 + bed * 0.05;
+  // a cracked joint between two blocks: a narrow groove
+  const f = along(bed) - block;
+  const joint = 1 - THREE.MathUtils.smoothstep(Math.min(f, 1 - f), 0, 0.07);
+  const grain = Math.sin(s * 3.1 + t * 17) * 0.03 + Math.sin(s * 7.7 - t * 9) * 0.02;
+  return { recess: Math.min(DEEPEST, Math.max(0.03, 0.05 + set + under * 0.32 + joint * 0.12 + grain)), bed, under, joint };
 }
 
 /** 0..1: how wet the stone is here, from the spray of the falls and the creek beside it */
@@ -117,7 +132,7 @@ export async function buildDenLedge(heightfield: Heightfield, assets: Assets, wo
     const z = cz + Math.sin(p.a) * d;
     const ground = heightfield.heightAt(x, z) - BURY;
     // the lip is chipped: some blocks have lost a hand of stone off their top edge
-    const chip = t === 0 ? hash(Math.floor(p.s / BLOCK_METRES), 3) * 0.12 : 0;
+    const chip = t === 0 ? Math.max(0, hash(Math.floor(p.s / BLOCK_METRES), 3) - 0.4) * 0.3 : 0;
     const y = top - 0.1 - chip + (ground - top + 0.1) * t;
     return new THREE.Vector3(x, y, z);
   };
@@ -126,8 +141,8 @@ export async function buildDenLedge(heightfield: Heightfield, assets: Assets, wo
     for (const p of rim) {
       const v = facePoint(p, t);
       positions.push(v.x, v.y, v.z);
-      const { under } = faceRecess(p.s, t);
-      rock.push(1 - 0.5 * under, wetness(v.x, v.z, t), 1 - THREE.MathUtils.smoothstep(t, 0.02, 0.2), 0);
+      const { under, joint } = faceRecess(p.s, t);
+      rock.push((1 - 0.5 * under) * (1 - 0.45 * joint), wetness(v.x, v.z, t), 1 - THREE.MathUtils.smoothstep(t, 0.02, 0.2), 0);
     }
   }
   const ring = (row: number) => 1 + row * AROUND;
