@@ -17,7 +17,7 @@ const MOTE_RISE = { metres: 1.9, seconds: 2.6 };
 /** a trace counts as revealed once it is this bright */
 const REVEALED = 0.5;
 /** a thread floats this high over the ground (m), each piece this long (m): longer than their spacing, so they overlap */
-const THREAD = { height: 0.45, length: 0.62, width: 0.075, pulseSpeed: 2.6, pulseWave: 1.8 };
+const THREAD = { height: 0.38, length: 0.62, width: 0.075, pulseSpeed: 2.6, pulseWave: 1.8 };
 
 export class ListenTraces implements ListenApi {
   readonly group = new THREE.Group();
@@ -41,7 +41,7 @@ export class ListenTraces implements ListenApi {
     this.discs = this.instanced(disc, glowDisc('ember', 3, 0.9), CAPACITY);
     this.wisps = this.instanced(crossedPlanes(0.62, 2.1), glowWisp('ember', 3.2), CAPACITY);
     this.motes = this.instanced(new THREE.IcosahedronGeometry(0.06, 1), glowBall('ember', 5), CAPACITY * MOTES_PER_TRACE);
-    this.strands = this.instanced(crossedRibbon(THREAD.width, THREAD.length), glowStrand('ember', 3.4), CAPACITY);
+    this.strands = this.instanced(crossedRibbon(THREAD.width, THREAD.length), glowStrand('ember', 2.1), CAPACITY);
   }
 
   private instanced(geometry: THREE.BufferGeometry, material: THREE.Material, count: number) {

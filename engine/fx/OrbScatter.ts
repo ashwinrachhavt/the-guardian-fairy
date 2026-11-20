@@ -67,7 +67,7 @@ export class OrbScatter {
       return m;
     };
     const petal = petalOf(MOTE_COLORS.rhodo, 1.3);
-    this.paper = petalOf(PAPER, 0.85);
+    this.paper = petalOf(PAPER, 0.62);
     this.petal = petal;
     const leafCut = leafShape();
     const leaves = LEAF_COLORS.map((hex) => {
