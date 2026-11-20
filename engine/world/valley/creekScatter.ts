@@ -27,8 +27,10 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
   const atTheBend = (z: number) => Math.abs(z - SITES.riverBend.z) < 9;
 
   // cobbles in drifts at the waterline, half in the water and half on the wet bank
-  // (none on the low tier: far off, a few hundred small stones are triangles it cannot spare)
-  const cobbleDrifts = density < 0.6 ? 0 : count(180);
+  // the low tier keeps the creek's water and banks but not its stones and bank ferns: in free roam at the meadow it
+  // has no triangles to spare for them
+  const creekSide = (n: number) => (density < 0.6 ? 0 : count(n));
+  const cobbleDrifts = creekSide(180);
   for (let i = 0; i < cobbleDrifts; i++) {
     const z0 = alongCreek();
     const s0 = side();
@@ -42,7 +44,7 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
     }
   }
   // boulders in the current: most where a riffle breaks, a few in the runs
-  for (let i = 0; i < count(90); i++) {
+  for (let i = 0; i < creekSide(90); i++) {
     const z = rand() < 0.65 ? RIFFLES[Math.floor(rand() * RIFFLES.length)]![0] + (rand() - 0.5) * 7 : alongCreek();
     const x = creekX(z) + (rand() - 0.5) * 2 * waterHalfWidth(z) * 0.85;
     const placement: Placement = { kind: 'rock', variant: Math.floor(rand() * 7), x, z, rotY: turn(), scale: 0.55 + rand() * 0.8 };
@@ -50,7 +52,7 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
     out.push(placement);
   }
   // ferns on the damp banks, in beds, leaning out over the water
-  for (let i = 0; i < count(150); i++) {
+  for (let i = 0; i < creekSide(150); i++) {
     const z0 = alongCreek();
     const s0 = side();
     const fronds = 3 + Math.floor(rand() * 6);
