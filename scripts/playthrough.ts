@@ -26,6 +26,14 @@ const expectStory = async (label: string, want: Record<string, unknown>, timeout
   });
   console.log(`ok  ${label}`);
 };
+/** the powers the story has given her (DECISIONS E20), checked at each trial */
+const expectPowers = async (label: string, want: { listen: boolean; orb: boolean; levitate: boolean }) => {
+  const powers = (await story())?.powers;
+  if (JSON.stringify(powers) !== JSON.stringify(want)) throw new Error(`${label}: wanted powers ${JSON.stringify(want)}, story has ${JSON.stringify(powers)}`);
+  const usable = await page.evaluate(() => window.__sage!.powers());
+  if (JSON.stringify(usable) !== JSON.stringify(want)) throw new Error(`${label}: the engine lets her use ${JSON.stringify(usable)}`);
+  console.log(`ok  ${label}`);
+};
 const open = async (query: string) => {
   await page.goto(`${BASE_URL}/?debug=1&test=1&story=1&hud=0&ai=off&${query}`);
   await page.waitForFunction(() => (window.__sage?.stats().frames ?? 0) > 60 && !!window.__story, undefined, { timeout: 90_000 });
@@ -74,6 +82,8 @@ try {
   console.log('ok  the arrival shot plays and hands over');
   await page.waitForTimeout(1500);
   await shot('1-arriving');
+  await expectPowers('she arrives with no powers', { listen: false, orb: false, levitate: false });
+  if (await page.evaluate(() => window.__sage!.castOrb())) throw new Error('an orb was cast before the grove gave it');
 
   // the arrival (E18): the forest stays beautiful until she is at the water, and its small joys are hers to take or leave
   const bankX = creekX(SITES.riverBend.z) + 3.4;
@@ -184,6 +194,22 @@ try {
   await momentOver('the grove opens as a moment and control comes back');
   await page.waitForTimeout(800);
   await shot('5-transformed');
+  await expectPowers('the river trial gives Listen, and only Listen', { listen: true, orb: false, levitate: false });
+  if (await page.evaluate(() => window.__sage!.castOrb())) throw new Error('an orb was cast in the grove before its trial');
+  // Listen shows the trace by a glass tree when she is near it, and only while she listens
+  const groveTrace = (await page.evaluate(() => window.__sage!.traces())).find((t) => t.id === 'grove-0');
+  if (!groveTrace) throw new Error('the grove has no Listen trace by its first tree');
+  await page.evaluate(([x, z]) => window.__sage!.place(x + 2.5, z + 1.5, 0.8), [groveTrace.x, groveTrace.z] as const);
+  await page.waitForTimeout(600);
+  if (await page.evaluate(() => window.__sage!.traces().some((t) => t.revealed))) throw new Error('a trace shows without Listen');
+  await page.keyboard.down('q');
+  await page.waitForFunction(() => window.__sage!.traces().some((t) => t.id === 'grove-0' && t.revealed), undefined, { timeout: 3000 }).catch(() => {
+    throw new Error('holding Q does not reveal the trace beside her');
+  });
+  await shot('5a-listen');
+  await page.keyboard.up('q');
+  await page.waitForFunction(() => !window.__sage!.traces().some((t) => t.revealed), undefined, { timeout: 3000 });
+  console.log('ok  holding Q reveals the trace beside her, and letting go hides it');
 
   const kept = await story();
   if (kept?.memories.length !== 1 || kept.memories[0]!.text !== 'The creek behind the house, loud after rain.') throw new Error(`memory not kept once: ${JSON.stringify(kept?.memories)}`);
@@ -219,6 +245,12 @@ try {
   await momentOver('the meadow opens as a moment and control comes back');
   await page.waitForTimeout(800);
   await shot('5e-grove-healed');
+  await expectPowers('the grove trial gives the ember orb', { listen: true, orb: true, levitate: false });
+  if (!(await page.evaluate(() => window.__sage!.castOrb()))) throw new Error('the orb would not cast once given');
+  await page.waitForFunction(() => window.__sage!.lastOrbHit() !== null, undefined, { timeout: 4000 }).catch(() => {
+    throw new Error('the orb landed on nothing');
+  });
+  console.log(`ok  an orb lands on ${(await page.evaluate(() => window.__sage!.lastOrbHit()))?.target}`);
 
   // Chapter 3: the animals' voices. One wrong offer first, then the chain.
   const meet = async (animal: keyof typeof MEADOW_ANIMALS, prompt: string) => {
@@ -242,6 +274,7 @@ try {
   await expectStory('three trials passed: the forest changes her', { chapter: 'keeper', outfit: 'fairy' }, 40_000);
   await momentOver('the rest of the valley opens as a moment and control comes back');
   await shot('6b-meadow-healed');
+  await expectPowers('the transformation gives levitation', { listen: true, orb: true, levitate: true });
 
   // Chapter 4: night, the trail of signs, the den
   await page.waitForTimeout(15_000);
