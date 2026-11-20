@@ -1,7 +1,23 @@
 # Handoff
 
-**Last updated:** 2026-11-19 (scope grill; powers, world missions and free roam built by six helpers).
+**Last updated:** 2026-11-19 late (paused at the usage limit with four helpers mid-work; see the first section).
 **State:** branch `feat/p10-valley-map` at 8d7ac9f; pushed up to db83808 only, so the work below is local. Production is still the older build. `pnpm check` passes (191 tests, 1 skipped). Helper D's full `pnpm playthrough` passed, from the bookstore through to the end of free roam, on the final combined code. Port 3100 may be held by Docker; helpers used 3121 to 3126.
+
+## 2026-11-19 late: paused at the usage limit (resume here)
+
+Merged on `feat/p10-valley-map` (27175fd, NOT pushed past a789652): G's polish (ledge as layered mossy rock, jars heaped, continuous Listen thread, papery Hollow petals, leaf shapes, the raven's reaction, a still chickadee while guiding) and 17fcd46 (the harness launches Playwright's cached headless Chromium on the real GPU, WebGL2 path; **never the author's Chrome**, which they forbade). `pnpm check` passes (196 tests).
+
+The critic's ranked report of 25 gaps was returned in chat. Its evidence is in `artifacts/critic/2026-11-21/` (gitignored; the folder name is the critic's label, it ran on Nov 19).
+
+**Paused helpers.** Their work sits on local branches in `.claude/worktrees/agent-*`. Each needs a rebase onto 27175fd, then one verification run, a review of its stills, and a merge:
+- **H, performance** (`worktree-agent-a061ba5c16ab2ea1a`, 7 commits, clean): perf broken down by pass, the den, animals, grove objects and falls mist drawn only within reach, the chickadee as one mesh, hair blooms merged. Story mode is inside budget on both tiers by its last word; free-roam perf and WebKit are not measured yet.
+- **I, camera and framing** (`feat/p10-camera-framing`, last commit "WIP paused…", unverified): foliage near the lens, the Keep wandering spawn, the Granny dawn camera (the ledge stands between the camera and GRANNY_SPOT: fix it with the camera, not the rock), the transformation, the meadow opening, the release, and a camera glance at wrong-voice reactions (it was mid-way through this).
+- **J, creek and ground** (`worktree-agent-a83090ce5e43ab09f`, a large "WIP paused…" commit, unverified): the creek's width, banks and boulders, the plunge pool, stepping stones, the grove floor, night ground. It was waiting for the lock.
+- **K, characters and controls** (`worktree-agent-af7d4702c49462c47`, 22 commits, clean, final stills/playthrough not run): orb reticle and aim assist, a stronger Listen dim, the ledge guidance, the deer at real scale, the keeper graded and kept to his chapter, the dress at night with a fill light, raven stump bark.
+
+**Rules for resuming:** one browser at a time through the lock `mkdir <scratchpad>/browser.lock`; only `launch()` from `scripts/lib/browser.ts`; stop dev servers when idle. Three Chromes at once overheated the Mac.
+
+**Still the author's:** Granny's dawn words and the hidden memory (bracketed placeholders show on screen); wording to teach Q and click; names for the orb and levitation; the two weak riddles; the draft lines; whether "Songwater Creek" and "Laurel Cove" are canon; the den on a ledge versus a cave behind the falls.
 
 ## 2026-11-19: scope plan and the powers (read `specs/SCOPE_PLAN.md` first)
 
