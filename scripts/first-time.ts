@@ -10,9 +10,9 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { MEADOW_ANIMALS, TRAIL } from '../engine/world/valley/layout';
-import { GROVE_RIDDLES } from '../content/trials';
-import { GROVE_ANSWERS } from '../game/groveObjects';
-import type { StoryState } from '../game/story/state';
+import { GROVE_RIDDLES, RIVER_VERSE } from '../content/trials';
+import { GROVE_ANSWERS, OBJECT_NAMES } from '../game/groveObjects';
+import { initialState, SAVE_VERSION, type StoryState } from '../game/story/state';
 import { BASE_URL, launch, ROOT } from './lib/browser';
 
 const dir = join(ROOT, 'artifacts', 'first-time');
@@ -29,6 +29,8 @@ const clock = () => `${((Date.now() - started) / 1000).toFixed(0)} s`;
 let held = 0;
 /** the grove: the last riddle she heard (by page) */
 let riddle: number | null = null;
+/** what she has come to pick up, as its prompt names it (null: anything) */
+let wanted: string | null = null;
 
 /** walk toward a point for a while; true when she got within reach of it */
 async function walkToward(x: number, z: number, seconds: number, reach = 1.6): Promise<boolean> {
@@ -62,7 +64,12 @@ async function walkToward(x: number, z: number, seconds: number, reach = 1.6): P
 }
 
 try {
-  await page.goto(`${BASE_URL}/?debug=1&test=1&story=1&ai=off&new=1&start=forest`);
+  // FROM=grove starts from a save with the river healed, to play the grove on its own
+  if (process.env.FROM === 'grove') {
+    const save = { ...initialState('forest'), saveVersion: SAVE_VERSION, chapter: 'grove', riverBeat: 'transformed', verseMended: true, stonesPlaced: [0, 1, 2, 3, 4], powers: { listen: true, orb: false, levitate: false } };
+    await page.addInitScript((s) => window.localStorage.setItem('sage.story', s), JSON.stringify(save));
+  }
+  await page.goto(`${BASE_URL}/?debug=1&test=1&story=1&ai=off&start=forest${process.env.FROM === 'grove' ? '' : '&new=1'}`);
   await page.waitForFunction(() => (window.__sage?.stats().frames ?? 0) > 60 && !!window.__story, undefined, { timeout: 90_000 });
   let chapter = '';
   let arrived = false;
@@ -116,11 +123,22 @@ try {
         const bird = await page.evaluate(() => window.__sage!.state().chickadee);
         if (bird) target = { x: bird[0]!, z: bird[2]! };
       }
+      // the river: she reads the verse and fetches the word for the gap where it breaks off
+      wanted = null;
+      if (s.chapter === 'river' && s.riverBeat === 'hollowRevealed' && !s.verseMended) {
+        const next = [0, 1, 2, 3, 4].find((i) => !s.stonesPlaced.includes(i));
+        const laid = await page.evaluate(() => window.__sage!.wordStones());
+        if (next !== undefined && laid) {
+          wanted = `“${RIVER_VERSE.answers[next]}”`;
+          if (s.stoneInHand !== next) target = laid.stones[next]!;
+        }
+      }
       // the grove: once she has heard a riddle and holds nothing, she goes for its answer; holding it, she follows the
       // waypoint back to the tree
       if (s.chapter === 'grove' && riddle !== null) {
         const things = await page.evaluate(() => window.__sage!.groveObjects());
         const answer = things.lying.find((o) => o.kind === GROVE_ANSWERS[riddle!]);
+        wanted = OBJECT_NAMES[GROVE_ANSWERS[riddle]!];
         if (things.held !== GROVE_ANSWERS[riddle] && answer) target = answer;
       }
       if (s.chapter === 'meadow' && s.voices) {
@@ -139,11 +157,16 @@ try {
       }
       else await page.waitForTimeout(1500);
       if (await page.locator('kbd', { hasText: 'E' }).first().isVisible().catch(() => false)) {
-        await page.keyboard.press('e');
-        await page.waitForTimeout(1200);
+        // she only picks up what she came for: walking past another thing on the way is not a reason to take it
+        const prompt = (await page.locator('p:has(kbd)').first().textContent().catch(() => '')) ?? '';
+        if (!prompt.includes('Pick up') || !wanted || prompt.includes(wanted)) {
+          await page.keyboard.press('e');
+          await page.waitForTimeout(1200);
+        }
       }
     }
 
+    if (process.env.VERBOSE) console.log(`${clock()} ${s.chapter} ${JSON.stringify(await here())} pages ${s.pagesFound.join()} stones ${s.stonesPlaced.join()} hand ${s.stoneInHand} riddle ${riddle} way ${JSON.stringify(await page.evaluate(() => window.__sage!.waypoint()))} held ${(await page.evaluate(() => window.__sage!.groveObjects())).held} prompt ${(await page.locator('p:has(kbd)').allTextContents()).join('|')}`);
     const after = JSON.stringify(await story()) + JSON.stringify((await here()).map(Math.round));
     idle = after === before ? idle + 1 : 0;
     before = after;

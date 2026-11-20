@@ -67,10 +67,16 @@ try {
   await page.keyboard.press('e');
   await page.getByText(OBJECTIVES.stoneGlows).waitFor({ timeout: 5000 });
   // from the water side, where nothing grows between the camera and the bank
-  const off0 = { x: lying[0]!.x - 3.2, z: lying[0]!.z + 1.5 };
-  await stand(off0.x, off0.z, facing(off0, lying[0]!));
+  // a held camera high over the bank, above the thickets around the glowing stone
+  await stand(lying[0]!.x + 1.5, lying[0]!.z + 1.5, facing({ x: lying[0]!.x + 1.5, z: lying[0]!.z + 1.5 }, lying[0]!));
+  await page.waitForTimeout(600);
+  const ground = (await page.evaluate(() => window.__sage!.state().position[1]!)) as number;
+  const eye: [number, number, number] = [lying[0]!.x - 1.5, ground + 7, lying[0]!.z + 2.5];
+  const look: [number, number, number] = [lying[0]!.x, ground + 0.3, lying[0]!.z];
+  await page.evaluate(([f, t]) => window.__sage!.cameraPose(f, t), [eye, look] as [typeof eye, typeof look]);
   await page.waitForTimeout(1500);
   await still('2b-right-stone-glows');
+  await page.evaluate(() => window.__sage!.cameraFollow());
 
   // 3: in order, every word; the verse as one lands
   for (const stone of [0, 1, 2, 3, 4]) {
