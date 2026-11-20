@@ -49,7 +49,7 @@ import { Powers } from './powers/Powers';
 import type { OrbProbe } from './powers/EmberOrbs';
 import { buildBookstore } from './interiors/Bookstore';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
-import { LENS_CLEAR, LENS_CLEAR_PLAY, VIEW_TARGET } from './veg/viewClearance';
+import { LENS_CLEAR, LENS_CLEAR_PLAY, SHOT_CLEAR, VIEW_TARGET } from './veg/viewClearance';
 import type { EngineApi, LaidFind, OrbHit, WordStonesLaid, Zone } from '@/game/EngineApi';
 import type { Power } from '@/game/story/state';
 import { loadSettings } from '@/game/settings';
@@ -184,8 +184,13 @@ const HAIR_BLOOM = { out: 0.088, up: 0.1, forward: 0.025, scale: 0.85 };
 /** how far from her the carried voice circles (m): its halo is 0.22 m, so it clears her hair and shoulders */
 const WISP_ORBIT = 0.55;
 /** a level opening: how far the lens goes out toward the mist (m), how high it rides, and how long it takes to rise and to come back */
-/** where Granny's spirit stands at dawn: beside the plunge pool, across the falls from the den (x, z) */
-const DAWN_SPIRIT = { x: creekX(-147) + 11, z: -147 };
+/**
+ * where Granny's spirit stands at dawn: beside the plunge pool, across the falls from the den (x, z), about 12 m from
+ * where the chickadee leads Sage, so from the lens behind her the whole 13 m figure fills most of the frame
+ */
+const DAWN_SPIRIT = { x: creekX(-145) + 8, z: -145 };
+/** how wide the corridor of foliage cleared between the lens and her is (m): her raised hand is 4.8 m off her middle */
+const SPIRIT_CLEAR_RADIUS = 6;
 /** the lens for her: metres behind Sage and to her side, height above the ground, and where it aims (m, share of her height) */
 const SPIRIT_VIEW = { back: 6, side: 2.8, height: 0.45, aimAside: 2.5, aimUp: 0.55 };
 /** the transformation's lens: metres from her, height of what it circles, the arc it sweeps in front of her (rad) */
@@ -1010,6 +1015,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       spiritView = view;
       rig.mode = view;
       clearLens(true);
+      SHOT_CLEAR.at.value.set(stand.x, stand.y, stand.z);
+      SHOT_CLEAR.radius.value = SPIRIT_CLEAR_RADIUS;
       void tweens.run(reducedMotion?.matches ? 0 : 5, (k) => {
         view.position.lerpVectors(from.position, to.position, k);
         view.target.lerpVectors(from.target, to.target, k);
@@ -1281,6 +1288,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       }
       spiritView = null;
       clearLens(false);
+      SHOT_CLEAR.radius.value = 0;
       den.group.visible = keeperShown;
     }
     if (transformLit.value === 0) granny.intensity += ((here ? 4 : 0) - granny.intensity) * (1 - Math.exp(-dt * 1.5));
