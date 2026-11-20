@@ -43,6 +43,12 @@ const pivot = new THREE.Vector3();
 const CROWDED_ARM = 1.6;
 const SWING_RADIANS = 0.9;
 const MAX_LIFT = 0.9;
+/**
+ * A glance: the follow camera turns to something that just happened (an animal's wrong-voice reaction) and back.
+ * Share of its length spent turning toward it and back; the extra turn past it (rad) so Sage does not stand in front
+ * of it; a little more pitch, to see over her.
+ */
+const GLANCE = { turn: 0.3, past: 0.28, pitch: 0.1 };
 const WHISKERS: readonly (readonly [number, number])[] = [[0.3, 0], [-0.3, 0], [0, 0.2], [0, -0.2]];
 
 export class CameraRig {
@@ -68,6 +74,10 @@ export class CameraRig {
   private readonly smoothPivot = new THREE.Vector3();
   private snapNext = true;
   private secondsSinceLook = 10;
+  private glanceAt: { x: number; z: number; elapsed: number; seconds: number; cut: boolean } | null = null;
+  /** how far the glance has the camera turned right now (rad), on top of `yaw` */
+  private glanceYaw = 0;
+  private glancePitch = 0;
 
   constructor(
     readonly camera: THREE.PerspectiveCamera,
@@ -82,6 +92,15 @@ export class CameraRig {
     this.yaw = yaw;
     this.pitch = REST_PITCH;
     this.snapNext = true;
+  }
+
+  /**
+   * Turn the follow camera toward a point for `seconds` and back, eased (or cut, for reduced motion). Any look input
+   * from the player ends it where it is.
+   */
+  glance(at: { x: number; z: number }, seconds: number, cut: boolean) {
+    if (this.mode.kind !== 'follow') return;
+    this.glanceAt = { x: at.x, z: at.z, elapsed: 0, seconds, cut };
   }
 
   /** where the follow camera settles behind a standing player: the frame a shot must end on to hand off cleanly */
@@ -105,6 +124,7 @@ export class CameraRig {
     this.yaw += intent.lookX;
     this.pitch = THREE.MathUtils.clamp(this.pitch + intent.lookY, CAMERA_TUNING.minPitch, CAMERA_TUNING.maxPitch);
     this.secondsSinceLook = Math.abs(intent.lookX) + Math.abs(intent.lookY) > 1e-4 ? 0 : this.secondsSinceLook + dt;
+    this.updateGlance(dt, playerPos);
 
     if (mode.kind === 'orbit') {
       this.yaw += mode.speed * dt;
@@ -118,7 +138,8 @@ export class CameraRig {
     const floatK = 1 - Math.exp(-dt / (this.floating > this.floatView ? FLOAT_VIEW.inSeconds : FLOAT_VIEW.outSeconds));
     this.floatView += (this.floating - this.floatView) * floatK;
     const wanted = this.distance * (1 + Math.min(playerSpeed, 4) * 0.03) + FLOAT_VIEW.extraDistance * this.floatView;
-    const pitch = Math.min(CAMERA_TUNING.maxPitch, this.pitch + FLOAT_VIEW.extraPitch * this.floatView);
+    const pitch = Math.min(CAMERA_TUNING.maxPitch, this.pitch + FLOAT_VIEW.extraPitch * this.floatView + this.glancePitch);
+    const yaw = this.yaw + this.glanceYaw;
     const target = scratch.copy(playerPos).setY(playerPos.y + CAMERA_TUNING.pivotHeight);
     if (this.snapNext) {
       this.smoothPivot.copy(target);
@@ -141,8 +162,8 @@ export class CameraRig {
     if (this.secondsSinceLook > 0.8) this.steer(dt, playerPos, wanted);
 
     const cp = Math.cos(pitch);
-    back.set(-Math.sin(this.yaw) * cp, Math.sin(pitch), Math.cos(this.yaw) * cp).normalize();
-    right.set(Math.cos(this.yaw), 0, Math.sin(this.yaw));
+    back.set(-Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp).normalize();
+    right.set(Math.cos(yaw), 0, Math.sin(yaw));
     pivot.copy(this.smoothPivot).addScaledVector(right, CAMERA_TUNING.shoulder);
 
     let free = this.groundLimitedDistance(wanted);
@@ -164,6 +185,37 @@ export class CameraRig {
     cam.position.y = Math.min(cam.position.y + this.lift, this.ceiling);
     cam.position.y = Math.max(cam.position.y, this.world.groundAt(cam.position.x, cam.position.z) + 0.3);
     cam.lookAt(scratch.copy(pivot).setY(pivot.y - 0.05));
+  }
+
+  private updateGlance(dt: number, playerPos: THREE.Vector3) {
+    const g = this.glanceAt;
+    if (!g) return;
+    const towardYaw = Math.atan2(g.x - playerPos.x, -(g.z - playerPos.z));
+    const diff = Math.atan2(Math.sin(towardYaw - this.yaw), Math.cos(towardYaw - this.yaw));
+    const turn = diff + Math.sign(diff || 1) * GLANCE.past;
+    // the player takes the camera: the glance stops where it is, with no snap
+    if (this.secondsSinceLook === 0) {
+      this.yaw += this.glanceYaw;
+      this.glanceYaw = 0;
+      this.glancePitch = 0;
+      this.glanceAt = null;
+      return;
+    }
+    g.elapsed += dt;
+    const k = g.elapsed / g.seconds;
+    let weight: number;
+    if (g.cut) weight = k < 1 ? 1 : 0;
+    else {
+      const ease = (t: number) => t * t * (3 - 2 * t);
+      weight = k < GLANCE.turn ? ease(k / GLANCE.turn) : k > 1 - GLANCE.turn ? ease(Math.max(0, (1 - k) / GLANCE.turn)) : 1;
+    }
+    this.glanceYaw = turn * weight;
+    this.glancePitch = GLANCE.pitch * weight;
+    if (k >= 1) {
+      this.glanceYaw = 0;
+      this.glancePitch = 0;
+      this.glanceAt = null;
+    }
   }
 
   /** room behind the pivot along a yaw, in the same terms as the spring arm */

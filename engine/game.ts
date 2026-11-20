@@ -47,6 +47,7 @@ import { Powers } from './powers/Powers';
 import type { OrbProbe } from './powers/EmberOrbs';
 import { buildBookstore } from './interiors/Bookstore';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
+import { LENS_CLEAR, LENS_CLEAR_PLAY, VIEW_TARGET } from './veg/viewClearance';
 import type { EngineApi, LaidFind, OrbHit, WordStonesLaid, Zone } from '@/game/EngineApi';
 import type { Power } from '@/game/story/state';
 import { loadSettings } from '@/game/settings';
@@ -179,6 +180,30 @@ const HAIR_BLOOM = { out: 0.088, up: 0.1, forward: 0.025, scale: 0.85 };
 /** how far from her the carried voice circles (m): its halo is 0.22 m, so it clears her hair and shoulders */
 const WISP_ORBIT = 0.55;
 /** a level opening: how far the lens goes out toward the mist (m), how high it rides, and how long it takes to rise and to come back */
+/** where Granny's spirit stands at dawn: beside the plunge pool, across the falls from the den (x, z) */
+const DAWN_SPIRIT = { x: creekX(-147) + 11, z: -147 };
+/** the lens for her: metres behind Sage and to her side, height above the ground, and where it aims (m, share of her height) */
+const SPIRIT_VIEW = { back: 6, side: 2.8, height: 0.45, aimAside: 2.5, aimUp: 0.55 };
+/** the transformation's lens: metres from her, height of what it circles, the arc it sweeps in front of her (rad) */
+const TRANSFORM_VIEW = { distance: 3.3, centre: 1.0, pitch: 0.06, arc: 1.9, still: 0.35 };
+/** the transformation's light: a warm key from the lens side and a pink rim behind her (intensity, candela) */
+const TRANSFORM_LIGHT = { key: 9, rim: 16, fadeSeconds: 1.2 };
+/** foliage gives way this far from the lens (m) while an authored shot flies through the canopy */
+const LENS_CLEAR_SHOT = { goneAt: 4.5, fadeTo: 6.5 };
+/**
+ * The release's lens, as offsets from the den (x, metres above the ledge top, z): first wide across the plunge pool
+ * on the keeper and his jars, then drawn back and tilted up after the streams of light (seconds to arrive and return)
+ */
+const RELEASE_VIEW = {
+  wide: { position: [11, 1.0, 5], target: [0, 1.4, 1] },
+  away: { position: [16, 2.6, 5], target: [0, 5, 5] },
+  inSeconds: 2.2,
+  returnSeconds: 1.8,
+} as const;
+/** how long the camera looks at an animal's wrong-voice reaction (s) */
+const ANIMAL_GLANCE_SECONDS = 1.6;
+/** her head above her feet (m): the point foliage keeps clear of, seen from the lens */
+const VIEW_HEAD_HEIGHT = 1.5;
 const OPENING = { pushMetres: 16, height: 5.5, liftSeconds: 1.1, returnSeconds: 1.4, clearMetres: 4, lowHeight: 2.3 };
 const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, jumpHeld: false, zoom: 0 };
 const WALK_INTENT: Intent = { ...IDLE_INTENT, moveY: 1 };
@@ -406,6 +431,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const spirit = new GrannySpirit();
   /** the held camera that looks up at her, while she is there */
   let spiritView: { kind: 'pose'; position: THREE.Vector3; target: THREE.Vector3 } | null = null;
+  /** the story wants the keeper in the valley (he stands aside while Granny is there) */
+  let keeperShown = false;
   /** no mist wall until the story sets one */
   const NO_MIST = -1e6;
   let mistFront = NO_MIST;
@@ -530,6 +557,18 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     onStatus({ kind: 'cinematic', active: false });
     controlEnabled = wasEnabled;
   };
+  /** widen (or restore) how far from the lens foliage dissolves */
+  const clearLens = (wide: boolean) => {
+    const to = wide ? LENS_CLEAR_SHOT : LENS_CLEAR_PLAY;
+    LENS_CLEAR.goneAt.value = to.goneAt;
+    LENS_CLEAR.fadeTo.value = to.fadeTo;
+  };
+  /** cuts instead of camera moves (DESIGN_SYSTEM §8) */
+  const cutsOnly = () => reducedMotion?.matches ?? false;
+  /** 0..1: the transformation's key and rim lights (they borrow the lantern and Granny's light, unused then) */
+  const transformLit = { value: 0 };
+  const lightHead = new THREE.Vector3();
+  const lightAway = new THREE.Vector3();
   const handAt = new THREE.Vector3();
   let guideSent = '';
   let zones: Zone[] = [];
@@ -560,6 +599,61 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     const next = (controlEnabled && !shots.active && zones.find((zone) => zone.prompt && now.has(zone.id))) || null;
     if (next?.id !== promptZone?.id) onStatus({ kind: 'prompt', text: next?.prompt ?? null });
     promptZone = next;
+  };
+
+  /**
+   * The authored look up at Granny (DESIGN_SYSTEM §6): the lens low on the ground behind Sage and off to one side, so
+   * she is small in a lower corner and the whole spirit, head to hem, stands in the rest of the frame. The side with
+   * no trunk between the lens and Sage wins.
+   */
+  const spiritShot = (feet: THREE.Vector3, stand: THREE.Vector3) => {
+    const toward = new THREE.Vector3(stand.x - feet.x, 0, stand.z - feet.z).normalize();
+    const right = new THREE.Vector3(-toward.z, 0, toward.x);
+    const options = [1, -1].map((sign) => {
+      const offset = toward.clone().multiplyScalar(-SPIRIT_VIEW.back).addScaledVector(right, sign * SPIRIT_VIEW.side);
+      const length = offset.length();
+      const room = cameraBlockers.raycastXZ(feet.x, feet.z, offset.x, offset.z, length + 0.5, 0.3);
+      return { sign, offset, length, room: Math.min(room, length + 0.5) };
+    });
+    const best = options.reduce((a, b) => (b.room > a.room + 0.2 ? b : a));
+    const position = feet.clone().add(best.offset.multiplyScalar(Math.min(1, Math.max(0.3, (best.room - 0.4) / best.length))));
+    position.y = Math.max(feet.y, valley.heightfield.heightAt(position.x, position.z)) + SPIRIT_VIEW.height;
+    // aim a little to Sage's other side, which pushes her toward the corner, and well up the spirit's body
+    const target = stand.clone().addScaledVector(right, best.sign * SPIRIT_VIEW.aimAside).setY(stand.y + SPIRIT_HEIGHT * SPIRIT_VIEW.aimUp);
+    return { position, target };
+  };
+
+  /**
+   * The release, as an authored shot: from across the plunge pool the lens finds the keeper whole on his ledge with
+   * the jars around him, then eases back and tilts up as the streams of light leave the jars and go out over the
+   * valley, and comes home behind Sage. Letterboxed, her controls held.
+   */
+  const releaseView = async (seconds: number) => {
+    const top = ledge.top;
+    const at = (v: readonly [number, number, number]) => new THREE.Vector3(DEN.x + v[0], top + v[1], DEN.z + v[2]);
+    const wide = { position: at(RELEASE_VIEW.wide.position), target: at(RELEASE_VIEW.wide.target) };
+    const away = { position: at(RELEASE_VIEW.away.position), target: at(RELEASE_VIEW.away.target) };
+    const rest = rig.restingPose(player.position.clone(), rig.yaw);
+    const pose = { kind: 'pose' as const, position: rest.position.clone(), target: rest.target.clone() };
+    const wasEnabled = controlEnabled;
+    controlEnabled = false;
+    rig.mode = pose;
+    clearLens(true);
+    onStatus({ kind: 'cinematic', active: true });
+    const cut = cutsOnly();
+    const between = (a: typeof wide, b: typeof wide, k: number) => {
+      pose.position.lerpVectors(a.position, b.position, k);
+      pose.target.lerpVectors(a.target, b.target, k);
+    };
+    await tweens.run(cut ? 0 : RELEASE_VIEW.inSeconds, (k) => between(rest, wide, k));
+    const hold = Math.max(0, seconds - RELEASE_VIEW.inSeconds - RELEASE_VIEW.returnSeconds);
+    await tweens.run(hold, (k) => between(wide, away, cut ? 0 : k));
+    await tweens.run(cut ? 0 : RELEASE_VIEW.returnSeconds, (k) => between(cut ? wide : away, rest, k));
+    rig.mode = { kind: 'follow' };
+    rig.snapBehind(rig.yaw);
+    clearLens(false);
+    onStatus({ kind: 'cinematic', active: false });
+    controlEnabled = wasEnabled;
   };
 
   const api: EngineApi = {
@@ -613,11 +707,18 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       const wasEnabled = controlEnabled;
       controlEnabled = false;
       onStatus({ kind: 'cinematic', active: true });
-      const centre = () => player.position.clone().setY(player.position.y + 1.05);
-      rig.mode = { kind: 'orbit', center: centre(), distance: 4.3, speed: (Math.PI * 1.25) / seconds };
-      rig.pitch = 0.08;
-      motes.swirl(() => player.position, 150, seconds * 0.9, 'rhodo');
-      motes.swirl(() => player.position, 80, seconds * 0.9, 'ember');
+      const centre = player.position.clone().setY(player.position.y + TRANSFORM_VIEW.centre);
+      // the lens sweeps an arc in front of her, so we see her face as the clothes weave on (orbit yaw −heading puts
+      // the camera on her facing side); with reduced motion it holds a three-quarter view
+      const still = cutsOnly();
+      rig.yaw = -player.heading - (still ? TRANSFORM_VIEW.still : TRANSFORM_VIEW.arc / 2);
+      rig.pitch = TRANSFORM_VIEW.pitch;
+      rig.mode = { kind: 'orbit', center: centre, distance: TRANSFORM_VIEW.distance, speed: still ? 0 : TRANSFORM_VIEW.arc / seconds };
+      void tweens.run(TRANSFORM_LIGHT.fadeSeconds, (k) => (transformLit.value = k));
+      // a column of petals and embers from the ground to above her head, for the whole change
+      const feet = () => player.position;
+      motes.column(feet, 170, seconds * 0.95, 'rhodo');
+      motes.column(feet, 90, seconds * 0.95, 'ember');
       let dressed = false;
       // the clothes come from the ground up over the middle of the turn: skirts, train, mantle, sleeves, flowers
       await tweens.run(seconds, (k) => {
@@ -630,6 +731,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         if (dressed) player.revealGuardian(Math.round(woven * player.guardianPieces));
       }, (t) => t);
       wear('fairy');
+      void tweens.run(TRANSFORM_LIGHT.fadeSeconds, (k) => (transformLit.value = 1 - k));
       rig.mode = { kind: 'follow' };
       rig.snapBehind(player.headingAsYaw);
       onStatus({ kind: 'cinematic', active: false });
@@ -658,8 +760,9 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         chickadee.hide();
       } else {
         rig.distance = 3.2;
-        rig.minArm = 0.6;
-        rig.crowdLift = 0;
+        // a thicket at her back: the arm stops a step out of her hair and lifts over her head; the leaves at the lens give way
+        rig.minArm = 1.0;
+        rig.crowdLift = 0.45;
         rig.ceiling = Infinity;
         rig.swingFromWalls = false;
         rig.focus = null;
@@ -779,7 +882,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         playShot(shot);
       }),
     playVoice: (voice) => ambience.voice(voice),
-    animalReact: (animal, reaction) => animals.react(animal, reaction),
+    animalReact: (animal, reaction) => {
+      animals.react(animal, reaction);
+      // from behind her, a wrong voice's comic reaction is small and hidden: the camera glances at it and comes back
+      if (reaction === 'confused' && controlEnabled) rig.glance(MEADOW_ANIMALS[animal], ANIMAL_GLANCE_SECONDS, cutsOnly());
+    },
     setCarrying: (carrying) => {
       wisp.visible = carrying;
     },
@@ -834,7 +941,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     },
     keeperPose: (pose) => den.setPose(pose),
     showKeeper: (visible) => {
-      den.group.visible = visible;
+      keeperShown = visible;
+      den.group.visible = visible && !spirit.group.visible;
     },
     setMistFront: (z, seconds) => {
       const to = z ?? NO_MIST;
@@ -863,37 +971,33 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     },
     releaseMemories: (seconds) => {
       motes.release(den.jarPositions, seconds);
-      return tweens.run(seconds * 0.6, (k) => {
+      void tweens.run(seconds * 0.6, (k) => {
         den.glow.value = 1 - k;
       });
+      return releaseView(seconds + RELEASE_VIEW.returnSeconds);
     },
     setHoardLit: (lit) => {
       den.glow.value = lit ? 1 : 0;
     },
-    grannyAppear: (at, seconds) => {
-      const y = valley.heightfield.heightAt(at.x, at.z);
-      granny.position.set(at.x, y + 1.3, at.z);
+    grannyAppear: (_at, seconds) => {
       grannyUntil = engine.elapsed + seconds;
       if (spirit.group.visible) return;
-      // she rises well beyond the place Sage walks to, so she towers over the water
-      const feet = player.position.clone();
-      const away = new THREE.Vector3(at.x - feet.x, 0, at.z - feet.z);
-      if (away.lengthSq() < 0.01) away.set(0, 0, -1);
-      away.normalize();
-      // she stands to one side of the falls, against the dark of the cliff and the trees: in front of the white
-      // water her light is lost
-      const side = new THREE.Vector3(-away.z, 0, away.x);
-      const stand = new THREE.Vector3(at.x + away.x * 7 - side.x * 12, 0, at.z + away.z * 7 - side.z * 12);
+      // she rises beside the plunge pool, on the far side of the falls from the keeper's ledge: against the dark of the
+      // cliff and the trees (in front of the white water her light is lost), and with nothing of the den in her frame
+      const stand = new THREE.Vector3(DAWN_SPIRIT.x, 0, DAWN_SPIRIT.z);
       stand.y = valley.heightfield.heightAt(stand.x, stand.z) - 0.5;
+      granny.position.set(stand.x, stand.y + 1.8, stand.z);
+      const feet = player.position.clone();
       spirit.appear(stand, feet);
-      // a low camera behind Sage and on her other side (clear ground, no ferns in the lens) looks up at her: Sage small in one corner of the frame,
-      // Granny filling the rest
+      // the keeper and his jars step out of the picture while she is there
+      den.group.visible = false;
+      const to = spiritShot(feet, stand);
       const from = rig.restingPose(feet, rig.yaw);
-      const to = { position: feet.clone().addScaledVector(away, -6).addScaledVector(side, 2.6).setY(feet.y + 0.9), target: stand.clone().setY(stand.y + SPIRIT_HEIGHT * 0.52) };
       const view = { kind: 'pose' as const, position: from.position.clone(), target: from.target.clone() };
       spiritView = view;
       rig.mode = view;
-      void tweens.run(5, (k) => {
+      clearLens(true);
+      void tweens.run(reducedMotion?.matches ? 0 : 5, (k) => {
         view.position.lerpVectors(from.position, to.position, k);
         view.target.lerpVectors(from.target, to.target, k);
       });
@@ -947,7 +1051,9 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         const out = straight.clone().applyAxisAngle(THREE.Object3D.DEFAULT_UP, turn);
         const reach = Math.max(0, Math.min(span, cameraBlockers.raycastXZ(feet.x, feet.z, out.x, out.z, OPENING.pushMetres, 0.5) - 1));
         const end = feet.clone().addScaledVector(out, reach);
-        return { end, clear: Math.min(treeClearance(lift, end), OPENING.clearMetres) };
+        // the way there, and the first stretch of what it then looks along, both clear of trunks
+        const view = end.clone().addScaledVector(flat(end, toward), 12);
+        return { end, clear: Math.min(treeClearance(lift, end), treeClearance(end, view) + 0.5, OPENING.clearMetres) };
       });
       const path = paths.reduce((a, b) => (b.clear > a.clear + 0.3 ? b : a));
       const push = path.end;
@@ -960,6 +1066,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       const wasEnabled = controlEnabled;
       controlEnabled = false;
       rig.mode = pose;
+      clearLens(true);
       onStatus({ kind: 'cinematic', active: true });
       // the bird leaves from just ahead of the lens and stays ahead of it, into where the mist was
       const from = feet.clone().addScaledVector(ahead, 1.2).setY(feet.y + 2.3);
@@ -982,6 +1089,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       });
       rig.mode = { kind: 'follow' };
       rig.snapBehind(rig.yaw);
+      clearLens(false);
       onStatus({ kind: 'cinematic', active: false });
       controlEnabled = wasEnabled;
     },
@@ -1110,6 +1218,15 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     // between her and the lens, at her chest: it lights what the camera sees of her and little else
     sageFill.intensity = lanternOn ? Math.min(lantern.intensity, 3) * 0.45 : 0;
     sageFill.position.set(player.position.x + (engine.camera.position.x - player.position.x) * 0.45, player.position.y + 1.15, player.position.z + (engine.camera.position.z - player.position.z) * 0.45);
+    if (transformLit.value > 0) {
+      // the transformation: a key between the lens and her face, a little above; a rim behind her shoulders
+      lightHead.copy(player.position).setY(player.position.y + 1.45);
+      lightAway.copy(lightHead).sub(engine.camera.position).setY(0).normalize();
+      lantern.position.copy(lightHead).addScaledVector(lightAway, -1.6).setY(lightHead.y + 0.5);
+      lantern.intensity = TRANSFORM_LIGHT.key * transformLit.value;
+      granny.position.copy(lightHead).addScaledVector(lightAway, 1.3).setY(lightHead.y + 0.9);
+      granny.intensity = TRANSFORM_LIGHT.rim * transformLit.value;
+    }
     fireflyClock -= dt;
     if (firefliesOn && fireflyClock <= 0) {
       fireflyClock = 1.2;
@@ -1149,8 +1266,10 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         rig.snapBehind(player.headingAsYaw);
       }
       spiritView = null;
+      clearLens(false);
+      den.group.visible = keeperShown;
     }
-    granny.intensity += ((here ? 4 : 0) - granny.intensity) * (1 - Math.exp(-dt * 1.5));
+    if (transformLit.value === 0) granny.intensity += ((here ? 4 : 0) - granny.intensity) * (1 - Math.exp(-dt * 1.5));
     grannyPetals -= dt;
     if (here && grannyPetals <= 0) {
       grannyPetals = 0.5;
@@ -1205,6 +1324,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     // the reticle follows the camera as it is this frame
     reticle?.update(powers.aimShown, powers.aimPoint, powers.aimLocked, engine.camera, container.clientWidth, container.clientHeight);
+    // foliage clears from the line between the lens and her head
+    VIEW_TARGET.value.set(player.position.x, player.position.y + VIEW_HEAD_HEIGHT, player.position.z);
     lighting.follow(player.position);
     const { x, z } = player.position;
     ambience.update({

@@ -14,7 +14,7 @@ import { mistFrontFor } from '../game/Director';
 import { initialState } from '../game/story/state';
 
 const label = process.argv[2] ?? 'after';
-const ITEMS = ['1-foliage', '2-wander', '3-granny', '4-transform', '5-openings', '6-release'] as const;
+const ITEMS = ['1-foliage', '2-wander', '3-granny', '4-transform', '5-openings', '6-release', '7-glance'] as const;
 const wanted = process.argv.slice(3);
 const items = ITEMS.filter((i) => !wanted.length || wanted.some((w) => i.startsWith(w)));
 const { browser, newPage, console: log } = await launch();
@@ -50,18 +50,31 @@ try {
       }, [bush.x, bush.z, bush.scale]);
       await wait(2);
       await shot(item, '-thicket');
-      // a hemlock beside her: its low boughs between the lens and her head
-      await page.evaluate(([x, z]) => window.__sage!.place(x!, z!, 0), [SPOTS['glass-grove']!.x, SPOTS['glass-grove']!.z]);
-      await page.evaluate(() => window.__sage!.setLook('illusion'));
-      const hemlocks = (await page.evaluate(([x, z]) => window.__sage!.plantsNear(x!, z!, 60), [SITES.glassGrove.x, SITES.glassGrove.z])).filter((p) => p.kind === 'hemlock');
-      for (const [i, h] of hemlocks.slice(0, 3).entries()) {
-        await page.evaluate(([hx, hz, s]) => {
-          // 1.1 m out from the trunk, walking past it: the camera behind her looks through its boughs
-          const sage = window.__sage!;
-          sage.place(hx! + 1.1 + 0.3 * s!, hz! + 0.6, 0);
-        }, [h.x, h.z, h.scale]);
-        await wait(1.6);
-        await shot(item, `-hemlock${i}`);
+      // the lens inside the thicket, looking at her past it
+      await page.evaluate(([bx, bz, r]) => {
+        const sage = window.__sage!;
+        const [x, y, z] = sage.state().position as [number, number, number];
+        const dx = x - bx!;
+        const dz = z - bz!;
+        const d = Math.hypot(dx, dz);
+        const g = sage.groundAt(bx! + (dx / d) * r! * 0.6, bz! + (dz / d) * r! * 0.6);
+        sage.cameraPose([bx! + (dx / d) * r! * 0.6, g + 1.6, bz! + (dz / d) * r! * 0.6], [x, y + 1.2, z]);
+      }, [bush.x, bush.z, bush.scale]);
+      await wait(1);
+      await shot(item, '-lens-in-thicket');
+      await page.evaluate(() => window.__sage!.cameraFollow());
+      // the biggest hemlocks by the grove: she walks past each 2.4 m out, so its low boughs cross the line to her head
+      const hemlocks = (await page.evaluate(([x, z]) => window.__sage!.plantsNear(x!, z!, 70), [SITES.glassGrove.x, SITES.glassGrove.z])).filter((p) => p.kind === 'hemlock').sort((a, b) => b.scale - a.scale);
+      for (const [i, h] of hemlocks.slice(0, 2).entries()) {
+        for (const [j, a] of [0, Math.PI / 2, Math.PI, (3 * Math.PI) / 2].entries()) {
+          await page.evaluate(([hx, hz, ang]) => {
+            const sage = window.__sage!;
+            // camera yaw: forward (sin y, -cos y); walk tangentially round the trunk
+            sage.place(hx! + Math.cos(ang!) * 2.4, hz! + Math.sin(ang!) * 2.4, ang!);
+          }, [h.x, h.z, a]);
+          await wait(1.4);
+          await shot(item, `-hemlock${i}-${j}`);
+        }
       }
     }
     if (item === '2-wander') {
@@ -87,6 +100,7 @@ try {
           sage.api.grannyAppear({ x: gx!, z: gz! }, 600);
         }, [stand.x, stand.z, stand.yaw, GRANNY_SPOT.x, GRANNY_SPOT.z]);
         await wait(7);
+        console.log('  granny', i, JSON.stringify(await page.evaluate(() => ({ cam: window.__sage!.cameraState(), at: window.__sage!.state().position, box: window.__sage!.letterboxed() }))));
         await shot(item, `-${i}`);
       }
     }
@@ -142,6 +156,20 @@ try {
       for (const [i, gap] of [2, 3, 3].entries()) {
         await wait(gap);
         await shot(item, `-${i}`);
+      }
+    }
+    if (item === '7-glance') {
+      await bare({ spot: 'meadow', look: 'restored', tod: 'golden' });
+      for (const animal of ['raven', 'frog'] as const) {
+        const a = MEADOW_ANIMALS[animal];
+        // where the playthrough stands to send an orb: three steps off, facing it
+        const from = { x: a.x + (a.x < SITES.meadow.x ? 3 : -3), z: a.z + (a.z < SITES.meadow.z ? 3 : -3) };
+        await page.evaluate(([x, z, ax, az]) => window.__sage!.place(x!, z!, Math.atan2(ax! - x!, -(az! - z!))), [from.x, from.z, a.x, a.z]);
+        await wait(1.2);
+        await page.evaluate((n) => window.__sage!.api.animalReact(n, 'confused'), animal);
+        await wait(0.75);
+        await shot(item, `-${animal}`);
+        await wait(1.5);
       }
     }
   }

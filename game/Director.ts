@@ -19,7 +19,7 @@ import { DEN_ZONE } from './keeperTrail';
 import { GroveTrees } from './groveObjects';
 import { NOTE_PAGE_COUNT, POWERS, WORD_STONE_COUNT, type Memory, type Power, type Sense, type StoryEvent, type StoryState } from './story/state';
 import { tracesFor } from './listenTraces';
-import { Wander } from './wander';
+import { Wander, WANDER_ENTRY } from './wander';
 import { MeadowVoices } from './meadowVoices';
 import { KeeperTrail } from './keeperTrail';
 
@@ -351,6 +351,7 @@ export class Director {
   private async enterWander() {
     const { api } = this;
     await api.blendLight('morning', 0);
+    api.stand(WANDER_ENTRY.stand, WANDER_ENTRY.facing);
     api.setGuide(null);
     api.setTracks([]);
     api.setLantern(false);
@@ -408,7 +409,8 @@ export class Director {
     api.setControl(false);
     try {
       api.motif('whole');
-      await Promise.all([api.releaseMemories(9), api.changeWorld({ hollow: 0, heal: { valley: HEALED } }, 10), api.blendLight('dawn', 12), api.regard({ x: DEN.x, z: DEN.z + 6, height: 5 }, 11)]);
+      // the release frames itself: the keeper whole on his ledge, then the streams of light out over the valley
+      await Promise.all([api.releaseMemories(9), api.changeWorld({ hollow: 0, heal: { valley: HEALED } }, 10), api.blendLight('dawn', 12)]);
       api.setLantern(false);
       api.setFireflies(false);
       this.keeper.leave();
