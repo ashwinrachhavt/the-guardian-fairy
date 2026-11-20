@@ -27,6 +27,8 @@ const SHOWN = { mushroom: 2.8, stone: 2.4 } as const;
 /** a find lifts and fades over this long when she picks it */
 const PICK_SECONDS = 0.55;
 const CAPACITY = 20;
+/** finds farther from the camera than this are not drawn (m) */
+const DRAW_REACH = 45;
 
 /** one mushroom: a curved stem, a pale cap, and gills underneath that hold a little ember light */
 function mushroom(rand: () => number, height: number, capRadius: number, lean: number): THREE.BufferGeometry {
@@ -39,8 +41,8 @@ function mushroom(rand: () => number, height: number, capRadius: number, lean: n
   const top = bend(1, new THREE.Vector3());
   const capH = capRadius * (0.55 + rand() * 0.25);
   const wobble = rand() * TAU;
-  const stem = stalk(bend, (t) => stemR * (1.25 - 0.35 * t), (t, out) => out.copy(STEM).lerp(CROWN, (1 - t) * 0.25), 0.7, 8, 8);
-  const cap = revolved(28, 10, (angle, v, out) => {
+  const stem = stalk(bend, (t) => stemR * (1.25 - 0.35 * t), (t, out) => out.copy(STEM).lerp(CROWN, (1 - t) * 0.25), 0.7, 5, 6);
+  const cap = revolved(16, 7, (angle, v, out) => {
     const rim = 1 + 0.06 * Math.sin(angle * 3 + wobble) + 0.03 * Math.sin(angle * 7);
     out.r = capRadius * Math.sin((v * Math.PI) / 2) * rim;
     out.y = capH * Math.pow(Math.cos((v * Math.PI) / 2), 0.7) - capH * 0.12 * v;
@@ -50,9 +52,9 @@ function mushroom(rand: () => number, height: number, capRadius: number, lean: n
     out.grain = 0;
   });
   // the underside, rim to stem: fine gills, the faint ember of the forest's memory caught in them
-  const gills = revolved(28, 5, (angle, v, out) => {
+  const gills = revolved(16, 3, (angle, v, out) => {
     out.r = capRadius * 0.97 * (1 - v) + stemR * v;
-    out.y = -capH * 0.12 + capH * 0.18 * v + 0.0015 * Math.sin(angle * 40);
+    out.y = -capH * 0.12 + capH * 0.18 * v + 0.0015 * Math.sin(angle * 8);
   }, (_angle, v, out) => {
     out.c.copy(GILL);
     out.rough = 0.9;
@@ -82,7 +84,7 @@ export function veinStoneGeometry(): THREE.BufferGeometry {
   const DEEP = hex(0x4c5458);
   const dir = new THREE.Vector3();
   const band = new THREE.Vector3(0.7, 0.42, 0.58).normalize();
-  const geo = sheet(72, 40, true, (u, v, out) => {
+  const geo = sheet(40, 22, true, (u, v, out) => {
     const polar = v * Math.PI;
     dir.set(Math.sin(polar) * Math.cos(u * TAU), Math.cos(polar), -Math.sin(polar) * Math.sin(u * TAU));
     const worn = 1 + 0.08 * Math.sin(dir.x * 2.3 + 0.4) + 0.06 * Math.sin(dir.z * 3.1 + dir.y * 1.5 + 1) + 0.03 * Math.sin(dir.x * 6 + dir.z * 5);
@@ -127,6 +129,9 @@ export class Finds {
   private readonly mushrooms: THREE.InstancedMesh;
   private readonly stones: THREE.InstancedMesh;
   private slots: Slot[] = [];
+  /** where the camera was at the last cull, and the seconds until the next */
+  private readonly viewer = new THREE.Vector3();
+  private recull = 0;
   private readonly ring: Reward;
   private readonly cairn: Reward;
   /** a soft band of light on the ground along the fairy ring, there once it has opened */
@@ -141,7 +146,8 @@ export class Finds {
       const mesh = new THREE.InstancedMesh(geo, material, count);
       mesh.name = name;
       mesh.count = 0;
-      mesh.castShadow = true;
+      // small enough that their shadow is lost in the litter's; the shadow passes stay as they were
+      mesh.castShadow = false;
       mesh.receiveShadow = true;
       // the instances span the valley: culling by the first one's bounds would hide them all
       mesh.frustumCulled = false;
@@ -195,6 +201,8 @@ export class Finds {
       let n = 0;
       for (const s of this.slots) {
         if (s.kind !== kind || (s.picked !== null && s.picked >= PICK_SECONDS)) continue;
+        // too far to be seen: not drawn at all (they are a hand high)
+        if (s.at.distanceToSquared(this.viewer) > DRAW_REACH * DRAW_REACH) continue;
         const k = s.picked === null ? 0 : s.picked / PICK_SECONDS;
         scratch.p.copy(s.at).setY(s.at.y + Math.sin(k * Math.PI * 0.5) * 0.35);
         setInstance(mesh, n++, scratch.p, s.yaw + k * 2, s.size * (1 - k * k));
@@ -281,7 +289,13 @@ export class Finds {
     return reward.pieces.filter((p) => p.delay + 0.8 <= t && p.delay + 0.8 > t - dt).map((p) => p.at);
   }
 
-  update(dt: number) {
+  update(dt: number, viewer: THREE.Vector3) {
+    this.recull -= dt;
+    if (this.recull <= 0) {
+      this.recull = 0.5;
+      this.viewer.copy(viewer);
+      this.redraw();
+    }
     let moving = false;
     for (const s of this.slots) {
       if (s.picked === null || s.picked >= PICK_SECONDS) continue;

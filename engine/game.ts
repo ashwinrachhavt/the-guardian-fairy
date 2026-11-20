@@ -1067,7 +1067,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     levitationWisp.update(dt, player.position, player.movementState === 'levitating' || player.movementState === 'gliding');
     wordStones.update(dt, handAt, player.heading);
     groveObjects.update(dt);
-    finds.update(dt);
+    finds.update(dt, engine.camera.position);
     for (const at of finds.arrivals('ring', dt)) motes.swirl(() => at, 5, 1.6, 'rhodo');
     for (const at of finds.arrivals('cairn', dt)) {
       ambience.power('stoneSet');

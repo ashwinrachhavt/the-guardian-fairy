@@ -15,6 +15,8 @@ const BUDGET_TRIANGLES = { low: 500_000, medium: 1_000_000, high: 1_500_000 } as
 const spots = process.argv.find((a) => a.startsWith('--spots='))?.slice(8).split(',') ?? ['trailhead', 'river-bend', 'glass-grove', 'meadow', 'falls'];
 /** --wander: measure free roam after the credits, with all forty finds laid out (DECISIONS E23) */
 const wander = process.argv.includes('--wander');
+/** --finished: the same save after the credits without free roam, to measure what free roam adds */
+const finishedOnly = process.argv.includes('--finished');
 
 const dir = outDir('perf');
 const { browser, newPage } = await launch();
@@ -24,10 +26,11 @@ try {
   for (const tier of tiers) {
     for (const spot of spots) {
       const page = await newPage();
-      if (wander) await page.addInitScript((save) => window.localStorage.setItem('sage.story', save), JSON.stringify(wanderingSave()));
-      await openGame(page, wander ? { spot, tier, story: '1' } : { spot, tier }, 60);
-      if (wander) {
-        await page.waitForFunction(() => (window.__sage?.finds().length ?? 0) === 40, undefined, { timeout: 30_000 });
+      if (wander || finishedOnly) await page.addInitScript((save) => window.localStorage.setItem('sage.story', save), JSON.stringify(finishedOnly ? { ...wanderingSave(), wander: { unlocked: true, wandering: false, mushrooms: [], stones: [] } } : wanderingSave()));
+      await openGame(page, wander || finishedOnly ? { spot, tier, story: '1' } : { spot, tier }, 60);
+      if (wander || finishedOnly) {
+        if (wander) await page.waitForFunction(() => (window.__sage?.finds().length ?? 0) === 40, undefined, { timeout: 30_000 });
+        else await page.waitForTimeout(3000);
         await page.evaluate((name) => window.__sage?.teleport(name), spot);
         await page.waitForTimeout(1500);
       }
@@ -49,7 +52,7 @@ try {
       const ok = over.length === 0;
       failed ||= !ok;
       rows.push({ ...s, drawCalls, triangles, tier, spot, budgetP95: BUDGET_P95_MS[tier], budgetDraws: BUDGET_DRAWS[tier], budgetTriangles: BUDGET_TRIANGLES[tier], ok });
-      console.log(`${wander ? 'wander ' : ''}${tier} ${spot}: ${s.backend} ${s.fps.toFixed(0)} fps p95 ${s.frameMsP95.toFixed(1)} ms ${drawCalls} draws ${Math.round(triangles / 1000)}k tris ${ok ? 'OK' : `OVER BUDGET (${over.join(', ')})`}`);
+      console.log(`${wander ? 'wander ' : finishedOnly ? 'finished ' : ''}${tier} ${spot}: ${s.backend} ${s.fps.toFixed(0)} fps p95 ${s.frameMsP95.toFixed(1)} ms ${drawCalls} draws ${Math.round(triangles / 1000)}k tris ${ok ? 'OK' : `OVER BUDGET (${over.join(', ')})`}`);
     }
   }
 } finally {
