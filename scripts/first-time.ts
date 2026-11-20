@@ -239,9 +239,12 @@ try {
           target = null;
           const jars = await page.evaluate(() => window.__sage!.jars());
           const [x, , z] = await here();
-          const jar = jars.sort((a, b) => Math.hypot(a.x - x!, a.z - z!) - Math.hypot(b.x - x!, b.z - z!))[0];
+          // a jar a few steps off, as a player aims: one at her feet is under the orb's arc
+          const away = (j: { x: number; z: number }) => Math.abs(Math.hypot(j.x - x!, j.z - z!) - 3.5);
+          const jar = jars.sort((a, b) => away(a) - away(b))[0];
           if (jar) await page.evaluate(([jx, jy, jz]) => window.__sage!.castOrbToward(jx, jy, jz), [jar.x, jar.y, jar.z] as const);
           await page.waitForTimeout(900);
+          console.log(`ok  she sends an orb at a jar: ${JSON.stringify(await page.evaluate(() => window.__sage!.lastOrbHit()?.target))}, ${(await page.evaluate(() => window.__sage!.jars())).length} left`);
         }
       }
       if (target) {
