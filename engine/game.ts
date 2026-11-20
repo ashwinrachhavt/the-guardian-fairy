@@ -160,6 +160,10 @@ export type DebugApi = {
   jars(): { x: number; y: number; z: number }[];
   /** the height of the keeper's ledge top */
   ledgeTop(): number;
+  /** canopy trees and thickets within `reach` m of a point, nearest first (camera and foliage captures) */
+  plantsNear(x: number, z: number, reach: number): { kind: string; x: number; z: number; scale: number }[];
+  /** the story's handle on the world, for driving authored moments from captures */
+  api: EngineApi;
 };
 
 declare global {
@@ -1329,6 +1333,13 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       castOrbToward: (x, y, z) => powers.castToward({ x, y, z }, engine.elapsed),
       jars: () => den.jarPositions.flatMap((p, i) => (den.broken.has(i) ? [] : [{ x: p.x, y: p.y, z: p.z }])),
       ledgeTop: () => ledge.top,
+      plantsNear: (x, z, reach) =>
+        plants
+          .map((p) => ({ kind: p.kind, x: p.x, z: p.z, scale: p.scale * (p.girth ?? 1), d: Math.hypot(p.x - x, p.z - z) }))
+          .filter((p) => p.d <= reach)
+          .sort((a, b) => a.d - b.d)
+          .map(({ kind, x: px, z: pz, scale }) => ({ kind, x: px, z: pz, scale })),
+      api,
       lastOrbHit: () => powers.orbs.lastHit,
       finds: () => findsLaid.filter((f) => finds.where(f.id)).map(({ id, x, y, z }) => ({ id, x, y, z })),
     };
