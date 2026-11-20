@@ -27,7 +27,11 @@ export const GRADE = {
   hollow: uniform(0),
   /** 0..1 how far she is listening (hold Q): the world dims and lets go of some of its colour, written by the powers */
   listen: uniform(0),
+  /** 0..1 how deep in one of the night's dark stretches the camera is, unlit by an orb: the picture loses light */
+  gloom: uniform(0),
 };
+/** in the deepest of a dark stretch the picture keeps this much of its light */
+const GLOOM_KEEP = 0.45;
 /** at full Listen the picture keeps this much of its colour and this much of its light */
 const LISTEN_KEEP = { saturation: 0.72, light: 0.8 };
 
@@ -48,5 +52,5 @@ export function graded(display: Vec3Node): Vec3Node {
   const split = mix(COOL_SHADE, WARM_LIGHT, smoothstep(0.22, 0.7, luma)).mul(GRADE.split).mul(alive);
   const finished = curved.add(split).clamp(0, 1);
   const hushed = mix(vec3(dot(finished, LUMA)), finished, mix(1, LISTEN_KEEP.saturation, GRADE.listen)).mul(mix(1, LISTEN_KEEP.light, GRADE.listen));
-  return hushed as unknown as Vec3Node;
+  return hushed.mul(mix(1, GLOOM_KEEP, GRADE.gloom)) as unknown as Vec3Node;
 }

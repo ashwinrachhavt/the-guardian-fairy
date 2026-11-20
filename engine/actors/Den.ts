@@ -40,6 +40,10 @@ export class Den {
   /** 0..1: how brightly the held memories glow (0 after he lets them go) */
   readonly glow = uniform(1);
   readonly jarPositions: THREE.Vector3[] = [];
+  /** where each jar is drawn: its mesh and instance, by its index in jarPositions */
+  private readonly jarSlots: { mesh: THREE.InstancedMesh; index: number }[] = [];
+  /** the jars she has broken open (by index in jarPositions) */
+  readonly broken = new Set<number>();
   private readonly head: THREE.Group;
   private readonly arms: THREE.Group[] = [];
   private pose: KeeperPose = 'hunched';
@@ -107,7 +111,8 @@ export class Den {
       const euler = new THREE.Euler();
       for (let i = 0; i < count; i++) {
         const a = rand() * Math.PI * 2;
-        const r = 1.6 + rand() * rand() * 6.5;
+        // close in around him: the hoard stays on the ledge
+        const r = 1.6 + rand() * rand() * 2.8;
         const x = DEN.x + Math.cos(a) * r;
         const z = DEN.z + Math.sin(a) * r * 0.8 + 1.5;
         const stack = rand() < 0.25 ? 0.26 : 0;
@@ -122,6 +127,7 @@ export class Den {
         m.compose(p, q, new THREE.Vector3(s, s, s));
         jars.setMatrixAt(i, m);
         this.jarPositions.push(p);
+        this.jarSlots.push({ mesh: jars, index: i });
       }
       this.group.add(jars);
     }
@@ -168,6 +174,26 @@ export class Den {
     this.portrait = card;
     this.group.add(card);
     this.keeper.visible = false;
+  }
+
+  /** break open the unbroken jar nearest `near`, if one is within `reach` m: it is gone, and its place is returned */
+  breakJar(near: { x: number; y: number; z: number }, reach: number): THREE.Vector3 | null {
+    let best = -1;
+    let bestD = reach * reach;
+    this.jarPositions.forEach((p, i) => {
+      if (this.broken.has(i)) return;
+      const d = (p.x - near.x) ** 2 + (p.y - near.y) ** 2 + (p.z - near.z) ** 2;
+      if (d <= bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    const slot = this.jarSlots[best];
+    if (!slot) return null;
+    this.broken.add(best);
+    slot.mesh.setMatrixAt(slot.index, new THREE.Matrix4().makeScale(0, 0, 0));
+    slot.mesh.instanceMatrix.needsUpdate = true;
+    return this.jarPositions[best]!;
   }
 
   setPose(pose: KeeperPose) {

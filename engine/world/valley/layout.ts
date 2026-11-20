@@ -80,6 +80,32 @@ export const TRAIL: readonly (readonly [number, number])[] = [
 /** Bigfoot's den: the foot of the cliff beside the plunge pool */
 export const DEN = { x: creekX(VALLEY.fallsZ + 4) - 9, z: VALLEY.fallsZ + 5 };
 
+/**
+ * The keeper's ledge (SCOPE_PLAN §4): a shelf of rock against the foot of the falls, about 3 m above the ground in
+ * front of it, with the den on top. She cannot walk or jump up it; she rises to it. A rounded rectangle with a ragged
+ * edge; `rise` is its flat top above the ground at the den.
+ */
+export const DEN_LEDGE = { x: DEN.x - 0.3, z: DEN.z - 0.6, halfX: 5.8, halfZ: 7.4, corner: 2.6, rise: 3.1 } as const;
+
+/** she walks no further up the valley than the foot of the falls: the steep ground above it is the valley's head */
+export const HEAD_OF_VALLEY_Z = VALLEY.fallsZ - 2;
+
+/** signed distance (m) from the ledge's edge: negative on top of it, positive outside */
+export function denLedgeDistance(x: number, z: number): number {
+  const { halfX, halfZ, corner } = DEN_LEDGE;
+  const dx = x - DEN_LEDGE.x;
+  const dz = z - DEN_LEDGE.z;
+  const qx = Math.abs(dx) - (halfX - corner);
+  const qz = Math.abs(dz) - (halfZ - corner);
+  const box = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0) - corner;
+  // the rock's edge is broken: it wanders a hand or two in and out along its length
+  const a = Math.atan2(dz, dx);
+  return box - (Math.sin(a * 5 + 0.6) * 0.42 + Math.sin(a * 11 + 2.1) * 0.2 + Math.sin(a * 19 + 0.9) * 0.08);
+}
+
+/** on the ledge, or within `pad` metres of its edge */
+export const onDenLedge = (x: number, z: number, pad = 0) => denLedgeDistance(x, z) < pad;
+
 /** the seven signs of his passing, meadow to den, a little off the trail (yaw: the way he was walking) */
 export const CLUES: readonly { x: number; z: number; yaw: number }[] = (() => {
   const path: [number, number][] = [[SITES.meadow.x + 2, SITES.meadow.z - 12], ...TRAIL.slice(11).map(([x, z]) => [x, z] as [number, number]), [DEN.x + 4, DEN.z + 7]];
@@ -292,8 +318,9 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
   const canopy = buildCanopy(out);
   scatterSecondSet(out, density, seed, blocked, canopy);
   scatterFloor(out, density, seed, blocked, canopy);
-  // cleared last, so the random streams above are untouched and the rest of the valley stays where it was
-  return out.filter((p) => !hidesWordStone(p));
+  // cleared last, so the random streams above are untouched and the rest of the valley stays where it was: nothing
+  // hides a word-stone, and nothing grows out of the keeper's ledge
+  return out.filter((p) => !hidesWordStone(p) && !onDenLedge(p.x, p.z, 0.6));
 }
 
 /** how far each kind keeps from a word-stone: solid or concealing things far enough to leave it on open bank */
