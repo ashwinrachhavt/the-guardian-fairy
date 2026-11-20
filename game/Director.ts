@@ -6,8 +6,7 @@ import { filmsAt, type FilmSlot } from '@/content/films';
 import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/forest';
 import { OBJECTIVES } from '@/content/objectives';
 import { RIVER_VERSE, TRIALS } from '@/content/trials';
-import { CLUES, creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '@/engine/world/valley/layout';
-import { allRestored, ANIMALS, interact, promptFor, type Animal } from './puzzle/voices';
+import { CLUES, creekX, DEN, NOTE_PAGE_SPOTS, SITES, SPOTS } from '@/engine/world/valley/layout';
 import type { EngineApi, Zone } from './EngineApi';
 import { GROVE_HEAL_RADIUS, HEALED, MEADOW_HEAL_RADIUS, PAGE_HEAL_RADIUS, RIVER_HEAL_RADIUS } from './healing';
 import { reduce } from './story/reducer';
@@ -15,10 +14,14 @@ import { fallbackLine } from './forestVoice';
 import { DONATION_BOX_ZONE, interactInShop, restoreEvening, showNextStep, type Evening } from './bookstoreEvening';
 import { Arrival, atWatersEdge, WATERS_EDGE } from './arrival';
 import { RiverStones, stonesWanted } from './riverStones';
+import { ANIMALS, type Animal } from './puzzle/voices';
+import { DEN_ZONE } from './keeperTrail';
 import { GroveTrees } from './groveObjects';
 import { NOTE_PAGE_COUNT, POWERS, WORD_STONE_COUNT, type Memory, type Power, type Sense, type StoryEvent, type StoryState } from './story/state';
 import { tracesFor } from './listenTraces';
 import { Wander } from './wander';
+import { MeadowVoices } from './meadowVoices';
+import { KeeperTrail } from './keeperTrail';
 
 export type JournalEntry = { sense: Sense | null; text: string };
 export type StoryUi = {
@@ -72,15 +75,9 @@ const DRAINING = { fromRadius: 110, seconds: 4 };
 const OPENING_SECONDS = 6;
 /** how long her words take from the page to the creek bed */
 const WORDS_SECONDS = 8;
-/** the forest's approved hint for the meadow (specs/AI_FOREST_VOICE.md) */
-const CLUE_ZONE = (clue: number): Zone => ({ id: `clue-${clue}`, ...CLUES[clue]!, radius: 3 });
-/** if she finds him without reading every sign, the trail still counts as followed */
-const DEN_APPROACH: Zone = { id: 'den-approach', x: DEN.x + 2.5, z: DEN.z + 4, radius: 8 };
-const DEN_ZONE: Zone = { id: 'den', x: DEN.x + 2.5, z: DEN.z + 4, radius: 4.5, prompt: 'Sit with the keeper' };
 /** where Granny appears at dawn: by the water, a little ahead of where Sage stands */
 const GRANNY_SPOT = { x: SPOTS.falls!.x + 1.5, z: SPOTS.falls!.z - 6 };
 const DAWN_ZONE: Zone = { id: 'dawn', x: SPOTS.falls!.x, z: SPOTS.falls!.z, radius: 7 };
-const MEADOW_HINT = 'Each voice wants to go home. Listen to who is missing theirs.';
 
 /**
  * How far up the valley the story has opened (world z; she walks toward −z). Each chapter's place is in reach and the
@@ -103,6 +100,10 @@ export class Director {
   private readonly grove: GroveTrees;
   /** the beautiful forest before the reveal, and its small joys */
   private readonly arrival: Arrival;
+  /** the third trial: voices caught by hand and sent home on ember orbs */
+  private readonly meadow: MeadowVoices;
+  /** Chapter 4: the trail that shows only to Listen, the dark stretches, the ledge and the jars */
+  private readonly keeper: KeeperTrail;
   private busy = false;
   /** the mist wall has been placed once; after that it parts instead of jumping */
   private mistSet = false;
@@ -147,6 +148,23 @@ export class Director {
     });
     this.arrival = new Arrival({ api, state: () => this.state, dispatch: (event) => this.dispatch(event) });
     this.wander = new Wander({ api, state: () => this.state, dispatch: (event) => this.dispatch(event), tally: (text) => ui.tally(text), fade: (black) => ui.fade(black) });
+    this.meadow = new MeadowVoices({
+      api,
+      state: () => this.state,
+      dispatch: (event) => this.dispatch(event),
+      say: (text, seconds) => ui.say(text, seconds),
+      setObjective: (text) => ui.setObjective(text),
+      setCarried: (voice) => ui.setCarried(voice),
+      healed: () => this.healMeadow(),
+    });
+    this.keeper = new KeeperTrail({
+      api,
+      state: () => this.state,
+      dispatch: (event) => this.dispatch(event),
+      say: (text, seconds) => ui.say(text, seconds),
+      setObjective: (text) => ui.setObjective(text),
+      release: () => this.releaseHoard(),
+    });
     api.onZoneEntered((id) => void this.entered(id));
     api.onInteract((id) => void this.interacted(id));
     api.onMistTouched(() => ui.say(OBJECTIVES.mist, 6));
@@ -173,7 +191,7 @@ export class Director {
     if (chapter === 'river') return riverBeat === 'arriving' ? WATERS_EDGE : riverBeat === 'hollowRevealed' ? BANK_BEACON : null;
     if (chapter === 'grove') return pagesFound.length === NOTE_PAGE_COUNT ? null : this.grove.waypoint();
     if (chapter === 'meadow') return SITES.meadow;
-    if (chapter === 'keeper') return keeperBeat === 'tracking' ? CLUES[clues]! : keeperBeat === 'atDen' ? DEN : null;
+    if (chapter === 'keeper') return keeperBeat === 'tracking' ? CLUES[clues]! : keeperBeat === 'atDen' ? DEN_ZONE : keeperBeat === 'releasing' ? DEN : null;
     if (chapter === 'dawn') return DAWN_ZONE;
     return null;
   }
@@ -338,22 +356,11 @@ export class Director {
     this.showObjective();
   }
 
-  /** Chapter 4: night, lantern, the next sign of his passing, then the den */
+  /** Chapter 4: night, lantern, the trail that shows to Listen, then the ledge and the den */
   private enterKeeper() {
-    const { api } = this;
-    api.setLantern(true);
-    api.setFireflies(true);
-    api.setTracks([...CLUES]);
-    api.setGuide(null);
-    api.setHoardLit(true);
-    if (this.state.keeperBeat === 'tracking') {
-      api.setZones([CLUE_ZONE(this.state.clues), DEN_APPROACH]);
-      api.setLanternTarget(CLUES[this.state.clues]!);
-      return;
-    }
-    api.keeperPose('turned');
-    api.setLanternTarget(DEN);
-    api.setZones([DEN_ZONE]);
+    // an old save from before the transformation gave levitation: the ledge is never out of reach (DECISIONS E22)
+    this.earn('levitate');
+    this.keeper.enter();
   }
 
   private async sitWithKeeper() {
@@ -375,17 +382,32 @@ export class Director {
       if (!this.dispatch({ type: 'DEN_MEMORY_OFFERED', memory })) return;
       services.keepMemory(memory);
       api.setZones([]);
-      // her words go to him; the forest speaks for her; he opens his hands
+      // her words go to him; the forest speaks for her; he opens his hands, and the jars are hers to open
       api.lightTo(DEN, 4);
       await api.wait(3);
       ui.say(reply, 9);
       await api.wait(2.5);
       api.keeperPose('open');
-      api.motif('whole');
+      api.motif('partial');
       await api.wait(1.5);
+      this.keeper.beginJars();
+    } finally {
+      this.busy = false;
+      api.setControl(true);
+    }
+  }
+
+  /** enough jars are broken: the rest let go, the memories stream out over the valley, and dawn comes */
+  private async releaseHoard() {
+    const { api } = this;
+    this.busy = true;
+    api.setControl(false);
+    try {
+      api.motif('whole');
       await Promise.all([api.releaseMemories(9), api.changeWorld({ hollow: 0, heal: { valley: HEALED } }, 10), api.blendLight('dawn', 12), api.regard({ x: DEN.x, z: DEN.z + 6, height: 5 }, 11)]);
       api.setLantern(false);
       api.setFireflies(false);
+      this.keeper.leave();
       api.feeBee();
       this.dispatch({ type: 'MEMORIES_RELEASED' });
       api.setGuide(GRANNY_SPOT);
@@ -423,52 +445,16 @@ export class Director {
     }
   }
 
-  /** Chapter 3: one zone per animal, worded by what she can do there */
+  /** Chapter 3: the animals, the wisps of their wrong voices, and the voice in her hands */
   private enterMeadow() {
-    const puzzle = this.state.voices;
-    if (!puzzle) return;
-    this.api.setZones(ANIMALS.map((a) => ({ id: `animal-${a}`, ...MEADOW_ANIMALS[a], radius: 3.4, prompt: promptFor(puzzle, a) })));
-    this.api.setCarrying(puzzle.carried !== null);
-    this.ui.setCarried(puzzle.carried);
-    // the chickadee waits in the meadow until a hint sends it to an animal
-    this.api.setGuide(SITES.meadow);
-  }
-
-  private async meet(animal: Animal) {
-    const before = this.state.voices;
-    if (this.busy || this.state.chapter !== 'meadow' || !before) return;
-    const { api, ui } = this;
-    const { action } = interact(before, animal);
-    this.dispatch({ type: 'ANIMAL_MET', animal });
-    this.busy = true;
-    try {
-      if (action.kind !== 'restore') api.playVoice(action.voice);
-      if (action.kind === 'take' || action.kind === 'listen') api.animalReact(animal, 'call');
-      if (action.kind === 'refuse') {
-        api.animalReact(animal, 'confused');
-        if (action.hint) {
-          ui.say(MEADOW_HINT, 6);
-          api.setGuide(MEADOW_ANIMALS[action.hint]);
-        }
-      }
-      if (action.kind === 'restore') {
-        api.animalReact(animal, 'happy');
-        api.setGuide(SITES.meadow);
-        await api.wait(0.5);
-        // it answers in its own voice at last
-        api.playVoice(animal);
-      }
-      this.enterMeadow();
-      await api.wait(0.9);
-      if (this.state.voices && allRestored(this.state.voices)) await this.healMeadow();
-    } finally {
-      this.busy = false;
-    }
+    this.meadow.enter();
   }
 
   private async healMeadow() {
     const { api } = this;
     api.setZones([]);
+    api.setCarrying(false);
+    this.ui.setCarried(null);
     for (const a of ANIMALS) {
       api.animalReact(a, 'happy');
       api.playVoice(a);
@@ -585,18 +571,7 @@ export class Director {
 
   private async entered(id: string) {
     if (id === DAWN_ZONE.id) return this.dawn();
-    if (id === DEN_APPROACH.id) {
-      while (this.state.keeperBeat === 'tracking' && this.dispatch({ type: 'CLUE_FOUND', clue: this.state.clues })) continue;
-      this.enterKeeper();
-      return;
-    }
-    if (id.startsWith('clue-')) {
-      if (!this.dispatch({ type: 'CLUE_FOUND', clue: Number(id.slice(5)) })) return;
-      // a low knock somewhere ahead answers each sign she finds
-      this.api.playVoice('deer');
-      this.enterKeeper();
-      return;
-    }
+    if (this.keeper.entered(id)) return;
     if (this.grove.entered(id)) return;
     if (atWatersEdge(id)) return this.reveal();
   }
@@ -666,7 +641,7 @@ export class Director {
       if (!this.busy) await this.grove.interact(id);
       return;
     }
-    if (id.startsWith('animal-')) return this.meet(id.slice(7) as Animal);
+    if (this.meadow.interact(id)) return;
     if (id === DEN_ZONE.id) return this.sitWithKeeper();
     if (id !== BANK.id || this.busy || this.state.chapter !== 'river' || this.state.riverBeat !== 'hollowRevealed' || !this.state.verseMended) return;
     const { api, ui, services } = this;

@@ -117,15 +117,23 @@ export type EngineApi = {
   /** Chapter 3 */
   playVoice(voice: AnimalName): void;
   animalReact(animal: AnimalName, reaction: 'happy' | 'confused' | 'call'): void;
-  /** a wisp of light at Sage's shoulder while she carries a voice */
+  /** a wisp of light at Sage's shoulder while she carries a voice; a cast orb carries it off and it comes back if the orb finds no home */
   setCarrying(carrying: boolean): void;
+  /** Chapter 3: the wrong voices, each a small wisp of light floating over the animal that holds it */
+  setVoiceWisps(wisps: { animal: AnimalName; voice: AnimalName }[]): void;
   /** Chapter 4 */
   setLantern(on: boolean): void;
   /** the lantern burns brighter as she nears this point; null = steady */
   setLanternTarget(target: { x: number; z: number } | null): void;
   setFireflies(on: boolean): void;
-  /** footprints on the ground at each point */
+  /** footprints on the ground at each point: faint, and glowing ember where Listen reaches them */
   setTracks(points: { x: number; z: number; yaw: number }[]): void;
+  /** stretches of the night where her lantern gutters to almost nothing */
+  setDarkPlaces(places: { x: number; z: number; radius: number }[]): void;
+  /** an ember glow that stays where an orb landed, lighting the ground around it, for `seconds` */
+  glowAt(at: { x: number; y: number; z: number }, seconds: number): void;
+  /** the den: break the unbroken jar nearest `near`, if one is within `reach` m; its memory's light leaves it. false if none */
+  breakJar(near: { x: number; y: number; z: number }, reach: number): boolean;
   keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
   /** the keeper and his hoard are only there once the story has led her to them */
   showKeeper(visible: boolean): void;

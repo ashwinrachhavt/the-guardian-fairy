@@ -24,9 +24,24 @@ export const OBJECTIVES = {
   liftObject: (thing: string) => `Pick up the ${thing}`,
   offerObject: (thing: string) => `Offer the ${thing}`,
   listen: 'Listen to the animals in the meadow',
-  carrying: 'Carry the voice to the one who lost it',
-  tracking: 'Follow the signs up the valley',
-  toTheKeeper: 'Go to the keeper',
+  /** the third trial (SCOPE_PLAN §4): she catches a wandering voice by hand and sends it home on an ember orb */
+  catchVoice: 'Catch the wandering voice',
+  hearAnimal: (animal: string) => `Listen to the ${animal}`,
+  carrying: 'Send the voice home: aim at the one who lost it and click',
+  /** E at an animal while she holds a voice: it will not go by hand */
+  sendByOrb: 'A voice will not go by hand. Aim at the one it belongs to and click to send it on an ember orb.',
+  meadowCatchHint: 'Each animal holds a voice that is not its own. Go to one and catch it.',
+  meadowSendHint: 'Hold Q to listen: a thread runs from where each voice was toward its home.',
+  /** Chapter 4 (SCOPE_PLAN §4): his trail shows only to one who listens; dark stretches want light; the den is up a ledge */
+  tracking: 'Follow his trail up the valley',
+  listenForTrail: 'His trail is there for one who listens. Hold Q.',
+  trackingHint: 'Hold Q and look for the glow of his tracks. The next sign is near.',
+  darkStretch: 'Too dark to see his trail here. Light it with an ember orb.',
+  toTheKeeper: 'Rise up to the keeper’s ledge: jump, then hold Space',
+  ledgeHint: 'The den is up on the ledge. Jump, and keep holding Space to rise.',
+  sitWithKeeper: 'Sit with the keeper',
+  jars: (open: number, total: number) => `Break the jars with ember orbs · ${open} of ${total}`,
+  jarsHint: 'Aim at the jars around him and click to break them open.',
   dawn: 'Walk down to the creek',
   /** when she walks up against the mist that hides the chapters ahead */
   mist: 'The way ahead is lost in mist. Something nearer is waiting to be remembered.',

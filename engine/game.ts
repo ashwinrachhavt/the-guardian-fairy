@@ -9,12 +9,13 @@ import { Assets } from './core/assets';
 import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/params';
 import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
 import { Lighting } from './sky/Lighting';
+import { GRADE } from './core/grade';
 import { Ambience } from './audio/Ambience';
 import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, DEN, inPlayArea, MEADOW_ANIMALS, scatterValley, SITES, SPOTS, TRAIL, VALLEY } from './world/valley/layout';
+import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, scatterValley, SITES, SPOTS, TRAIL, VALLEY } from './world/valley/layout';
 import { WATER_ABOVE_BED } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
@@ -35,6 +36,10 @@ import { buildHairBloom } from './fx/HairBloom';
 import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
 import { Den } from './actors/Den';
+import { VoiceWisps } from './fx/VoiceWisps';
+import { buildDenLedge } from './world/valley/denLedge';
+import { glowBall } from './powers/glow';
+import { listenReach, traceGlow } from './powers/rules';
 import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
 import { Powers } from './powers/Powers';
 import type { OrbProbe } from './powers/EmberOrbs';
@@ -147,6 +152,12 @@ export type DebugApi = {
   lastOrbHit(): OrbHit | null;
   /** free roam: the hidden things still lying in the valley, where they came to rest */
   finds(): { id: string; x: number; y: number; z: number }[];
+  /** send an orb on the arc that lands at a point, as a player aiming at it would; false if she cannot */
+  castOrbToward(x: number, y: number, z: number): boolean;
+  /** the den's jars not yet broken open */
+  jars(): { x: number; y: number; z: number }[];
+  /** the height of the keeper's ledge top */
+  ledgeTop(): number;
 };
 
 declare global {
@@ -200,9 +211,12 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);
   engine.scene.add(valley.group);
+  // the keeper's ledge stands against the falls in every chapter; she stands on it like any rock
+  const ledge = await buildDenLedge(valley.heightfield, assets, world);
+  engine.scene.add(ledge.mesh);
   const colliders = new Colliders(valley.colliders);
   const cameraBlockers = new Colliders(valley.cameraBlockers);
-  const standables = new Standables(valley.standables);
+  const standables = new Standables([...valley.standables, ledge.standable]);
   let place: 'forest' | 'bookstore' = 'forest';
   const ground: Ground = {
     heightAt: (x, z) => (place === 'bookstore' ? ORIGIN.y : valley.heightfield.heightAt(x, z)),
@@ -213,7 +227,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       return { x: p.x + ORIGIN.x, z: p.z + ORIGIN.z };
     },
     // the mist stops her going up the valley past it; if she is somehow beyond it already, she is free to walk out
-    contains: (x, z) => (place === 'bookstore' ? Math.abs(x - ORIGIN.x) < ROOM.halfX && Math.abs(z - ORIGIN.z) < ROOM.halfZ : inPlayArea(x, z) && (z >= mistFront + 1.5 || player.position.z < mistFront + 1)),
+    // the foot of the falls is the head of the valley: the slope above it is not hers to climb, but the keeper's ledge is
+    contains: (x, z) => (place === 'bookstore' ? Math.abs(x - ORIGIN.x) < ROOM.halfX && Math.abs(z - ORIGIN.z) < ROOM.halfZ : inPlayArea(x, z) && (z > HEAD_OF_VALLEY_Z || onDenLedge(x, z)) && (z >= mistFront + 1.5 || player.position.z < mistFront + 1)),
   };
   const bookstore = buildBookstore();
   // only one place is drawn at a time
@@ -339,12 +354,17 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   };
   const chickadee = new Chickadee((x, z) => valley.heightfield.heightAt(x, z));
   const animals = new Animals((x, z) => valley.heightfield.heightAt(x, z), SITES.meadow);
-  // the voice she carries: a small ember light at her shoulder
-  const wisp = new THREE.PointLight(0xf2c46d, 0, 6);
-  const wispGlow = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 10), new THREE.MeshBasicNodeMaterial({ color: 0xffe2a6 }));
-  wisp.add(wispGlow);
+  // the voice she carries: a small wisp of rhododendron light at her shoulder, the same as the ones over the animals
+  const wisp = new THREE.PointLight(0xd98bb0, 0, 3);
+  const wispGlow = new THREE.Mesh(new THREE.IcosahedronGeometry(0.07, 2), glowBall('rhodo', 4, 1.2));
+  const wispHalo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 2), glowBall('rhodo', 1.1, 2.8));
+  wispGlow.renderOrder = wispHalo.renderOrder = 2;
+  wisp.add(wispGlow, wispHalo);
   wisp.visible = false;
-  const den = new Den((x, z) => valley.heightfield.heightAt(x, z));
+  const voiceWisps = new VoiceWisps((x, z) => valley.heightfield.heightAt(x, z));
+  const reducedMotion = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  // he and his hoard sit on top of the ledge
+  const den = new Den((x, z) => Math.max(valley.heightfield.heightAt(x, z), standables.topAt(x, z)));
   // his portraits arrive after the world is up; until then (or if a file is missing) the stand-in sits there
   void Promise.all((['hunched', 'turned', 'open'] as const).map((pose) => assets.loadTexture(`/assets/character/keeper/${pose}.webp`, { color: true, repeat: 1 })))
     .then(([hunched, turned, open]) => {
@@ -358,6 +378,19 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let firefliesOn = false;
   let fireflyClock = 0;
   const tracks = new THREE.Group();
+  /** each sign's footprints share one material, so Listen can light them one sign at a time */
+  let trackPrints: { x: number; z: number; material: THREE.MeshBasicNodeMaterial }[] = [];
+  const PRINT_DARK = new THREE.Color(0x0c0a08);
+  const PRINT_EMBER = new THREE.Color(0xf2c46d);
+  /** where the lantern gutters (Chapter 4's dark stretches) */
+  let darkPlaces: { x: number; z: number; radius: number }[] = [];
+  /** the glow an orb leaves where it landed in the dark */
+  const orbGlow = new THREE.PointLight(0xf2c46d, 0, 13);
+  const orbGlowBall = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 2), glowBall('ember', 2.2, 2));
+  orbGlowBall.renderOrder = 2;
+  orbGlow.add(orbGlowBall);
+  orbGlow.visible = false;
+  let orbGlowUntil = 0;
   const granny = new THREE.PointLight(0xd98bb0, 0, 14);
   const spirit = new GrannySpirit();
   /** the held camera that looks up at her, while she is there */
@@ -374,7 +407,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
+  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, voiceWisps.group, orbGlow, den.group, lantern, tracks, granny, spirit.group, beacon);
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
   const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
@@ -396,10 +429,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     if (place !== 'forest') return null;
     const earth = valley.heightfield.heightAt(p.x, p.z);
     for (const [id, spot] of Object.entries(MEADOW_ANIMALS)) {
-      if (Math.hypot(p.x - spot.x, p.z - spot.z) < 0.9 && p.y < earth + 1.8) return { target: 'animal', id };
+      // generous: she aims at the animal, not at a hoof
+      if (Math.hypot(p.x - spot.x, p.z - spot.z) < 1.3 && p.y < earth + 2.6) return { target: 'animal', id };
     }
     if (den.group.visible && Math.hypot(p.x - DEN.x, p.z - DEN.z) < 14) {
-      const jar = den.jarPositions.findIndex((j) => j.distanceToSquared(p) < 0.2);
+      const jar = den.jarPositions.findIndex((j, i) => !den.broken.has(i) && j.distanceToSquared(p) < 0.3);
       if (jar >= 0) return { target: 'jar', id: String(jar) };
     }
     const water = valley.heightfield.heightAt(creekX(p.z), p.z) + WATER_ABOVE_BED;
@@ -716,7 +750,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     animalReact: (animal, reaction) => animals.react(animal, reaction),
     setCarrying: (carrying) => {
       wisp.visible = carrying;
-      wisp.intensity = carrying ? 2.2 : 0;
+      wisp.intensity = carrying ? 0.35 : 0;
     },
     setLantern: (on) => {
       lanternOn = on;
@@ -727,11 +761,33 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     setFireflies: (on) => {
       firefliesOn = on;
     },
+    setDarkPlaces: (places) => {
+      darkPlaces = places;
+    },
+    glowAt: (at, seconds) => {
+      orbGlow.position.set(at.x, Math.max(at.y, valley.heightfield.heightAt(at.x, at.z)) + 0.35, at.z);
+      orbGlow.visible = true;
+      orbGlowUntil = engine.elapsed + seconds;
+    },
+    breakJar: (near, reach) => {
+      const at = den.breakJar(near, reach);
+      if (!at) return false;
+      // the memory leaves its glass (the orb's own landing is the bloom): its light goes up and out over the valley
+      motes.release([at], 6);
+      if (!reducedMotion?.matches) motes.swirl(() => at, 10, 1.8, 'rhodo');
+      return true;
+    },
+    setVoiceWisps: (wisps) => voiceWisps.set(wisps.map((w) => MEADOW_ANIMALS[w.animal])),
     setTracks: (points) => {
       tracks.clear();
+      for (const t of trackPrints) t.material.dispose();
+      trackPrints = [];
       const print = new THREE.CircleGeometry(0.2, 12).rotateX(-Math.PI / 2).scale(0.75, 1, 1.6);
-      const dark = new THREE.MeshBasicNodeMaterial({ color: 0x0c0a08, transparent: true, opacity: 0.7, depthWrite: false });
       for (const p of points) {
+        // faint until she listens; then the ones in reach glow ember
+        const dark = new THREE.MeshBasicNodeMaterial({ color: PRINT_DARK, transparent: true, opacity: 0.18, depthWrite: false });
+        dark.fog = false;
+        trackPrints.push({ x: p.x, z: p.z, material: dark });
         // three long strides of a very large walker
         for (let i = 0; i < 3; i++) {
           const side = i % 2 === 0 ? 0.3 : -0.3;
@@ -995,7 +1051,27 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     den.update(dt, engine.camera.position);
     // lantern: warm light at her side, brighter as she nears the next sign
     const near = lanternTarget ? Math.max(0, 1 - Math.hypot(player.position.x - lanternTarget.x, player.position.z - lanternTarget.z) / 14) : 0;
-    const wantLantern = lanternOn ? 2.4 + near * near * 7 + Math.sin(engine.elapsed * 11) * 0.12 : 0;
+    // in a dark stretch it gutters almost out
+    const gutter = darkPlaces.reduce((most, d) => Math.max(most, 1 - THREE.MathUtils.smoothstep(Math.hypot(player.position.x - d.x, player.position.z - d.z), d.radius * 0.55, d.radius)), 0);
+    const wantLantern = lanternOn ? (2.4 + near * near * 7 + Math.sin(engine.elapsed * 11) * 0.12) * (1 - 0.88 * gutter) : 0;
+    // an orb's glow lingers where it landed, and fades over its last few seconds
+    const glowLeft = orbGlowUntil - engine.elapsed;
+    orbGlow.visible = glowLeft > 0;
+    orbGlow.intensity = Math.min(1, glowLeft / 4) * (7 + Math.sin(engine.elapsed * 7) * 0.4);
+    orbGlowBall.scale.setScalar(0.4 + Math.min(1, glowLeft / 4) * 0.6);
+    // the dark stretch closes in on the picture, and an orb's glow nearby opens it again
+    const litNear = glowLeft > 0 ? Math.min(1, glowLeft / 4) * (1 - THREE.MathUtils.smoothstep(orbGlow.position.distanceTo(player.position), 6, 11)) : 0;
+    GRADE.gloom.value += (gutter * (1 - litNear) - GRADE.gloom.value) * (1 - Math.exp(-dt * 1.5));
+    // the keeper's footprints: Listen lights the ones in reach
+    if (trackPrints.length) {
+      const reach = listenReach(outfit === 'fairy');
+      for (const t of trackPrints) {
+        const g = traceGlow(Math.hypot(player.position.x - t.x, player.position.z - t.z), reach, powers.listenLevel);
+        t.material.color.lerpColors(PRINT_DARK, PRINT_EMBER, g);
+        t.material.opacity = 0.18 + 0.72 * g;
+      }
+    }
+    voiceWisps.update(dt, reducedMotion?.matches ?? false);
     lantern.intensity += (wantLantern - lantern.intensity) * (1 - Math.exp(-dt * 4));
     // held low and a step ahead, so it lights the ground and not her hair
     lantern.position.set(player.position.x + Math.sin(player.heading) * 0.7, player.position.y + 0.65, player.position.z + Math.cos(player.heading) * 0.7);
@@ -1047,7 +1123,10 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       motes.swirl(() => feet, 26, 3.2, 'rhodo');
       motes.swirl(() => feet, 8, 3.2, 'ember');
     }
-    if (wisp.visible) wisp.position.set(player.position.x + Math.sin(engine.elapsed * 1.7) * 0.35, player.position.y + 1.55 + Math.sin(engine.elapsed * 2.6) * 0.08, player.position.z + Math.cos(engine.elapsed * 1.7) * 0.35);
+    // the voice she carries rides the orb she casts, and is back at her shoulder if the orb found no home
+    const riding = wisp.visible ? powers.orbs.newest() : null;
+    if (riding) wisp.position.copy(riding);
+    else if (wisp.visible) wisp.position.set(player.position.x + Math.sin(engine.elapsed * 1.7) * 0.35, player.position.y + 1.55 + Math.sin(engine.elapsed * 2.6) * 0.08, player.position.z + Math.cos(engine.elapsed * 1.7) * 0.35);
     // compass: the bird's bearing relative to where the camera looks, in 5-degree steps so the UI rarely re-renders
     const bx = chickadee.position.x - engine.camera.position.x;
     const bz = chickadee.position.z - engine.camera.position.z;
@@ -1214,6 +1293,9 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       castOrb: () => powers.cast(engine.elapsed),
       castOrbAt: (x, y, z) => powers.castAt(new THREE.Vector3(x, y, z), engine.elapsed),
       orbScatter: () => powers.scatter.count,
+      castOrbToward: (x, y, z) => powers.castToward({ x, y, z }, engine.elapsed),
+      jars: () => den.jarPositions.flatMap((p, i) => (den.broken.has(i) ? [] : [{ x: p.x, y: p.y, z: p.z }])),
+      ledgeTop: () => ledge.top,
       lastOrbHit: () => powers.orbs.lastHit,
       finds: () => findsLaid.filter((f) => finds.where(f.id)).map(({ id, x, y, z }) => ({ id, x, y, z })),
     };
