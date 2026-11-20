@@ -1,18 +1,27 @@
-/** A white-tailed doe, about a metre at the shoulder: lathed-style tubes for body, neck, head and legs. */
+/**
+ * A white-tailed doe in her grey-brown autumn coat: about a metre at the shoulder and 1.6 m to the top of her head
+ * (critic 2026-11-21: she read as a half-height orange toy). Smooth tubes for body, neck, head and legs; the coat is
+ * painted per vertex (darker back, white throat, belly, eye ring and muzzle band) and given hair by a fine noise in
+ * the shader.
+ */
 import * as THREE from 'three/webgpu';
+import { mx_noise_float, positionLocal, vec3, vertexColor } from 'three/tsl';
 import { blob, hex, merge, paint, smooth, tube, type Paint } from './animalGeometry';
 import { material, part, within, type Rig } from './animalRig';
 
 type V3 = readonly [number, number, number];
-const TAWNY = hex(0xb07a4c);
-const BACK = hex(0x9a683e);
-const BELLY = hex(0xe7d7bf);
-const CREAM = hex(0xf3ede0);
-const LOWER_LEG = hex(0xa58a66);
-const HOOF = hex(0x2a211c);
-const NOSE = hex(0x2b211d);
-const EAR_INNER = hex(0xdcc0aa);
-const EYE = hex(0x120c0a);
+/** the late-year coat: warm grey-brown, darker along the spine, white beneath */
+const TAWNY = hex(0x84705c);
+const BACK = hex(0x5a4a3c);
+const BELLY = hex(0xe9e5dc);
+const CREAM = hex(0xf1eee6);
+const LOWER_LEG = hex(0x9a8670);
+const HOOF = hex(0x1e1916);
+const NOSE = hex(0x141110);
+const EAR_INNER = hex(0xd8cbbd);
+const EYE = hex(0x0a0807);
+/** the whole doe is drawn at this scale: the shapes below are a slighter animal */
+const SCALE = 1.12;
 
 const coat: Paint = (p, n, out) => {
   out.lerpColors(TAWNY, BACK, smooth(0.2, 0.9, n.y));
@@ -33,7 +42,7 @@ function torsoGeometry() {
       tube(
         [[0, 0.77, -0.5], [0, 0.8, -0.42], [0, 0.805, -0.2], [0, 0.78, 0.05], [0, 0.78, 0.3], [0, 0.82, 0.42], [0, 0.86, 0.5]],
         [0.008, 0.16, 0.195, 0.215, 0.225, 0.17, 0.05],
-        { flat: 0.78, sides: 20, density: 9 },
+        { flat: 0.78, sides: 28, density: 12 },
       ),
       coat,
     ),
@@ -49,10 +58,11 @@ function torsoGeometry() {
 function neckGeometry() {
   const throat: Paint = (p, n, out) => {
     coat(p, n, out);
-    out.lerp(CREAM, smooth(0.55, 0.75, -n.y * 0.8 + n.z * 0.5) * smooth(1.08, 1.16, p.y) * smooth(0.62, 0.55, Math.abs(p.x) + 0.5));
+    // the white patch high on the throat
+    out.lerp(CREAM, smooth(0.35, 0.7, -n.y * 0.8 + n.z * 0.6) * smooth(1.06, 1.14, p.y) * smooth(1.3, 1.24, p.y));
   };
   return paint(
-    tube([[0, 0.84, 0.2], [0, 0.95, 0.35], [0, 1.1, 0.48], [0, 1.22, 0.57], [0, 1.3, 0.62]], [0.12, 0.1, 0.085, 0.07, 0.066], { flat: 0.85, sides: 14 }),
+    tube([[0, 0.84, 0.2], [0, 0.95, 0.35], [0, 1.1, 0.48], [0, 1.22, 0.57], [0, 1.3, 0.62]], [0.12, 0.1, 0.085, 0.07, 0.066], { flat: 0.85, sides: 20, density: 7 }),
     throat,
   );
 }
@@ -60,20 +70,25 @@ function neckGeometry() {
 function headGeometry() {
   const face: Paint = (p, n, out) => {
     coat(p, n, out);
-    out.lerp(CREAM, smooth(-0.3, -0.7, n.y) * smooth(0.8, 0.88, p.z) * 0.6);
-    out.lerp(NOSE, smooth(0.9, 0.925, p.z));
+    // white chin and a pale band behind the black nose, and a pale ring round each eye
+    out.lerp(CREAM, smooth(-0.2, -0.6, n.y) * smooth(0.78, 0.86, p.z) * 0.85);
+    out.lerp(CREAM, smooth(0.84, 0.86, p.z) * smooth(0.89, 0.87, p.z) * 0.8);
+    out.lerp(CREAM, smooth(0.032, 0.022, Math.hypot(Math.abs(p.x) - 0.056, p.y - 1.337, p.z - 0.725)) * 0.75);
+    out.lerp(BACK, smooth(0.0, 0.6, n.y) * smooth(0.82, 0.68, p.z) * 0.5);
+    out.lerp(NOSE, smooth(0.885, 0.905, p.z));
   };
   const parts = [
     paint(
       tube([[0, 1.312, 0.6], [0, 1.305, 0.69], [0, 1.255, 0.8], [0, 1.215, 0.885], [0, 1.208, 0.94]], [0.066, 0.07, 0.052, 0.036, 0.001], {
         flat: 0.85,
-        sides: 14,
+        sides: 20,
+        density: 7,
       }),
       face,
     ),
   ];
   for (const s of [-1, 1]) {
-    parts.push(paint(blob([0.016, 0.016, 0.014], [s * 0.056, 1.337, 0.725], [0, 0, 0], 10), (_p, _n, out) => out.copy(EYE)));
+    parts.push(paint(blob([0.019, 0.018, 0.016], [s * 0.057, 1.337, 0.725], [0, 0, 0], 12), (_p, _n, out) => out.copy(EYE)));
   }
   return merge(parts);
 }
@@ -81,10 +96,13 @@ function headGeometry() {
 function earGeometry(side: number) {
   const turn: V3 = [-0.2, 0, -side * 0.85];
   const dir = new THREE.Vector3(0, 1, 0).applyEuler(new THREE.Euler(turn[0], turn[1], turn[2], 'YXZ')).multiplyScalar(0.085);
-  const g = blob([0.017, 0.1, 0.05], [dir.x, dir.y, dir.z], turn, 12);
-  return paint(g, (_p, n, out) => {
-    out.copy(TAWNY).lerp(BACK, 0.4);
+  // a doe's ears are big: nearly as long as her face
+  const g = blob([0.02, 0.125, 0.064], [dir.x * 1.2, dir.y * 1.2, dir.z * 1.2], turn, 16);
+  return paint(g, (p, n, out) => {
+    out.copy(TAWNY).lerp(BACK, 0.35);
     out.lerp(EAR_INNER, smooth(0.15, 0.6, n.z));
+    // dark rims at the tips
+    out.lerp(BACK, smooth(0.16, 0.2, p.y) * 0.8);
   });
 }
 
@@ -101,12 +119,23 @@ function legsGeometry(joints: (s: number) => V3[], radii: number[]) {
     out.lerp(LOWER_LEG, smooth(0.42, 0.28, p.y));
     out.lerp(HOOF, smooth(0.05, 0.03, p.y));
   };
-  return merge([-1, 1].map((s) => paint(tube(joints(s), radii, { sides: 9 }), legs)));
+  return merge([-1, 1].map((s) => paint(tube(joints(s), radii, { sides: 12, density: 6 }), legs)));
+}
+
+/** fine hair: a stretched noise along the body darkens and lightens the painted coat a little */
+function coatMaterial() {
+  const mat = material(0.86);
+  const hair = mx_noise_float(positionLocal.mul(vec3(260, 90, 34))).mul(0.12).add(mx_noise_float(positionLocal.mul(vec3(40, 18, 9))).mul(0.08)).add(0.98);
+  mat.colorNode = vertexColor().rgb.mul(hair);
+  return mat;
 }
 
 export function deer(): Rig {
-  const mat = material(0.82);
+  const mat = coatMaterial();
   const root = new THREE.Group();
+  const body3d = new THREE.Group();
+  body3d.scale.setScalar(SCALE);
+  root.add(body3d);
   const body = part(torsoGeometry(), mat, BODY);
   const neck = part(neckGeometry(), mat, NECK);
   const head = within(part(headGeometry(), mat, HEAD), NECK, HEAD);
@@ -134,7 +163,7 @@ export function deer(): Rig {
   );
   head.add(...ears);
   neck.add(head);
-  root.add(body, neck, tail, front, hind);
+  body3d.add(body, neck, tail, front, hind);
 
   const [earL, earR] = ears as [THREE.Object3D, THREE.Object3D];
   return {
@@ -161,7 +190,7 @@ export function deer(): Rig {
       tail.rotation.x = 0.15 * Math.sin(t * 30) * twitch + fx.glad * (1.9 + Math.sin(t * 16) * 0.25);
       // one bound: up and over, legs tucking
       const hop = fx.glad;
-      root.position.y += hop * 0.42;
+      root.position.y += hop * 0.42 * SCALE;
       front.rotation.x = hop * 0.8;
       hind.rotation.x = -hop * 0.7;
     },
