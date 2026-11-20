@@ -61,6 +61,10 @@ type AirClip = 'jump_start' | 'fall' | 'land';
 const AIR_CLIPS: readonly AirClip[] = ['jump_start', 'fall', 'land'];
 const LOCOMOTION: readonly Locomotion[] = ['idle', 'walk', 'jog'];
 
+/** below this a part of her model casts no shadow (the face's small pieces, a few to a hundred triangles each) */
+const SHADOW_MIN_TRIANGLES = 300;
+const triangleCount = (g: THREE.BufferGeometry) => (g.index?.count ?? g.attributes.position?.count ?? 0) / 3;
+
 const smoothstep01 = (v: number) => {
   const t = THREE.MathUtils.clamp(v, 0, 1);
   return t * t * (3 - 2 * t);
@@ -109,7 +113,8 @@ export class Player {
     model.traverse((o) => {
       const mesh = o as THREE.Mesh;
       if (!mesh.isMesh) return;
-      mesh.castShadow = true;
+      // eyes, teeth, lashes and brows sit inside her silhouette: each would be one more skinned draw in the shadow pass
+      mesh.castShadow = triangleCount(mesh.geometry) >= SHADOW_MIN_TRIANGLES;
       mesh.receiveShadow = true;
       mesh.frustumCulled = false;
     });
