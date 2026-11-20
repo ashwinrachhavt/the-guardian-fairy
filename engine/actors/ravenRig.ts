@@ -140,7 +140,8 @@ export function raven(): Rig {
       const c = fx.confused;
       const puzzled = c > 0;
       const p = fx.progress;
-      const hop = puzzled && p < 0.3 ? Math.sin((p / 0.3) * Math.PI) : 0;
+      // two startled hops, the wings thrown open on each: big movement is what reads from across the meadow
+      const hop = puzzled && p < 0.24 ? Math.sin((p / 0.24) * Math.PI) : puzzled && p > 0.28 && p < 0.46 ? Math.sin(((p - 0.28) / 0.18) * Math.PI) * 0.6 : 0;
       const ruffle = c * (1 + Math.sin(t * 31) * 0.12);
       body.scale.set(1 + 0.01 * breath + ruffle * 0.22, 1 + 0.015 * breath + ruffle * 0.12, 1 + ruffle * 0.16);
       neck.scale.setScalar(1 + ruffle * 0.18);
@@ -161,15 +162,15 @@ export function raven(): Rig {
       bird.rotation.x = fx.calling * 0.1 + caw * 0.1 - hop * 0.25;
       // a wing shrug every few seconds, half open and flicking when startled, a full spread when glad
       const shrug = Math.max(0, Math.sin(t * 0.7 + 0.5) * Math.sin(t * 0.29) - 0.8) / 0.2;
-      const spread = ease(Math.min(1, fx.glad * 1.6));
-      const flap = fx.glad > 0.05 ? Math.sin(t * 13) * 0.25 * spread : 0;
+      const spread = ease(Math.min(1, fx.glad * 1.6 + hop * 0.9));
+      const flap = fx.glad > 0.05 || hop > 0.05 ? Math.sin(t * 13) * 0.25 * spread : 0;
       const flare = c * 0.7 + hop * 0.5;
       for (const [wing, s] of [[wingL, -1], [wingR, 1]] as const) {
         wing.rotation.x = shrug * 0.3 + flap + flare * 0.25 + Math.sin(t * 24) * 0.12 * c;
         wing.rotation.y = -s * (Math.PI / 2 - 0.15) * spread;
         wing.rotation.z = s * (Math.PI / 2) * spread + s * flare * 0.55;
       }
-      bird.position.y = STUMP_HEIGHT + fx.glad * 0.08 + Math.abs(Math.sin(t * 9)) * 0.04 * fx.glad + hop * 0.16;
+      bird.position.y = STUMP_HEIGHT + fx.glad * 0.08 + Math.abs(Math.sin(t * 9)) * 0.04 * fx.glad + hop * 0.3;
       bird.position.z = -0.06 * Math.min(1, c * 2);
     },
   };
