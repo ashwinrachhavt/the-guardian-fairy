@@ -1,6 +1,7 @@
 /**
  * Launches Playwright's bundled Chromium for the harness scripts: GPU on, never throttled, pointer lock stubbed.
- * Headless by default; HEADED=1 opens a window. BASE_URL points at a running server (default: pnpm dev).
+ * Headless by default; HEADED=1 opens a window; UNCAPPED=1 lifts the display's frame-rate cap. BASE_URL points at a
+ * running server (default: pnpm dev).
  */
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { existsSync, mkdirSync, readdirSync } from 'node:fs';
@@ -39,6 +40,8 @@ export async function launch(): Promise<Session> {
       '--disable-renderer-backgrounding',
       '--disable-backgrounding-occluded-windows',
       '--mute-audio',
+      // UNCAPPED=1: frames as fast as the GPU allows, so frame time measures the frame and not the display's refresh
+      ...(process.env.UNCAPPED === '1' ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
     ],
   });
   const lines: string[] = [];

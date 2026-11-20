@@ -6,6 +6,7 @@ import * as THREE from 'three/webgpu';
 import { Engine, type FrameStats } from './core/Engine';
 import { Input, type Intent } from './core/Input';
 import { Assets } from './core/assets';
+import { drawBreakdown, type DrawRow } from './core/drawBreakdown';
 import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/params';
 import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
 import { Lighting } from './sky/Lighting';
@@ -137,6 +138,8 @@ export type DebugApi = {
   /** give or take the levitation power (the story does this at the transformation); the ceiling is in metres */
   levitation(enabled: boolean, ceilingMeters?: number): void;
   stats(): FrameStats & { cpuMs: number; tier: string; gpu: string; world: ReturnType<Valley['stats']> };
+  /** one frame's draw calls and triangles by pass and scene group */
+  drawBreakdown(): Promise<DrawRow[]>;
   /** a power without its trial, for testing ('all' for every one); ?powers=all does the same from the start */
   grantPower(power: Power | 'all'): void;
   /** what she may use now: the story's powers plus any granted */
@@ -1442,6 +1445,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       }),
       levitation: (enabled, ceilingMeters = 4) => player.setLevitation({ enabled, ceilingMeters }),
       stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu, world: valley.stats() }),
+      drawBreakdown: () => drawBreakdown(engine.renderer, () => lighting.sun.shadow.map),
       grantPower: (power) => powers.grant(power),
       powers: () => powers.usable(),
       listen: (on) => {

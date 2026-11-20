@@ -1,6 +1,8 @@
 /**
  * Frame-time measurement per spot and tier while walking (CODING_GUIDELINES §5 budgets).
- * Headless frame rates are not the user's frame rates; use HEADED=1 for numbers you report.
+ * Headless frame rates are not the user's frame rates; use HEADED=1 for numbers you report. The frame rate is held at
+ * the display's, so p95 sits at 16.7 ms whatever the headroom: UNCAPPED=1 lifts the cap to show what a frame costs
+ * (it runs the GPU flat out, so keep those runs short).
  */
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,7 +14,7 @@ const tiers = (process.argv.find((a) => a.startsWith('--tiers='))?.slice(8).spli
 /** CODING_GUIDELINES §5; the counts do not depend on how busy the machine is, the frame time does */
 const BUDGET_DRAWS = { low: 200, medium: 300, high: 400 } as const;
 const BUDGET_TRIANGLES = { low: 500_000, medium: 1_000_000, high: 1_500_000 } as const;
-const spots = process.argv.find((a) => a.startsWith('--spots='))?.slice(8).split(',') ?? ['trailhead', 'river-bend', 'glass-grove', 'meadow', 'falls'];
+const spots = process.argv.find((a) => a.startsWith('--spots='))?.slice(8).split(',') ?? ['trailhead', 'river-bend', 'glass-grove', 'meadow', 'falls', 'den'];
 /** --wander: measure free roam after the credits, with all forty finds laid out (DECISIONS E23) */
 const wander = process.argv.includes('--wander');
 /** --finished: the same save after the credits without free roam, to measure what free roam adds */
@@ -48,10 +50,11 @@ try {
         drawCalls = Math.max(drawCalls, now.drawCalls);
         triangles = Math.max(triangles, now.triangles);
       }
+      const breakdown = await page.evaluate(() => window.__sage?.drawBreakdown());
       const over = [s.frameMsP95 > BUDGET_P95_MS[tier] && 'frame time', drawCalls > BUDGET_DRAWS[tier] && 'draw calls', triangles > BUDGET_TRIANGLES[tier] && 'triangles'].filter(Boolean);
       const ok = over.length === 0;
       failed ||= !ok;
-      rows.push({ ...s, drawCalls, triangles, tier, spot, budgetP95: BUDGET_P95_MS[tier], budgetDraws: BUDGET_DRAWS[tier], budgetTriangles: BUDGET_TRIANGLES[tier], ok });
+      rows.push({ ...s, drawCalls, triangles, breakdown, tier, spot, budgetP95: BUDGET_P95_MS[tier], budgetDraws: BUDGET_DRAWS[tier], budgetTriangles: BUDGET_TRIANGLES[tier], ok });
       console.log(`${wander ? 'wander ' : finishedOnly ? 'finished ' : ''}${tier} ${spot}: ${s.backend} ${s.fps.toFixed(0)} fps p95 ${s.frameMsP95.toFixed(1)} ms ${drawCalls} draws ${Math.round(triangles / 1000)}k tris ${ok ? 'OK' : `OVER BUDGET (${over.join(', ')})`}`);
     }
   }

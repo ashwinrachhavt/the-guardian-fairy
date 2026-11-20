@@ -193,6 +193,8 @@ export const SPOTS: Record<string, Spot> = {
   'glass-grove': { x: SITES.glassGrove.x - 6, z: SITES.glassGrove.z + 10, yaw: 0.3 },
   meadow: { x: SITES.meadow.x + 8, z: SITES.meadow.z + 10, yaw: 0.6 },
   falls: { x: SITES.falls.x - 4, z: SITES.falls.z + 14, yaw: 0.1 },
+  /** below the keeper's ledge, looking up at it (perf and shots) */
+  den: { x: DEN.x + 2, z: DEN.z + 13, yaw: 0.1 },
 };
 
 export function buildValleyHeightfield(resolution = 281): Heightfield {
