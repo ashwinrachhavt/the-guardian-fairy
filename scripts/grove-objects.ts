@@ -108,7 +108,7 @@ async function stage() {
   const objects = new GroveObjects(world);
   engine.scene.add(objects.group, objects.light);
 
-  const intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, zoom: 0 };
+  const intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, jumpHeld: false, zoom: 0 };
   let chase: Chase | null = null;
   let carried: GroveObjectKind | null = null;
   const held = { kind: 'pose' as const, position: new THREE.Vector3(), target: new THREE.Vector3() };

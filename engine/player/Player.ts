@@ -9,6 +9,7 @@ import { addGuardianClothes } from './guardian';
 import type { Intent } from '../core/Input';
 import { addCurls, addGlasses, darkenBaseHair, findBodyMaterial, headFrame } from './appearance';
 import { CarryPose } from './carryPose';
+import { NO_LEVITATION, VERTICAL, isAirborne, stepVertical, verticalSpeed, type Body, type Levitation, type VerticalKind } from './movement';
 
 export type Ground = {
   heightAt(x: number, z: number): number;
@@ -27,15 +28,11 @@ export const MOVEMENT = {
   accelSeconds: 0.14,
   turnRate: 15,
   radius: 0.32,
-  /** take-off speed and gravity: a hop of about 0.8 m that lasts about 0.7 s */
-  jumpSpeed: 4.4,
-  gravity: 12,
+  jumpSpeed: VERTICAL.jumpSpeed,
   /** the tallest ledge she walks straight up; anything higher has to be jumped onto */
   stepUp: 0.35,
   /** in the air she can only move onto what is already under her feet */
   airStepUp: 0.08,
-  /** a drop deeper than this is a fall, not a step down */
-  dropHeight: 0.45,
   /** the disc of her feet that looks for support, as a share of her radius */
   feetShare: 0.6,
 };
@@ -44,10 +41,13 @@ export const MOVEMENT = {
  * Trunks and thickets are walls at any height, so no gate can be jumped. Rocks, logs and stumps are solid: she walks
  * up the low ones, has to jump onto the taller ones, and falls when she steps off an edge.
  */
-type Air = { grounded: boolean; vy: number; landing: number };
 /** when the way ahead is too high, she slides along it: these turns (radians) are tried in order */
 const SLIDE_TURNS = [0, 0.9, -0.9, 1.45, -1.45] as const;
-const LAND_SECONDS = 0.35;
+const LAND_SECONDS = VERTICAL.landSeconds;
+/** the fall clip runs this much slower while she floats, so hovering reads as weightless */
+const FLOAT_CLIP_RATE = 0.35;
+/** while she floats the fall pose shares her body with the standing idle, so she hangs upright and calm */
+const FLOAT_AIR_WEIGHT = 0.45;
 /** how long her arm takes to come up to carry, or to let go (s) */
 const CARRY_SECONDS = 0.3;
 
@@ -72,7 +72,9 @@ export class Player {
   private readonly actions: Record<Locomotion, THREE.AnimationAction>;
   private readonly strides: { walk: number; jog: number };
   private readonly air: Record<AirClip, THREE.AnimationAction>;
-  private readonly airborne: Air = { grounded: true, vy: 0, landing: 0 };
+  /** her height and vertical state (movement.ts); `root.position.y` follows it */
+  private readonly motion: Body = { y: 0, vertical: { kind: 'grounded', landing: 0 } };
+  private readonly levitation: Levitation = { ...NO_LEVITATION };
   /** how much of the body the jump clips own, 0..1 */
   private airWeight = 0;
 
@@ -172,12 +174,27 @@ export class Player {
   }
 
   get inAir(): boolean {
-    return !this.airborne.grounded;
+    return isAirborne(this.motion.vertical);
+  }
+
+  /** grounded, jumping, falling, levitating or gliding */
+  get movementState(): VerticalKind {
+    return this.motion.vertical.kind;
+  }
+
+  /**
+   * The forest's gift of levitation (E22): while it is on, holding Space in the air lifts her to `ceilingMeters`
+   * above what is under her, and letting go glides her down. Off, Space is a plain hop.
+   */
+  setLevitation(next: Levitation) {
+    this.levitation.enabled = next.enabled;
+    this.levitation.ceilingMeters = Math.max(0, next.ceilingMeters);
   }
 
   place(x: number, z: number, yaw: number, ground: Ground) {
     this.root.position.set(x, ground.standAt(x, z, MOVEMENT.radius * MOVEMENT.feetShare), z);
-    Object.assign(this.airborne, { grounded: true, vy: 0, landing: 0 });
+    this.motion.y = this.root.position.y;
+    this.motion.vertical = { kind: 'grounded', landing: 0 };
     this.heading = Math.PI - yaw;
     this.speed = 0;
     this.root.rotation.y = this.heading;
@@ -201,9 +218,9 @@ export class Player {
     if (this.speed < 0.01 && target === 0) this.speed = 0;
 
     const pos = this.root.position;
-    const air = this.airborne;
     const feet = MOVEMENT.radius * MOVEMENT.feetShare;
-    const reach = pos.y + (air.grounded ? MOVEMENT.stepUp : MOVEMENT.airStepUp);
+    // sideways, every state meets the same walls: trunks, thickets, the mist and the valley's edge stop her at any height
+    const reach = pos.y + (this.inAir ? MOVEMENT.airStepUp : MOVEMENT.stepUp);
     const step = this.speed * dt;
     let support = ground.standAt(pos.x, pos.z, feet);
     if (step > 0) {
@@ -222,32 +239,27 @@ export class Player {
         break;
       }
     }
-    if (intent.jump && air.grounded) Object.assign(air, { grounded: false, vy: MOVEMENT.jumpSpeed });
-    if (!air.grounded) {
-      pos.y += air.vy * dt;
-      air.vy -= MOVEMENT.gravity * dt;
-      if (pos.y <= support && air.vy <= 0) {
-        pos.y = support;
-        Object.assign(air, { grounded: true, vy: 0, landing: LAND_SECONDS });
-        this.onStep?.(false);
-      }
-    } else {
-      air.landing = Math.max(0, air.landing - dt);
-      // stepping off an edge is a fall; anything gentler she eases onto
-      if (support < pos.y - MOVEMENT.dropHeight) Object.assign(air, { grounded: false, vy: 0 });
-      else pos.y += (support - pos.y) * (1 - Math.exp(-dt * 20));
-    }
+    const wasAirborne = this.inAir;
+    this.motion.y = pos.y;
+    stepVertical(this.motion, { dt, jumpPressed: intent.jump, jumpHeld: intent.jumpHeld, support, levitation: this.levitation });
+    pos.y = this.motion.y;
+    if (wasAirborne && !this.inAir) this.onStep?.(false);
     this.root.rotation.y = this.heading;
     this.animate(dt);
   }
 
   private animate(dt: number) {
-    const moving = smoothstep01(this.speed / (MOVEMENT.walkSpeed * 0.6));
+    const floating = this.motion.vertical.kind === 'levitating' || this.motion.vertical.kind === 'gliding';
+    // floating, her legs do not walk: she drifts in the idle pose whatever her speed
+    const moving = floating ? 0 : smoothstep01(this.speed / (MOVEMENT.walkSpeed * 0.6));
     const running = smoothstep01((this.speed - MOVEMENT.walkSpeed) / (MOVEMENT.runSpeed - MOVEMENT.walkSpeed));
-    // the jump clips: rising scrubs the take-off, falling holds the fall loop, landing plays the first part of `land`
-    const { vy, landing } = this.airborne;
-    const rising = this.inAir && vy > 0;
-    const wantAir = this.inAir ? 1 : landing > 0 ? landing / LAND_SECONDS : 0;
+    // the jump clips: rising scrubs the take-off, falling holds the fall loop, landing plays the first part of `land`;
+    // levitating and gliding hold the fall loop, slowed so she floats
+    const state = this.motion.vertical;
+    const vy = verticalSpeed(state);
+    const landing = state.kind === 'grounded' ? state.landing : 0;
+    const rising = state.kind === 'jumping';
+    const wantAir = floating ? FLOAT_AIR_WEIGHT : this.inAir ? 1 : landing > 0 ? landing / LAND_SECONDS : 0;
     this.airWeight += (wantAir - this.airWeight) * (1 - Math.exp(-dt * 18));
     const airPart: Record<AirClip, number> = { jump_start: rising ? 1 : 0, fall: this.inAir && !rising ? 1 : 0, land: !this.inAir && landing > 0 ? 1 : 0 };
     const rise = 1 - Math.max(0, vy) / MOVEMENT.jumpSpeed;
@@ -256,7 +268,7 @@ export class Player {
       a.setEffectiveWeight(this.airWeight * airPart[name]);
       const d = a.getClip().duration;
       if (name === 'jump_start') a.time = (0.35 + 0.4 * rise) * d;
-      else if (name === 'fall') a.time = (a.time + dt) % d;
+      else if (name === 'fall') a.time = (a.time + dt * (floating ? FLOAT_CLIP_RATE : 1)) % d;
       else a.time = (1 - landing / LAND_SECONDS) * 0.45 * d;
     }
     const ground = 1 - this.airWeight;

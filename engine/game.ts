@@ -114,7 +114,7 @@ declare global {
 const HAIR_BLOOM = { out: 0.088, up: 0.1, forward: 0.025, scale: 0.85 };
 /** a level opening: how far the lens goes out toward the mist (m), how high it rides, and how long it takes to rise and to come back */
 const OPENING = { pushMetres: 16, height: 5.5, liftSeconds: 1.1, returnSeconds: 1.4, clearMetres: 4, lowHeight: 2.3 };
-const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, zoom: 0 };
+const IDLE_INTENT: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, jumpHeld: false, zoom: 0 };
 const WALK_INTENT: Intent = { ...IDLE_INTENT, moveY: 1 };
 
 export async function startGame(container: HTMLElement, report: (s: GameStatus) => void): Promise<GameHandle> {

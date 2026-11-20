@@ -88,7 +88,7 @@ export class ShotPlayer {
   /** the actor's input for this frame, and the heading she walks along */
   update(dt: number): { intent: Intent; yaw: number } {
     const shot = this.shot;
-    const idle: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, zoom: 0 };
+    const idle: Intent = { moveX: 0, moveY: 0, lookX: 0, lookY: 0, run: false, jump: false, jumpHeld: false, zoom: 0 };
     if (!shot) return { intent: idle, yaw: this.yaw };
     this.elapsed += dt;
     const goal = shot.actor.walkTo;
