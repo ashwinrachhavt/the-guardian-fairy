@@ -135,32 +135,42 @@ export function raven(): Rig {
     baseY: 0,
     tick(t, dt, fx) {
       const breath = Math.sin(t * 2.0);
-      body.scale.set(1 + 0.01 * breath, 1 + 0.015 * breath, 1);
+      // at the wrong voice: a startled hop back on the stump, feathers ruffled out, then a long tilt of the head one
+      // way and the other, a double take big enough to read from her camera across the meadow
+      const c = fx.confused;
+      const puzzled = c > 0;
+      const p = fx.progress;
+      const hop = puzzled && p < 0.3 ? Math.sin((p / 0.3) * Math.PI) : 0;
+      const ruffle = c * (1 + Math.sin(t * 31) * 0.12);
+      body.scale.set(1 + 0.01 * breath + ruffle * 0.22, 1 + 0.015 * breath + ruffle * 0.12, 1 + ruffle * 0.16);
+      neck.scale.setScalar(1 + ruffle * 0.18);
       // quick head turns to either side, then back to rest
       const a = Math.sin(t * 0.5);
       const b = Math.sin(t * 0.5 + 2.2);
       glanceTarget = a > 0.7 ? 0.8 : b < -0.7 ? -0.7 : 0;
       glance += (glanceTarget - glance) * (1 - Math.exp(-7 * dt));
-      neck.rotation.y = glance * 0.6;
-      head.rotation.y = glance * 0.5;
-      neck.rotation.x = -0.05 - fx.calling * 0.35 + Math.sin(t * 0.9) * 0.03;
-      // tilts its head at the wrong voice
-      head.rotation.z = fx.confused * 0.95;
-      head.rotation.x = fx.confused * 0.12;
+      neck.rotation.y = glance * 0.6 * (1 - c);
+      head.rotation.y = glance * 0.5 * (1 - c);
+      neck.rotation.x = -0.05 - fx.calling * 0.35 + Math.sin(t * 0.9) * 0.03 - c * 0.3;
+      const take = puzzled ? Math.sin(p * Math.PI * 2 - 0.4) : 0;
+      head.rotation.z = take * 1.15 * Math.min(1, c * 2.5);
+      head.rotation.x = c * 0.2;
       // calls: bill open and shaking, leaning into it
       const caw = fx.calling * Math.max(0, Math.sin(t * 11));
-      jaw.rotation.x = caw * 0.6;
-      bird.rotation.x = fx.calling * 0.1 + caw * 0.1;
-      // a wing shrug every few seconds, a full spread when glad
+      jaw.rotation.x = caw * 0.6 + c * 0.25;
+      bird.rotation.x = fx.calling * 0.1 + caw * 0.1 - hop * 0.25;
+      // a wing shrug every few seconds, half open and flicking when startled, a full spread when glad
       const shrug = Math.max(0, Math.sin(t * 0.7 + 0.5) * Math.sin(t * 0.29) - 0.8) / 0.2;
       const spread = ease(Math.min(1, fx.glad * 1.6));
       const flap = fx.glad > 0.05 ? Math.sin(t * 13) * 0.25 * spread : 0;
+      const flare = c * 0.7 + hop * 0.5;
       for (const [wing, s] of [[wingL, -1], [wingR, 1]] as const) {
-        wing.rotation.x = shrug * 0.3 + flap;
+        wing.rotation.x = shrug * 0.3 + flap + flare * 0.25 + Math.sin(t * 24) * 0.12 * c;
         wing.rotation.y = -s * (Math.PI / 2 - 0.15) * spread;
-        wing.rotation.z = s * (Math.PI / 2) * spread;
+        wing.rotation.z = s * (Math.PI / 2) * spread + s * flare * 0.55;
       }
-      bird.position.y = STUMP_HEIGHT + fx.glad * 0.08 + Math.abs(Math.sin(t * 9)) * 0.04 * fx.glad;
+      bird.position.y = STUMP_HEIGHT + fx.glad * 0.08 + Math.abs(Math.sin(t * 9)) * 0.04 * fx.glad + hop * 0.16;
+      bird.position.z = -0.06 * Math.min(1, c * 2);
     },
   };
 }
