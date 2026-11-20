@@ -82,6 +82,11 @@ export class EmberOrbs implements OrbApi {
     return true;
   }
 
+  /** where the most recently cast orb still in the air is, or null when none flies */
+  newest(): THREE.Vector3 | null {
+    return this.flights[this.flights.length - 1]?.at ?? null;
+  }
+
   /** a bloom of ember light at a point, as an orb gives when it lands (a power given, with reduced motion) */
   flashAt(at: THREE.Vector3) {
     this.flashes.push({ at: at.clone(), t: 0 });

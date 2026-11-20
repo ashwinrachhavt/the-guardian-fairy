@@ -16,14 +16,13 @@ describe('Listen traces by chapter', () => {
     expect(ids({ ...base, chapter: 'grove' })).toEqual([]);
   });
 
-  it('shows a wisp trace by each animal still without its voice', () => {
+  it('shows a short thread from each voice still away from home toward its owner', () => {
     const voices = initialVoices();
-    expect(ids({ ...base, chapter: 'meadow', voices })).toEqual(['wisp-deer', 'wisp-frog', 'wisp-raven', 'wisp-hummingbird']);
-    expect(ids({ ...base, chapter: 'meadow', voices: { ...voices, holding: { ...voices.holding, frog: 'frog' } } })).not.toContain('wisp-frog');
+    expect(ids({ ...base, chapter: 'meadow', voices }).filter((id) => id.startsWith('thread-frog-'))).toHaveLength(3);
+    expect(ids({ ...base, chapter: 'meadow', voices: { ...voices, holding: { ...voices.holding, frog: 'frog' } } }).some((id) => id.startsWith('thread-frog-'))).toBe(false);
   });
 
-  it('shows the keeper\'s tracks still ahead of her, and none at the den', () => {
-    expect(ids({ ...base, chapter: 'keeper', clues: 5 })).toEqual(['track-5', 'track-6']);
-    expect(ids({ ...base, chapter: 'keeper', clues: 7, keeperBeat: 'atDen' })).toEqual([]);
+  it("leaves the keeper's tracks to his mission, which shows only what she has light to see", () => {
+    expect(ids({ ...base, chapter: 'keeper', clues: 5 })).toEqual([]);
   });
 });

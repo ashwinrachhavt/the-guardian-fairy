@@ -14,7 +14,7 @@ import { OrbScatter } from '../fx/OrbScatter';
 import type { WorldState } from '../world/WorldState';
 import { EmberOrbs, type OrbProbe } from './EmberOrbs';
 import { ListenTraces } from './ListenTraces';
-import { LISTEN, listenReach, usablePowers } from './rules';
+import { LISTEN, listenReach, ORB, usablePowers } from './rules';
 
 export type PowerHost = {
   groundAt(x: number, z: number): number;
@@ -117,10 +117,35 @@ export class Powers {
   /** send an orb the way the camera looks, if she has the power and may act; false otherwise or while it recharges */
   cast(now: number): boolean {
     if (!this.usable().orb || !this.host.canAct()) return false;
-    const { position, heading } = this.host.sage();
-    // from just in front of her right shoulder
-    this.hand.set(position.x + Math.sin(heading) * 0.35 - Math.cos(heading) * 0.22, position.y + 1.35, position.z + Math.cos(heading) * 0.35 + Math.sin(heading) * 0.22);
+    this.placeHand();
     this.host.camera.getWorldDirection(this.look);
+    return this.send(now);
+  }
+
+  /** debug and the on-foot bot: an orb aimed as a player would aim it to land on `target` */
+  castToward(target: { x: number; y: number; z: number }, now: number): boolean {
+    if (!this.usable().orb || !this.host.canAct()) return false;
+    this.placeHand();
+    const dx = target.x - this.hand.x;
+    const dz = target.z - this.hand.z;
+    const across = Math.max(Math.hypot(dx, dz), 1e-3);
+    const rise = target.y - this.hand.y;
+    const v2 = ORB.speed * ORB.speed;
+    const reach = v2 * v2 - ORB.gravity * (ORB.gravity * across * across + 2 * rise * v2);
+    // the low arc that lands there, or a long lob when it is out of reach
+    const elevation = reach >= 0 ? Math.atan((v2 - Math.sqrt(reach)) / (ORB.gravity * across)) : Math.PI / 4;
+    const look = elevation - ORB.lift;
+    this.look.set((dx / across) * Math.cos(look), Math.sin(look), (dz / across) * Math.cos(look));
+    return this.send(now);
+  }
+
+  /** just in front of her right shoulder */
+  private placeHand() {
+    const { position, heading } = this.host.sage();
+    this.hand.set(position.x + Math.sin(heading) * 0.35 - Math.cos(heading) * 0.22, position.y + 1.35, position.z + Math.cos(heading) * 0.35 + Math.sin(heading) * 0.22);
+  }
+
+  private send(now: number): boolean {
     if (!this.orbs.cast(this.hand, this.look, now)) return false;
     this.host.ambience.power('cast');
     return true;
