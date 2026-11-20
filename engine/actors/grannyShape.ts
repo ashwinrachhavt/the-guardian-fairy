@@ -16,6 +16,22 @@ type Vec = [number, number, number];
 
 export type SpiritLights = { count: number; data: Float32Array };
 
+/**
+ * Where the gestures sit (m, her frame, facing +z; +x is her left). They are drawn big, because she is seen from 15–20 m
+ * away and low: the head bowed forward toward Sage, the left arm raised high and well clear of the head with a light
+ * above the hand, and the right forearm across the chest cupping the bloom, a pink mass that reads apart from the body.
+ */
+export const SPIRIT_POSE = {
+  head: [-0.3, 10.85, 1.25] as Vec,
+  shoulderY: 9.3,
+  shoulderX: 2.6,
+  elbow: [3.95, 10.15, 0.75] as Vec,
+  hand: [4.75, 12.2, 1.15] as Vec,
+  cupElbow: [-3.1, 7.55, 1.0] as Vec,
+  cup: [-1.35, 7.35, 2.55] as Vec,
+  bloom: [-1.35, 7.85, 2.75] as Vec,
+};
+
 export function buildSpiritLights(): SpiritLights {
   const rand = mulberry32(31);
   const rows: number[][] = [];
@@ -52,8 +68,8 @@ export function buildSpiritLights(): SpiritLights {
     }
   };
 
-  // the head is bowed forward and tilted to her left, so her face looks down toward Sage
-  const head: Vec = [0.5, 11.15, 0.95];
+  // the head is bowed forward and a little toward the bloom, so her face looks down toward Sage
+  const head = SPIRIT_POSE.head;
   inEllipsoid(520, head, [0.8, 0.98, 0.84], 0.1, 0.4, 0.45, 0.7);
   // the face is a smooth dim oval: nothing is drawn on it
   inEllipsoid(160, [head[0] + 0.05, head[1] - 0.12, head[2] + 0.5], [0.52, 0.72, 0.3], 0.09, 0.1, 0.45, 0.3, (n) => n[2] > 0.2);
@@ -77,12 +93,13 @@ export function buildSpiritLights(): SpiritLights {
     const c: Vec = [head[0] + side * (1.3 + rand() * 0.7) - drop * 0.2 * side, head[1] - 0.6 - drop * 1.9, head[2] - 0.5 + rand() * 0.5];
     inEllipsoid(20, c, [0.32, 0.4, 0.32], 0.1, 0.7 - drop * 0.25, 0.4 + rand() * 0.3, 0.7);
   }
-  glow([head[0], head[1] + 0.1, head[2] - 0.6], 4.6, 0.55, 0.3);
+  glow([head[0], head[1] + 0.1, head[2] - 0.6], 3.2, 0.35, 0.3);
 
   // neck, shoulders sloping out and down, and a shawl over them
-  limb(110, [0.1, 10.1, 0.1], [0.4, 10.85, 0.55], 0.42, 0.38, 0.08, 0.55, 0.5);
-  for (const side of [1, -1]) limb(240, [0.1, 10.2, 0.2], [side * 2.7, 9.25, 0.1], 0.5, 0.75, 0.1, 0.7, 0.5);
-  inEllipsoid(520, [0, 9.4, 0.15], [2.9, 0.95, 1.3], 0.1, 0.65, 0.42, 0.6, (n) => n[1] > -0.25);
+  limb(110, [0, 9.9, 0.2], [head[0] * 0.6, 10.3, head[2] * 0.6], 0.42, 0.38, 0.08, 0.55, 0.5);
+  // the shoulder line is drawn as a bright ridge, so her outline reads square and human at the top of the robe
+  for (const side of [1, -1]) limb(300, [0, 9.95, 0.2], [side * SPIRIT_POSE.shoulderX, SPIRIT_POSE.shoulderY, 0.15], 0.38, 0.55, 0.1, 0.95, 0.48);
+  inEllipsoid(420, [0, SPIRIT_POSE.shoulderY + 0.05, 0.15], [2.75, 0.85, 1.2], 0.1, 0.5, 0.42, 0.25, (n) => n[1] > -0.25);
 
   // the robe: long folds of light that widen, thin and dissolve before they reach the ground
   const folds = 24;
@@ -93,11 +110,14 @@ export function buildSpiritLights(): SpiritLights {
     const fold = Math.floor(rand() * folds);
     const ang = onFold ? (fold / folds) * Math.PI * 2 + gauss() * 0.05 : rand() * Math.PI * 2;
     if (rand() < Math.pow(s, 1.5) * 0.7) continue;
-    const half = 1.9 + 3.3 * Math.pow(s, 1.55) + Math.sin(ang * 7 + y * 0.5) * 0.12 * (0.5 + s);
+    // her outline: seen from the front, lights on the sides of the robe are kept and brightened, the front thinned
+    const side = Math.abs(Math.cos(ang));
+    if (rand() > 0.3 + 0.7 * side) continue;
+    const half = 1.75 + 3.3 * Math.pow(s, 1.55) + Math.sin(ang * 7 + y * 0.5) * 0.12 * (0.5 + s);
     const surface = 1 - rand() * rand() * 0.35;
     const front = Math.max(0, Math.sin(ang));
     const fade = 1 - s;
-    push([Math.cos(ang) * half * surface, y, Math.sin(ang) * half * 0.66 * surface + front * 0.2], 0.1 + s * 0.12, (onFold ? 0.85 : 0.4) * (0.25 + fade * 0.85), (fold % 3 === 0 ? 0.82 : 0.2 + s * 0.3) + gauss() * 0.08);
+    push([Math.cos(ang) * half * surface, y, Math.sin(ang) * half * 0.66 * surface + front * 0.2], 0.1 + s * 0.12, (onFold ? 0.7 : 0.35) * (0.25 + fade * 0.85) * (0.45 + 0.75 * side), (fold % 3 === 0 ? 0.82 : 0.2 + s * 0.3) + gauss() * 0.08);
   }
   // mist in the lap of the robe where it lets go of the ground
   for (let i = 0; i < 260; i++) {
@@ -106,63 +126,66 @@ export function buildSpiritLights(): SpiritLights {
     push([Math.cos(a) * r, 0.2 + rand() * 1.8, Math.sin(a) * r * 0.7], 0.3, 0.18, 0.55 + rand() * 0.3);
   }
 
-  // her raised hand, with a light resting on it
-  const hand: Vec = [3.1, 9.45, 2.35];
-  limb(330, [2.55, 9.2, 0.2], [3.75, 7.75, 0.95], 0.58, 0.46, 0.1, 0.7, 0.45);
-  limb(300, [3.75, 7.75, 0.95], hand, 0.44, 0.28, 0.09, 0.8, 0.45);
-  // a wide sleeve that hangs from the elbow
-  for (let i = 0; i < 260; i++) {
+  // her raised arm: up and out from the shoulder, the hand high above her head with a light resting on it
+  const { elbow, hand } = SPIRIT_POSE;
+  const shoulderL: Vec = [SPIRIT_POSE.shoulderX - 0.1, SPIRIT_POSE.shoulderY + 0.05, 0.25];
+  limb(360, shoulderL, elbow, 0.5, 0.4, 0.1, 0.85, 0.45);
+  limb(330, elbow, hand, 0.38, 0.24, 0.09, 0.95, 0.45);
+  // a wide sleeve falling from the forearm
+  for (let i = 0; i < 240; i++) {
     const t = rand();
-    push([3.75 + t * 0.9 + gauss() * 0.35, 7.75 - t * 2.6, 0.95 + gauss() * 0.4], 0.1, 0.5 * (1 - t * 0.8), 0.4 + t * 0.4);
+    const along: Vec = [elbow[0] + (hand[0] - elbow[0]) * t * 0.6, elbow[1] + (hand[1] - elbow[1]) * t * 0.6, elbow[2]];
+    push([along[0] + 0.35 + rand() * 0.6, along[1] - rand() * 1.8 * (1 - t * 0.5), along[2] + gauss() * 0.35], 0.1, 0.45 * (1 - t * 0.5), 0.4 + t * 0.3);
   }
-  inEllipsoid(150, [hand[0], hand[1] + 0.05, hand[2]], [0.5, 0.14, 0.5], 0.07, 0.9, 0.5);
-  inEllipsoid(260, [hand[0], hand[1] + 0.75, hand[2]], [0.34, 0.34, 0.34], 0.08, 2.4, 0.35, 0.3);
-  glow([hand[0], hand[1] + 0.75, hand[2]], 2.4, 0.9, 0.3);
+  inEllipsoid(150, [hand[0], hand[1] + 0.05, hand[2]], [0.45, 0.16, 0.45], 0.07, 1.0, 0.5);
+  inEllipsoid(280, [hand[0], hand[1] + 0.8, hand[2]], [0.36, 0.36, 0.36], 0.08, 2.6, 0.35, 0.3);
+  glow([hand[0], hand[1] + 0.8, hand[2]], 2.6, 1.0, 0.3);
 
-  // her other arm is lowered, the hand cupped under a great rhododendron bloom
-  const cup: Vec = [-2.0, 6.15, 2.65];
-  limb(330, [-2.55, 9.2, 0.2], [-3.2, 6.9, 0.95], 0.58, 0.46, 0.1, 0.7, 0.45);
-  limb(300, [-3.2, 6.9, 0.95], cup, 0.44, 0.3, 0.09, 0.8, 0.45);
-  const bloom: Vec = [-2.0, 6.55, 2.95];
+  // her other forearm comes across her chest, the hand cupped under a great rhododendron bloom
+  const { cupElbow, cup, bloom } = SPIRIT_POSE;
+  limb(330, [-SPIRIT_POSE.shoulderX + 0.1, SPIRIT_POSE.shoulderY + 0.05, 0.25], cupElbow, 0.5, 0.42, 0.1, 0.85, 0.45);
+  limb(300, cupElbow, cup, 0.4, 0.3, 0.09, 0.9, 0.45);
+  inEllipsoid(120, cup, [0.5, 0.18, 0.45], 0.08, 0.9, 0.5);
   for (let layer = 0; layer < 2; layer++) {
     const petals = layer === 0 ? 6 : 5;
-    const len = layer === 0 ? 1.45 : 0.95;
+    const len = layer === 0 ? 1.85 : 1.2;
     for (let k = 0; k < petals; k++) {
       const a = (k / petals) * Math.PI * 2 + layer * 0.5;
-      for (let i = 0; i < (layer === 0 ? 110 : 70); i++) {
+      for (let i = 0; i < (layer === 0 ? 130 : 85); i++) {
         const u = Math.sqrt(rand());
         const v = rand() * 2 - 1;
-        const wide = Math.sin(Math.PI * Math.pow(u, 0.7)) * 0.5 * v;
+        const wide = Math.sin(Math.PI * Math.pow(u, 0.7)) * 0.62 * v;
         const out = 0.1 + u * len;
         const x = Math.cos(a) * out - Math.sin(a) * wide;
         const z = Math.sin(a) * out + Math.cos(a) * wide;
-        push([bloom[0] + x, bloom[1] + Math.pow(u, 1.6) * (layer === 0 ? 0.85 : 1.1), bloom[2] + z], 0.14, 1.5, 0.9 + rand() * 0.1);
+        // the bloom tips toward Sage, so its open face is seen from below
+        push([bloom[0] + x, bloom[1] + Math.pow(u, 1.6) * (layer === 0 ? 0.9 : 1.15) + z * 0.35, bloom[2] + z * 0.8], 0.15, 1.6, 0.92 + rand() * 0.08);
       }
     }
   }
   inEllipsoid(130, [bloom[0], bloom[1] + 0.2, bloom[2]], [0.3, 0.22, 0.3], 0.07, 2.6, 0.08, 0.3);
-  glow([bloom[0], bloom[1] + 0.4, bloom[2]], 3.6, 0.9, 0.92);
+  glow([bloom[0], bloom[1] + 0.4, bloom[2]], 3.2, 0.8, 0.95);
 
   // the heart of her, where she gathers first
-  inEllipsoid(240, [0, 8.4, 0.85], [0.8, 0.9, 0.5], 0.09, 1.3, 0.42, 0.4);
-  glow([0, 8.4, 0.8], 5.5, 0.6, 0.3);
-  glow([0, 7, 0.2], 11, 0.16, 0.25);
+  inEllipsoid(160, [0, 8.6, 0.85], [0.7, 0.8, 0.45], 0.09, 0.9, 0.42, 0.4);
+  glow([0, 8.6, 0.8], 3.6, 0.35, 0.3);
 
   // a loose halo of small lights around all of her
-  for (let i = 0; i < 300; i++) {
+  // (kept faint and low, so it never blurs her outline)
+  for (let i = 0; i < 120; i++) {
     const a = rand() * Math.PI * 2;
-    const r = 3 + rand() * 4.5;
-    push([Math.cos(a) * r, 1.5 + rand() * 12, Math.sin(a) * r * 0.75], 0.07, 0.4, 0.2 + rand() * 0.7);
+    const r = 5.5 + rand() * 3;
+    push([Math.cos(a) * r, 0.5 + rand() * 7, Math.sin(a) * r * 0.75], 0.07, 0.25, 0.2 + rand() * 0.7);
   }
-  // petals rise from the ground around her feet, in the two magic colours
-  for (let i = 0; rows.length < MAX_LIGHTS && i < 1100; i++) {
-    const r = 1 + rand() * 6;
+  // petals rise from the ground around her feet, in the two magic colours (GrannySpirit lifts them a few metres)
+  for (let i = 0; rows.length < MAX_LIGHTS && i < 900; i++) {
+    const r = 2.5 + rand() * 4.5;
     const rise = rand();
     rows.push([r, 0, rand() * Math.PI * 2, 0.16 + rand() * 0.14, 0.7 + rise * 0.5, rand() < 0.62 ? 0.95 : 0.12, 1, 0]);
   }
 
   // she gathers from her heart outward, with some jitter
-  const heart: Vec = [0, 8.4, 0.85];
+  const heart: Vec = [0, 8.6, 0.85];
   const count = Math.min(rows.length, MAX_LIGHTS);
   const data = new Float32Array(count * STRIDE);
   rows.length = count;

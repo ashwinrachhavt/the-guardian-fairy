@@ -66,7 +66,8 @@ export class GrannySpirit {
     const life = time.mul(seed2.mul(0.025).add(0.035)).add(seed).fract();
     const spiral = aPlace.z.add(life.mul(1.6));
     const radius = aPlace.x.mul(life.mul(-0.3).add(1));
-    const petalPlace = vec3(cos(spiral).mul(radius), life.mul(11.5), sin(spiral).mul(radius).mul(0.75));
+    // they stay about her feet and the hem, so they never smudge her outline into a column
+    const petalPlace = vec3(cos(spiral).mul(radius), life.mul(3.6), sin(spiral).mul(radius).mul(0.75));
     const petalFade = sin(life.mul(3.1416)).pow(0.7);
 
     const material = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
@@ -92,7 +93,7 @@ export class GrannySpirit {
     const veilMaterial = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
     const veilDisc = uv().sub(0.5).length().mul(2).oneMinus().clamp(0, 1);
     veilMaterial.colorNode = vec3(0.22, 0.1, 0.12);
-    veilMaterial.opacityNode = veilDisc.pow(1.6).mul(this.presence).mul(0.55);
+    veilMaterial.opacityNode = veilDisc.pow(1.3).mul(this.presence).mul(0.7);
     const veil = new THREE.Sprite(veilMaterial);
     veil.scale.set(17, 20, 1);
     veil.position.set(0, 7.2, -1.8);
@@ -100,7 +101,7 @@ export class GrannySpirit {
     veil.renderOrder = 2;
 
     this.lamp.position.set(0, 8, 3);
-    this.bloomLamp.position.set(-2, 6.5, 3);
+    this.bloomLamp.position.set(-1.35, 7.9, 3.4);
     this.group.add(veil, lights, this.lamp, this.bloomLamp);
   }
 
