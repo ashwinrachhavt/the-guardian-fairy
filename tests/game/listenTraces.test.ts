@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { tracesFor } from '@/game/listenTraces';
+import { THREAD_MARKS } from '@/game/meadowVoices';
 import { initialVoices } from '@/game/puzzle/voices';
 import { initialState, type StoryState } from '@/game/story/state';
 
@@ -18,8 +19,17 @@ describe('Listen traces by chapter', () => {
 
   it('shows a short thread from each voice still away from home toward its owner', () => {
     const voices = initialVoices();
-    expect(ids({ ...base, chapter: 'meadow', voices }).filter((id) => id.startsWith('thread-frog-'))).toHaveLength(3);
+    expect(ids({ ...base, chapter: 'meadow', voices }).filter((id) => id.startsWith('thread-frog-'))).toHaveLength(THREAD_MARKS.length);
     expect(ids({ ...base, chapter: 'meadow', voices: { ...voices, holding: { ...voices.holding, frog: 'frog' } } }).some((id) => id.startsWith('thread-frog-'))).toBe(false);
+  });
+
+  it('lets each thread thin to nothing before it reaches the owner', () => {
+    const frog = tracesFor({ ...base, chapter: 'meadow', voices: initialVoices() }).filter((t) => t.id.startsWith('thread-frog-'));
+    const fades = frog.map((t) => t.thread?.fade ?? -1);
+    expect(Math.max(...fades)).toBeLessThanOrEqual(1);
+    expect(fades.at(-1)).toBeLessThan(0.1);
+    expect(fades.at(-1)).toBeGreaterThanOrEqual(0);
+    expect(new Set(frog.map((t) => t.thread?.yaw)).size).toBe(1);
   });
 
   it("leaves the keeper's tracks to his mission, which shows only what she has light to see", () => {

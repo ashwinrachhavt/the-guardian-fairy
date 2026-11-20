@@ -5,10 +5,12 @@ import type { ClosingTask, Power, Powers } from './story/state';
  * Listen (hold Q, SCOPE_PLAN §3): memory traces that glow ember while she listens and is near enough. Missions place
  * them and ask whether one is showing.
  */
-export type TraceKind = 'grove' | 'wisp' | 'track' | 'mushroom';
+export type TraceKind = 'grove' | 'wisp' | 'track' | 'mushroom' | 'thread';
+/** a stretch of a thread: which way it runs (yaw, radians, 0 = +z) and how bright this stretch is (0..1) */
+export type ThreadPiece = { yaw: number; fade: number };
 export type ListenApi = {
-  /** a trace at a point on the ground (or `y` metres above the world origin); the same id moves it */
-  addTrace(id: string, position: { x: number; z: number; y?: number }, kind: TraceKind): void;
+  /** a trace at a point on the ground (or `y` metres above the world origin); the same id moves it. A 'thread' piece also says which way it runs */
+  addTrace(id: string, position: { x: number; z: number; y?: number; thread?: ThreadPiece }, kind: TraceKind): void;
   removeTrace(id: string): void;
   /** the trace is glowing now: she is listening and it is within her reach */
   isRevealed(id: string): boolean;

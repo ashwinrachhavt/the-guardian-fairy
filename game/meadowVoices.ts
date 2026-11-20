@@ -1,6 +1,6 @@
 /**
  * The third trial in the world (SCOPE_PLAN §4, DECISIONS E20): the animals hold one another's voices, each wrong voice
- * a small wisp of light floating over the animal that holds it. Listen shows a faint thread on the ground from each
+ * a small wisp of light floating over the animal that holds it. Listen shows a faint thread of ember light from each
  * wisp toward the animal it belongs to. She catches a wisp (E at its animal) and sends it home with an ember orb: the
  * voice rides the orb to whatever animal it hits. The right one takes its voice back and lets go of the wrong one it
  * held, which comes to her; a wrong one is comically confused and the voice comes back to her, no penalty. The voice
@@ -20,23 +20,35 @@ export function voiceOrigin(voice: Animal): Animal {
   return ANIMALS.find((a) => start[a] === voice)!;
 }
 
-/** how far along the way home each thread's marks lie (m from the animal holding the voice): enough to point, not to arrive */
-export const THREAD_MARKS = [1.6, 3, 4.4] as const;
+/**
+ * how far along the way home each piece of a thread lies (m from the animal holding the voice): close enough together
+ * to read as one strand, and enough to point, not to arrive
+ */
+export const THREAD_MARKS = [0.9, 1.35, 1.8, 2.25, 2.7, 3.15, 3.6, 4.05, 4.5] as const;
+/** a thread comes up out of the wisp, is brightest near it, and thins to nothing well short of the owner */
+export const threadFade = (along: number) => Math.min(1, (along - 0.6) / 0.6) * Math.pow(Math.max(0, (4.95 - along) / 4.05), 1.3);
 export const threadId = (voice: Animal, mark: number) => `thread-${voice}-${mark}`;
 
 /** the voices not yet home, by the animal they belong to */
 const unsettled = (p: VoicePuzzle): Animal[] => ANIMALS.filter((owner) => !isRestored(p, owner));
 
 /**
- * What Listen shows in the meadow: for each voice still away from home, a short thread of marks on the ground from the
- * animal it was taken from toward its owner. It points the way without reaching the answer.
+ * What Listen shows in the meadow: for each voice still away from home, a short thread of light low over the ground from
+ * the animal it was taken from toward its owner. It points the way and fades out long before it reaches the answer.
  */
 export function voiceThreads(p: VoicePuzzle): TracePlan[] {
   return unsettled(p).flatMap((voice) => {
     const from = MEADOW_ANIMALS[voiceOrigin(voice)];
     const to = MEADOW_ANIMALS[voice];
     const d = Math.hypot(to.x - from.x, to.z - from.z);
-    return THREAD_MARKS.map((along, k) => ({ id: threadId(voice, k), x: from.x + ((to.x - from.x) / d) * along, z: from.z + ((to.z - from.z) / d) * along, kind: 'wisp' as const }));
+    const yaw = Math.atan2(to.x - from.x, to.z - from.z);
+    return THREAD_MARKS.map((along, k) => ({
+      id: threadId(voice, k),
+      x: from.x + ((to.x - from.x) / d) * along,
+      z: from.z + ((to.z - from.z) / d) * along,
+      kind: 'thread' as const,
+      thread: { yaw, fade: threadFade(along) },
+    }));
   });
 }
 

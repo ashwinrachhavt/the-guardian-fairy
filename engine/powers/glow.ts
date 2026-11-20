@@ -49,6 +49,27 @@ export function glowWisp(color: MoteColor, strength: number) {
   return m;
 }
 
+/**
+ * a strand of light lying along its length (uv.y): soft across, its ends feathered so pieces laid end to end, a little
+ * overlapped, read as one unbroken thread
+ */
+export function glowStrand(color: MoteColor, strength: number) {
+  const m = additive();
+  const across = uv().x.sub(0.5).abs().mul(2).oneMinus().clamp(0, 1);
+  const ends = uv().y.mul(5).clamp(0, 1).mul(uv().y.oneMinus().mul(5).clamp(0, 1));
+  m.colorNode = tint(color, strength);
+  m.opacityNode = across.mul(across).mul(ends);
+  return m;
+}
+
+/** a ribbon along +z: one plane flat and one on edge, crossed along their length, so it has body from above and the side */
+export function crossedRibbon(width: number, length: number): THREE.BufferGeometry {
+  const flat = new THREE.PlaneGeometry(width, length).rotateX(-Math.PI / 2);
+  const merged = mergeGeometries([flat, flat.clone().rotateZ(Math.PI / 2)]);
+  if (!merged) throw new Error('crossedRibbon: the two planes did not merge');
+  return merged;
+}
+
 /** two upright planes crossed at right angles, so a wisp has body from every side */
 export function crossedPlanes(width: number, height: number): THREE.BufferGeometry {
   const a = new THREE.PlaneGeometry(width, height).translate(0, height / 2, 0);
