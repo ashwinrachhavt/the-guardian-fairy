@@ -9,7 +9,9 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { MEADOW_ANIMALS, TRAIL } from '../engine/world/valley/layout';
+import { CLUES, DEN, DEN_LEDGE, MEADOW_ANIMALS, TRAIL } from '../engine/world/valley/layout';
+import { voiceOrigin } from '../game/meadowVoices';
+import { initialVoices, type Animal } from '../game/puzzle/voices';
 import { GROVE_RIDDLES, RIVER_VERSE } from '../content/trials';
 import { GROVE_ANSWERS, OBJECT_NAMES } from '../game/groveObjects';
 import { initialState, SAVE_VERSION, type StoryState } from '../game/story/state';
@@ -63,13 +65,69 @@ async function walkToward(x: number, z: number, seconds: number, reach = 1.6): P
   return false;
 }
 
+/** she listens by where a voice floated and reads which animal its thread runs toward */
+async function readThread(voice: Animal): Promise<Animal | null> {
+  await page.evaluate(() => window.__sage!.listen(true));
+  await page.waitForTimeout(1600);
+  const marks = (await page.evaluate(() => window.__sage!.traces())).filter((t) => t.revealed && t.id.startsWith(`thread-${voice}-`));
+  await page.evaluate(() => window.__sage!.listen(false));
+  if (marks.length < 2) return null;
+  const from = MEADOW_ANIMALS[voiceOrigin(voice)];
+  const far = marks.reduce((a, b) => (Math.hypot(b.x - from.x, b.z - from.z) > Math.hypot(a.x - from.x, a.z - from.z) ? b : a));
+  const dir = Math.atan2(far.x - from.x, far.z - from.z);
+  const others = (Object.keys(MEADOW_ANIMALS) as Animal[]).filter((a) => a !== voiceOrigin(voice));
+  const turn = (a: Animal) => Math.abs(Math.atan2(Math.sin(Math.atan2(MEADOW_ANIMALS[a].x - from.x, MEADOW_ANIMALS[a].z - from.z) - dir), Math.cos(Math.atan2(MEADOW_ANIMALS[a].x - from.x, MEADOW_ANIMALS[a].z - from.z) - dir)));
+  return others.sort((a, b) => turn(a) - turn(b))[0] ?? null;
+}
+
+/** she walks to a few steps from the animal and sends the voice in her hands to it on an orb */
+async function sendVoiceTo(animal: Animal) {
+  const at = MEADOW_ANIMALS[animal];
+  const [x, , z] = await here();
+  const d = Math.hypot(at.x - x!, at.z - z!);
+  if (d > 6) await walkToward(at.x + ((x! - at.x) / d) * 4.5, at.z + ((z! - at.z) / d) * 4.5, 10, 1.2);
+  await page.evaluate(([ax, az]) => window.__sage!.castOrbToward(ax, window.__sage!.groundAt(ax, az) + 0.8, az), [at.x, at.z] as const);
+  await page.waitForTimeout(2200);
+}
+
+/** the den's ledge: she walks up to its face, then jumps and holds Space to rise, and floats on to the top */
+async function rise(): Promise<boolean> {
+  const top = await page.evaluate(() => window.__sage!.ledgeTop());
+  const [x, y, z] = await here();
+  if (y! > top - 0.5 || Math.hypot(x! - DEN_LEDGE.x, z! - DEN_LEDGE.z) > Math.max(DEN_LEDGE.halfX, DEN_LEDGE.halfZ) + 3) return false;
+  // she walks at the den until the ledge's face stops her, which turns her and the camera to it
+  await page.evaluate(([dx, dz]) => void window.__sage!.walkTo(dx, dz), [DEN.x, DEN.z] as const);
+  await page.waitForTimeout(2500);
+  await page.evaluate(() => window.__sage!.walk(0.3, { jump: true, jumpHeld: true }));
+  await page.waitForTimeout(300);
+  await page.evaluate(() => window.__sage!.walk(2.2, { jumpHeld: true }));
+  await page.waitForTimeout(2200);
+  await page.evaluate(() => window.__sage!.walk(3, { moveY: 1, jumpHeld: true }));
+  await page.waitForTimeout(3200);
+  const up = (await here())[1]! > top - 0.5;
+  console.log(`${up ? 'ok ' : '...'} she rises to the den's ledge${up ? '' : ' (not yet)'}`);
+  return true;
+}
+
+let listening = false;
+/** the sign she was told lies in the dark, and when she last lit it */
+let toldDark = -1;
+let lastLight = 0;
+
 try {
-  // FROM=grove starts from a save with the river healed, to play the grove on its own
-  if (process.env.FROM === 'grove') {
-    const save = { ...initialState('forest'), saveVersion: SAVE_VERSION, chapter: 'grove', riverBeat: 'transformed', verseMended: true, stonesPlaced: [0, 1, 2, 3, 4], powers: { listen: true, orb: false, levitate: false } };
-    await page.addInitScript((s) => window.localStorage.setItem('sage.story', s), JSON.stringify(save));
+  // FROM=grove|meadow|keeper starts from a save at that chapter, to play the rest on its own
+  const from = process.env.FROM;
+  if (from === 'grove' || from === 'meadow' || from === 'keeper') {
+    const passed = { ...initialState('forest'), saveVersion: SAVE_VERSION as typeof SAVE_VERSION, riverBeat: 'transformed' as const, verseMended: true, stonesPlaced: [0, 1, 2, 3, 4], memories: [{ site: 'river' as const, sense: null, text: 'The creek behind the house.', reply: 'The river keeps it.', at: new Date(0).toISOString() }] };
+    const save: StoryState =
+      from === 'grove'
+        ? { ...passed, chapter: 'grove', powers: { listen: true, orb: false, levitate: false } }
+        : from === 'meadow'
+          ? { ...passed, chapter: 'meadow', pagesFound: [0, 1, 2, 3, 4], voices: initialVoices(), powers: { listen: true, orb: true, levitate: false } }
+          : { ...passed, chapter: 'keeper', outfit: 'fairy', pagesFound: [0, 1, 2, 3, 4], voices: { holding: { deer: 'deer', frog: 'frog', raven: 'raven', hummingbird: 'hummingbird' }, carried: null, misses: 0 }, powers: { listen: true, orb: true, levitate: true } };
+    await page.addInitScript((saved) => window.localStorage.setItem('sage.story', saved), JSON.stringify(save));
   }
-  await page.goto(`${BASE_URL}/?debug=1&test=1&story=1&ai=off&start=forest${process.env.FROM === 'grove' ? '' : '&new=1'}`);
+  await page.goto(`${BASE_URL}/?debug=1&test=1&story=1&ai=off&start=forest${from ? '' : '&new=1'}`);
   await page.waitForFunction(() => (window.__sage?.stats().frames ?? 0) > 60 && !!window.__story, undefined, { timeout: 90_000 });
   let chapter = '';
   let arrived = false;
@@ -141,11 +199,50 @@ try {
         wanted = OBJECT_NAMES[GROVE_ANSWERS[riddle]!];
         if (things.held !== GROVE_ANSWERS[riddle] && answer) target = answer;
       }
+      // the meadow: she catches the first wisp she sees by hand; holding a voice, she goes back to where it floated,
+      // listens for its thread, and sends it on an orb to the animal the thread points at
       if (s.chapter === 'meadow' && s.voices) {
         const carried = s.voices.carried;
-        const unsettled = (Object.keys(MEADOW_ANIMALS) as (keyof typeof MEADOW_ANIMALS)[]).filter((a) => s.voices!.holding[a] !== a);
-        const animal = carried ?? unsettled[0];
-        if (animal) target = MEADOW_ANIMALS[animal as keyof typeof MEADOW_ANIMALS];
+        if (carried === null) {
+          const wisp = (Object.keys(MEADOW_ANIMALS) as Animal[]).find((a) => s.voices!.holding[a] !== null && s.voices!.holding[a] !== a);
+          if (wisp) target = MEADOW_ANIMALS[wisp];
+        } else {
+          const from = MEADOW_ANIMALS[voiceOrigin(carried)];
+          const [x, , z] = await here();
+          if (Math.hypot(from.x - x!, from.z - z!) > 3) target = from;
+          else {
+            target = null;
+            const home = await readThread(carried);
+            if (home) await sendVoiceTo(home);
+          }
+        }
+      }
+      // the keeper: she follows the waypoint; told to listen, she listens from then on; in the dark she lights the way;
+      // at the ledge she rises; at the jars she breaks them open
+      if (s.chapter === 'keeper') {
+        if (!listening && (await visible('Hold Q'))) {
+          listening = true;
+          console.log(`ok  told to listen for the trail after ${((Date.now() - chapterStart) / 1000).toFixed(0)} s in the chapter`);
+          await page.evaluate(() => window.__sage!.listen(true));
+        }
+        // told it is too dark here, she sends an orb ahead to where the trail goes, and again while it stays dark
+        if (s.keeperBeat === 'tracking' && (await visible('Too dark to see'))) toldDark = s.clues;
+        const sign = CLUES[s.clues];
+        const [hx, , hz] = await here();
+        if (s.keeperBeat === 'tracking' && toldDark === s.clues && sign && Math.hypot(sign.x - hx!, sign.z - hz!) < 9 && Date.now() - lastLight > 12_000) {
+          lastLight = Date.now();
+          await page.evaluate(([x, z]) => window.__sage!.castOrbToward(x, window.__sage!.groundAt(x, z), z), [sign.x, sign.z] as const);
+          console.log(`ok  she lights the dark stretch at sign ${s.clues} with an orb`);
+        }
+        if (s.keeperBeat === 'atDen' && target && (await rise())) target = null;
+        if (s.keeperBeat === 'releasing') {
+          target = null;
+          const jars = await page.evaluate(() => window.__sage!.jars());
+          const [x, , z] = await here();
+          const jar = jars.sort((a, b) => Math.hypot(a.x - x!, a.z - z!) - Math.hypot(b.x - x!, b.z - z!))[0];
+          if (jar) await page.evaluate(([jx, jy, jz]) => window.__sage!.castOrbToward(jx, jy, jz), [jar.x, jar.y, jar.z] as const);
+          await page.waitForTimeout(900);
+        }
       }
       if (target) {
         // far from it she keeps to the trail, as a person would; close to it she walks straight there
@@ -156,7 +253,8 @@ try {
         else await walkToward(target.x, target.z, 6, s.chapter === 'meadow' ? 2.6 : 1.6);
       }
       else await page.waitForTimeout(1500);
-      if (await page.locator('kbd', { hasText: 'E' }).first().isVisible().catch(() => false)) {
+      const handsFull = s.chapter === 'meadow' && s.voices?.carried !== null;
+      if (!handsFull && (await page.locator('kbd', { hasText: 'E' }).first().isVisible().catch(() => false))) {
         // she only picks up what she came for: walking past another thing on the way is not a reason to take it
         const prompt = (await page.locator('p:has(kbd)').first().textContent().catch(() => '')) ?? '';
         if (!prompt.includes('Pick up') || !wanted || prompt.includes(wanted)) {
@@ -170,7 +268,8 @@ try {
     const after = JSON.stringify(await story()) + JSON.stringify((await here()).map(Math.round));
     idle = after === before ? idle + 1 : 0;
     before = after;
-    if (idle >= 45) {
+    // the keeper's trail waits for her to be told to listen (about 45 s of the game's time), so she waits longer there
+    if (idle >= (s.chapter === 'keeper' && !listening ? 140 : 45)) {
       await page.screenshot({ path: join(dir, 'stuck.png') });
       throw new Error(`stuck at ${clock()}: she is at ${JSON.stringify(await here())} and the story is ${JSON.stringify(await story())}`);
     }
