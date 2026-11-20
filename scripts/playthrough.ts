@@ -14,6 +14,7 @@ import type { GroveObjectKind } from '../engine/fx/GroveObjects';
 import { OBJECTIVES } from '../content/objectives';
 import { joySearch, joyStand, WATERS_EDGE } from '../game/arrival';
 import type { ArrivalJoy } from '../game/story/state';
+import { WANDER_TEXT } from '../content/wander';
 import { launch, BASE_URL, ROOT } from './lib/browser';
 
 const dir = join(ROOT, 'artifacts', 'playthrough');
@@ -351,8 +352,11 @@ try {
     await page.waitForTimeout(1800);
     await shot(name);
   }
-  await page.keyboard.press('Space');
+  // from the credits she keeps wandering (DECISIONS E23)
+  await page.getByRole('button', { name: WANDER_TEXT.keepWandering }).click();
   await expectStory('Granny has spoken and the story ends', { chapter: 'end', blessed: true });
+  await page.waitForFunction(() => window.__story!().wander.wandering && window.__sage!.finds().length === 40, undefined, { timeout: 20_000 });
+  console.log('ok  "Keep wandering" begins free roam with all forty hidden');
   const memories = (await story())?.memories ?? [];
   if (memories.length !== 2) throw new Error('expected exactly two kept memories');
   console.log('ok  two memories kept: river and den');
@@ -361,8 +365,30 @@ try {
   if (!denReply.includes('the creek behind the house')) throw new Error(`the den did not echo the river memory: "${denReply}"`);
   console.log(`ok  the den echoes her river words: "${denReply}"`);
 
+  await expectPowers('free roam has every power', { listen: true, orb: true, levitate: true });
+  if ((await page.evaluate(() => window.__sage!.state().mistFront)) !== null) throw new Error('free roam still has a mist wall');
+  // one mushroom and one stone on the ground, found and counted
+  const finds = await page.evaluate(() => window.__sage!.finds());
+  for (const [id, prompt] of [['mushroom-0', WANDER_TEXT.pickMushroom], ['stone-0', WANDER_TEXT.pickStone]] as const) {
+    const f = finds.find((g) => g.id === id)!;
+    await page.evaluate(([x, z]) => window.__sage!.place(x!, z!, 0), [f.x, f.z]);
+    await page.getByText(prompt).waitFor({ timeout: 8000 });
+    await page.keyboard.press('e');
+    // the key is read on the next frame: let it count before she is moved on
+    await page.waitForFunction((which) => window.__story!().wander[which].length === 1, id.startsWith('mushroom') ? ('mushrooms' as const) : ('stones' as const), { timeout: 5000 });
+  }
+  await page.waitForFunction(() => window.__story!().wander.mushrooms.join() === '0' && window.__story!().wander.stones.join() === '0', undefined, { timeout: 5000 });
+  console.log('ok  a mushroom and a stone are found and counted');
+  await shot('9-wandering');
+
   await open('spot=meadow');
   await expectStory('a reload after the ending stays ended', { chapter: 'end', outfit: 'fairy' });
+  const roam = (await story())?.wander;
+  if (!roam?.wandering || roam.mushrooms.join() !== '0' || roam.stones.join() !== '0') throw new Error(`the finds did not survive a reload: ${JSON.stringify(roam)}`);
+  await page.waitForFunction(() => window.__sage!.finds().length === 38, undefined, { timeout: 15_000 }).catch(() => {
+    throw new Error('free roam did not resume with what she found gone from the valley');
+  });
+  console.log('ok  the counts survive a reload, and free roam resumes');
   const outfit = await page.evaluate(() => window.__sage!.state().outfit);
   if (outfit !== 'fairy') throw new Error(`after reload Sage wears ${outfit}`);
   console.log('ok  after reload she still wears the fairy outfit');
