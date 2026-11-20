@@ -1,5 +1,5 @@
 /** Story state: the single source of truth for where the player is in the tale (TECH_SPEC §4). No three.js here. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export type Chapter = 'bookstore' | 'river' | 'grove' | 'meadow' | 'keeper' | 'dawn' | 'end';
 /** Chapter 4: follow the trail, reach the den, offer the second memory */
@@ -44,6 +44,8 @@ export type StoryState = {
   /** Dawn: Granny has spoken */
   blessed: boolean;
   memories: Memory[];
+  /** the forest's gifts, one for each trial passed (DECISIONS E20) */
+  powers: Powers;
 };
 
 /** a new story starts in the bookstore; 'forest' skips straight to the trailhead (tests, captures) */
@@ -65,7 +67,13 @@ export const initialState = (start: 'bookstore' | 'forest' = 'bookstore'): Story
   keeperBeat: 'tracking',
   blessed: false,
   memories: [],
+  powers: { listen: false, orb: false, levitate: false },
 });
+
+/** Listen after the river, the ember orb after the grove, levitation at the transformation (DECISIONS E20) */
+export const POWERS = ['listen', 'orb', 'levitate'] as const;
+export type Power = (typeof POWERS)[number];
+export type Powers = Record<Power, boolean>;
 
 /**
  * The arrival's small joys (DECISIONS E18), there only while the forest is still beautiful and never required: a
@@ -105,6 +113,7 @@ export type StoryEvent =
   | { type: 'DEN_JOURNAL_CLOSED' }
   | { type: 'DEN_MEMORY_OFFERED'; memory: Memory }
   | { type: 'MEMORIES_RELEASED' }
+  | { type: 'POWER_EARNED'; power: Power }
   | { type: 'GRANNY_BLESSED' }
   | { type: 'STORY_ENDED' };
 

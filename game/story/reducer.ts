@@ -1,6 +1,7 @@
 /** Pure story transitions. An event that does not fit the current beat is ignored, so nothing can fire twice. */
 import { allRestored, initialVoices, interact } from '../puzzle/voices';
-import { ARRIVAL_JOYS, CLOSING_TASKS, CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, WORD_STONE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
+import { powerDue } from './powers';
+import { ARRIVAL_JOYS, CLOSING_TASKS, POWERS, CLUE_COUNT, NOTE_PAGE_COUNT, RETURN_COUNT, WORD_STONE_COUNT, type RiverBeat, type StoryEvent, type StoryState } from './state';
 
 /** which beat each event may leave, and where it leads */
 type RiverEvent = Extract<StoryEvent, { type: 'ILLUSION_BROKEN' | 'JOURNAL_OPENED' | 'JOURNAL_CLOSED' | 'RIVER_MEMORY_OFFERED' | 'RIVER_HEALED' }>;
@@ -52,6 +53,12 @@ export function reduce(state: StoryState, event: StoryEvent): StoryState {
   }
   if (event.type === 'MEADOW_HEALED') {
     return state.chapter === 'meadow' && state.voices && allRestored(state.voices) ? { ...state, chapter: 'keeper' } : state;
+  }
+  // a power is given once, and only when the trial that gives it is behind her
+  if (event.type === 'POWER_EARNED') {
+    const { power } = event;
+    if (!POWERS.includes(power) || state.powers[power] || !powerDue(state, power)) return state;
+    return { ...state, powers: { ...state.powers, [power]: true } };
   }
   // the forest changes her once the three trials are behind her: after the meadow, never before
   if (event.type === 'TRANSFORMED') return (state.chapter === 'keeper' || state.chapter === 'dawn' || state.chapter === 'end') && state.outfit !== 'fairy' ? { ...state, outfit: 'fairy' } : state;

@@ -162,7 +162,7 @@ describe('save', () => {
   it('migrates a version 2 save, and puts a book she was carrying back on the cart', () => {
     const s = store();
     s.setItem('sage.story', JSON.stringify({ ...initialState(), saveVersion: 2, closing: undefined, bookInHand: undefined, stoneInHand: undefined, stonesPlaced: undefined, booksShelved: [0] }));
-    expect(loadStory(s)).toMatchObject({ saveVersion: 5, joys: [], booksShelved: [0], closing: [], bookInHand: null, stoneInHand: null, stonesPlaced: [] });
+    expect(loadStory(s)).toMatchObject({ saveVersion: 6, joys: [], booksShelved: [0], closing: [], bookInHand: null, stoneInHand: null, stonesPlaced: [] });
     saveStory(s, [{ type: 'BOOK_TAKEN', book: 1 } as const].reduce(reduce, initialState()));
     expect(loadStory(s).bookInHand).toBeNull();
   });
@@ -171,7 +171,7 @@ describe('save', () => {
     const s = store();
     const v3 = (over: object) => s.setItem('sage.story', JSON.stringify({ ...initialState('forest'), saveVersion: 3, stoneInHand: undefined, stonesPlaced: undefined, ...over }));
     v3({ riverBeat: 'hollowRevealed', verseMended: false });
-    expect(loadStory(s)).toMatchObject({ saveVersion: 5, joys: [], riverBeat: 'hollowRevealed', verseMended: false, stonesPlaced: [], stoneInHand: null });
+    expect(loadStory(s)).toMatchObject({ saveVersion: 6, joys: [], riverBeat: 'hollowRevealed', verseMended: false, stonesPlaced: [], stoneInHand: null });
     v3({ riverBeat: 'hollowRevealed', verseMended: true });
     expect(loadStory(s)).toMatchObject({ verseMended: true, stonesPlaced: [0, 1, 2, 3, 4] });
     // a save from before the trials existed, already past the river
@@ -185,7 +185,7 @@ describe('save', () => {
     v4({});
     expect(loadStory(s)).toEqual(initialState('forest'));
     v4({ chapter: 'grove', riverBeat: 'transformed', verseMended: true, stonesPlaced: [0, 1, 2, 3, 4], pagesFound: [2] });
-    expect(loadStory(s)).toMatchObject({ saveVersion: 5, chapter: 'grove', pagesFound: [2], joys: [] });
+    expect(loadStory(s)).toMatchObject({ saveVersion: 6, chapter: 'grove', pagesFound: [2], joys: [] });
   });
 
   it('resumes the arrival with the joys she found, dropping anything it does not know', () => {
