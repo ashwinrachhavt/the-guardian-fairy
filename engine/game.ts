@@ -18,11 +18,13 @@ import { creekDistance, creekX, inPlayArea, scatterValley, SITES, SPOTS, TRAIL, 
 import { WATER_ABOVE_BED } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
-import { Player, type ClipInfo, type Ground } from './player/Player';
+import { MOVEMENT, Player, type ClipInfo, type Ground } from './player/Player';
 import { CameraRig, type CameraWorld } from './player/CameraRig';
 import { OUTFITS, type Outfit } from './player/appearance';
 import { Tweens } from './core/Tweens';
 import { Motes } from './fx/Motes';
+import type { VerticalKind } from './player/movement';
+import { LevitationWisp } from './fx/LevitationWisp';
 import { Atmosphere } from './fx/Atmosphere';
 import { Words } from './fx/Words';
 import { Markers } from './fx/Markers';
@@ -70,6 +72,8 @@ export type DebugApi = {
   /** walk (not teleport) to a point, steering straight at it; resolves on arrival (recordings) */
   walkTo(x: number, z: number): Promise<void>;
   freeze(on: boolean): void;
+  /** the height she would stand at here: the ground, or the top of a rock or log */
+  groundAt(x: number, z: number): number;
   /** the solid things nearest Sage: where each is and how far its top stands above the ground there (m) */
   solidsNear(count: number): { x: number; z: number; rise: number }[];
   /** points on the trail where something solid stands too high to walk over (should be empty) */
@@ -98,7 +102,22 @@ export type DebugApi = {
   /** hold the camera at a world position looking at a target (close-ups, authored shots) */
   cameraPose(position: [number, number, number], target: [number, number, number]): void;
   cameraFollow(): void;
-  state(): { position: number[]; heading: number; speed: number; tod: TimeOfDay; cameraYaw: number; outfit: Outfit; chickadee: number[] | null };
+  state(): {
+    position: number[];
+    heading: number;
+    speed: number;
+    tod: TimeOfDay;
+    cameraYaw: number;
+    outfit: Outfit;
+    chickadee: number[] | null;
+    movement: VerticalKind;
+    /** where the mist wall stands (z), or null when there is none */
+    mistFront: number | null;
+    /** how many levitation petals and motes have been let go */
+    wisps: number;
+  };
+  /** give or take the levitation power (the story does this at the transformation); the ceiling is in metres */
+  levitation(enabled: boolean, ceilingMeters?: number): void;
   stats(): FrameStats & { cpuMs: number; tier: string; gpu: string; world: ReturnType<Valley['stats']> };
 };
 
@@ -259,6 +278,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
 
   const tweens = new Tweens();
   const motes = new Motes();
+  const levitationWisp = new LevitationWisp();
   const atmosphere = new Atmosphere(world, Math.round(1100 * knobs.density));
   const words = new Words();
   const markers = new Markers((x, z) => valley.heightfield.heightAt(x, z));
@@ -319,7 +339,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, words.group, markers.group, wordStones.group, wordStones.light, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
+  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
   const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
@@ -884,6 +904,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     player.update(dt, intent, directed?.yaw ?? walking?.yaw ?? rig.yaw, ground);
     // what she carries rides in her right palm: after her pose for this frame, or it trails the hand
     player.handAnchor.getWorldPosition(handAt);
+    levitationWisp.update(dt, player.position, player.movementState === 'levitating' || player.movementState === 'gliding');
     wordStones.update(dt, handAt, player.heading);
     bookstore.update(dt, { x: handAt.x, y: handAt.y, z: handAt.z, heading: player.heading });
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
@@ -965,6 +986,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       freeze: (on) => {
         engine.frozen = on;
       },
+      groundAt: (x, z) => ground.standAt(x, z, MOVEMENT.radius * MOVEMENT.feetShare),
       solidsNear: (count) =>
         valley.standables
           .map((s) => ({ x: s.x, z: s.z, rise: standables.topAt(s.x, s.z) - valley.heightfield.heightAt(s.x, s.z) }))
@@ -993,7 +1015,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         cameraYaw: rig.yaw,
         outfit,
         chickadee: chickadee.visible ? chickadee.position.toArray() : null,
+        movement: player.movementState,
+        mistFront: mistFront === NO_MIST ? null : mistFront,
+        wisps: levitationWisp.count,
       }),
+      levitation: (enabled, ceilingMeters = 4) => player.setLevitation({ enabled, ceilingMeters }),
       stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu, world: valley.stats() }),
     };
   }
