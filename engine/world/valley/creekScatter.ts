@@ -20,13 +20,14 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
   const rand = mulberry32(seed + 7331);
   const turn = () => rand() * Math.PI * 2;
   const side = () => (rand() < 0.5 ? -1 : 1);
-  const count = (n: number) => Math.round(n * density);
+  // the low tier keeps a smaller share of this pass than of the rest: it already sits near its triangle budget
+  const count = (n: number) => Math.round(n * density ** 1.6);
   const alongCreek = () => VALLEY.zMin + 2 + rand() * (VALLEY.zMax - VALLEY.zMin - 4);
   /** the stepping stones' stretch of water at the bend stays as the river trial lays it */
   const atTheBend = (z: number) => Math.abs(z - SITES.riverBend.z) < 9;
 
   // cobbles in drifts at the waterline, half in the water and half on the wet bank
-  for (let i = 0; i < count(230); i++) {
+  for (let i = 0; i < count(180); i++) {
     const z0 = alongCreek();
     const s0 = side();
     const stones = 3 + Math.floor(rand() * 5);
@@ -93,7 +94,7 @@ export function scatterCreekAndGrove(out: Placement[], density: number, seed: nu
     const z = grove.z + (rand() - 0.5) * 90;
     return [creekX(z) + wallSide * (halfWidth(z) + from + rand() * (to - from)), z];
   };
-  for (let i = 0; i < count(34); i++) {
+  for (let i = 0; i < count(24); i++) {
     const [x, z] = onWall(3, 20);
     const placement: Placement = { kind: 'rock', variant: Math.floor(rand() * 7), x, z, rotY: turn(), scale: 1.6 + rand() * 1.8 };
     if (trailDistance(x, z) < 4 || keep.nearStoryPlace(x, z, 4)) continue;

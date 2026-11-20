@@ -249,7 +249,7 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
   const out: Placement[] = [];
   const near = (x: number, z: number, site: SiteId, pad = 0) => Math.hypot(x - SITES[site].x, z - SITES[site].z) < SITES[site].radius + pad;
   const blocked = (x: number, z: number, trailPad: number, creekPad: number) =>
-    !inPlayArea(x, z) || trailDistance(x, z) < trailPad || bankDistance(x, z) < creekPad || Object.entries(SITES).some(([id, s]) => s.clearing && near(x, z, id as SiteId, 1));
+    !inPlayArea(x, z) || trailDistance(x, z) < trailPad || creekDistance(x, z) < creekPad || Object.entries(SITES).some(([id, s]) => s.clearing && near(x, z, id as SiteId, 1));
   const pick = <T>(xs: readonly T[]) => xs[Math.floor(rand() * xs.length)]!;
 
   // canopy trees on a jittered grid, also up the lower walls for depth
@@ -380,7 +380,8 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
   scatterCreekAndGrove(out, density, seed, { blocked, inMissionStrip, nearStoryPlace });
   // cleared last, so the random streams above are untouched and the rest of the valley stays where it was: nothing
   // hides a word-stone, and nothing grows out of the keeper's ledge
-  return out.filter((p) => !hidesWordStone(p) && !onDenLedge(p.x, p.z, 0.6));
+  // where a pool spreads, the bank's small growing things that would now stand in the water are not grown
+  return out.filter((p) => !hidesWordStone(p) && !onDenLedge(p.x, p.z, 0.6) && !inWater(p));
 }
 
 /** how far each kind keeps from a word-stone: solid or concealing things far enough to leave it on open bank */
@@ -402,6 +403,9 @@ const hidesWordStone = (p: Placement) => {
   // pebbles in the creek bed stay; anything she would bump into does not
   return SOLID_ON_THE_WAY.has(p.kind) && !(p.kind === 'rock' && p.scale < 0.6) && WORD_STONE_SPOTS.some((s) => fromStand(p, s) < 0.9 + 0.6 * p.scale);
 };
+
+/** stones stand in the creek; plants and logs do not */
+const inWater = (p: Placement) => p.kind !== 'rock' && p.kind !== 'boulder' && creekDistance(p.x, p.z) < waterHalfWidth(p.z) + 0.3;
 
 /** canopy cover below which a patch of floor counts as sunny: flowers gather there */
 const SUNNY = 0.5;
