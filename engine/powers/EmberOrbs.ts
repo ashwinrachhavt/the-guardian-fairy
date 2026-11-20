@@ -69,6 +69,19 @@ export class EmberOrbs implements OrbApi {
     return true;
   }
 
+  /** send one from `from` on the arc that comes down on `to` (debug and captures); false while recharging */
+  throwTo(from: THREE.Vector3, to: THREE.Vector3, now: number): boolean {
+    if (!orbReady(now, this.lastCast)) return false;
+    this.lastCast = now;
+    if (this.flights.length >= ORB.pool) this.flights.shift();
+    const t = Math.max(0.25, from.distanceTo(to) / ORB.speed);
+    const velocity = new THREE.Vector3((to.x - from.x) / t, (to.y - from.y + 0.5 * ORB.gravity * t * t) / t, (to.z - from.z) / t);
+    // aimed a hand past the point, so the path meets it rather than stopping just short
+    velocity.multiplyScalar(1.04);
+    this.flights.push({ from: from.clone(), velocity, t: 0, at: from.clone(), trail: [] });
+    return true;
+  }
+
   /** a bloom of ember light at a point, as an orb gives when it lands (a power given, with reduced motion) */
   flashAt(at: THREE.Vector3) {
     this.flashes.push({ at: at.clone(), t: 0 });

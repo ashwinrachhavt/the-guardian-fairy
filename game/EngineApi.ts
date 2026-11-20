@@ -16,7 +16,7 @@ export type ListenApi = {
   isListening(): boolean;
 };
 /** what an ember orb met; `id` names it where it has a name (the animal, the jar's index, the tree's index) */
-export type OrbTarget = 'glassTree' | 'tree' | 'animal' | 'water' | 'jar' | 'ground';
+export type OrbTarget = 'glassTree' | 'tree' | 'rhodo' | 'animal' | 'water' | 'jar' | 'ground';
 export type OrbHit = { point: { x: number; y: number; z: number }; target: OrbTarget; id: string | null };
 export type OrbApi = {
   /** called for every orb that lands, after the world's own small reaction; returns a function that stops it */

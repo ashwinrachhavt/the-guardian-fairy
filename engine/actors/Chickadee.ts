@@ -9,6 +9,8 @@ const LEAD_METRES = 7;
 const HOP_WHEN_WITHIN = 3.6;
 const FLIGHT_SPEED = 6.5;
 const SCALE = 1.6;
+/** an orb landing this near startles it (m); it flits this far off and keeps away this long (s) before coming back */
+const STARTLE = { reach: 5, flee: 5.5, seconds: 2.4 };
 
 type Mode = { kind: 'perched' } | { kind: 'flying'; from: THREE.Vector3; to: THREE.Vector3; t: number; seconds: number };
 
@@ -59,6 +61,8 @@ export class Chickadee {
   leadMetres = LEAD_METRES;
   /** flying off: it vanishes when it gets there */
   private leaving = false;
+  /** startled: seconds it keeps its distance before it comes back to lead */
+  private wary = 0;
 
   constructor(private readonly groundAt: (x: number, z: number) => number) {
     const bird = buildBird();
@@ -78,6 +82,7 @@ export class Chickadee {
     if (this.root.visible && !this.pinned && !this.leaving) return;
     this.pinned = false;
     this.leaving = false;
+    this.wary = 0;
     this.root.visible = true;
     this.root.position.set(near.x + 6, near.y + 5, near.z - 6);
     this.flyTo(this.perchFor(near));
@@ -93,6 +98,7 @@ export class Chickadee {
 
   /** leave any fixed perch and vanish until the story brings it back */
   hide() {
+    this.wary = 0;
     this.root.visible = false;
     this.pinned = false;
     this.leaving = false;
@@ -111,8 +117,27 @@ export class Chickadee {
     this.root.visible = true;
     this.pinned = false;
     this.leaving = false;
+    this.wary = 0;
     this.root.position.copy(from);
     this.mode = { kind: 'flying', from: from.clone(), to: to.clone(), t: 0, seconds };
+  }
+
+  /** an orb landed at `at`: if it was near and perched, it flits away, waits, and comes back; true if it went */
+  startle(at: THREE.Vector3): boolean {
+    if (!this.root.visible || this.pinned || this.leaving || this.mode.kind !== 'perched') return false;
+    const here = this.root.position;
+    const dx = here.x - at.x;
+    const dz = here.z - at.z;
+    const d = Math.hypot(dx, dz);
+    if (d > STARTLE.reach) return false;
+    // straight away from the landing, turned a little to one side so it does not fly back over her
+    const away = d > 0.05 ? Math.atan2(dx, dz) : this.root.rotation.y;
+    const turn = away + (Math.sin(this.time * 7) > 0 ? 0.5 : -0.5);
+    const x = here.x + Math.sin(turn) * STARTLE.flee;
+    const z = here.z + Math.cos(turn) * STARTLE.flee;
+    this.flyTo(new THREE.Vector3(x, this.groundAt(x, z) + 0.075, z));
+    this.wary = STARTLE.seconds;
+    return true;
   }
 
   get visible(): boolean {
@@ -175,6 +200,11 @@ export class Chickadee {
     this.root.rotation.y += Math.sin(this.time * 2.3) > 0.96 ? 0.5 : 0;
     this.hopIn -= dt;
     if (this.pinned) return;
+    if (this.wary > 0) {
+      this.wary -= dt;
+      if (this.wary <= 0) this.flyTo(this.perchFor(player));
+      return;
+    }
     const perch = this.perchFor(player);
     const here = this.root.position;
     const playerNear = Math.hypot(player.x - here.x, player.z - here.z) < Math.min(HOP_WHEN_WITHIN, this.leadMetres * 0.6);

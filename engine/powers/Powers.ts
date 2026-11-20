@@ -10,6 +10,7 @@ import type { Ambience } from '../audio/Ambience';
 import type { Input } from '../core/Input';
 import { GRADE } from '../core/grade';
 import type { Motes } from '../fx/Motes';
+import { OrbScatter } from '../fx/OrbScatter';
 import type { WorldState } from '../world/WorldState';
 import { EmberOrbs, type OrbProbe } from './EmberOrbs';
 import { ListenTraces } from './ListenTraces';
@@ -28,6 +29,8 @@ export type PowerHost = {
   probe: OrbProbe;
   /** Player.setLevitation: the powers decide when it is hers and how high */
   levitate(levitation: { enabled: boolean; ceilingMeters: number }): void;
+  /** an orb landed here: any bird near enough takes fright (the chickadee hops off and comes back) */
+  startle(at: THREE.Vector3): void;
 };
 
 /** a glass tree touched by an orb colours in this far around the touch, and the colour drains back over this long */
@@ -37,6 +40,8 @@ const NONE: StoryPowers = { listen: false, orb: false, levitate: false };
 export class Powers {
   readonly traces: ListenTraces;
   readonly orbs: EmberOrbs;
+  /** leaves and petals an orb knocks loose */
+  readonly scatter: OrbScatter;
   /** 0..1 how far Listen has come in; the ambience reads it */
   listenLevel = 0;
   /** debug: hold Listen without the key */
@@ -54,12 +59,13 @@ export class Powers {
   constructor(private readonly host: PowerHost) {
     this.traces = new ListenTraces(host.groundAt);
     this.orbs = new EmberOrbs(host.probe);
+    this.scatter = new OrbScatter(host.groundAt);
     this.reducedMotion = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   }
 
   /** what the scene draws for the powers */
   get objects(): THREE.Object3D[] {
-    return [this.traces.group, this.orbs.group];
+    return [this.traces.group, this.orbs.group, this.scatter.group];
   }
 
   setStory(powers: StoryPowers) {
@@ -113,6 +119,13 @@ export class Powers {
     return true;
   }
 
+  /** send an orb to land on `target` (debug and captures): from her hand, on the arc that reaches it */
+  castAt(target: THREE.Vector3, now: number): boolean {
+    const { position, heading } = this.host.sage();
+    this.hand.set(position.x + Math.sin(heading) * 0.35 - Math.cos(heading) * 0.22, position.y + 1.35, position.z + Math.cos(heading) * 0.35 + Math.sin(heading) * 0.22);
+    return this.orbs.throwTo(this.hand, target, now);
+  }
+
   update(dt: number, elapsed: number) {
     const { input, ambience, world } = this.host;
     const usable = this.usable();
@@ -127,6 +140,7 @@ export class Powers {
     this.traces.update(dt, elapsed, sage.position, this.listenLevel, listenReach(sage.transformed), sage.transformed, this.still);
     if (can && usable.orb && input.hit('MouseLeft')) this.cast(elapsed);
     this.orbs.update(dt, (hit) => this.answer(hit));
+    this.scatter.update(dt);
     if (this.touchLeft > 0) {
       this.touchLeft = Math.max(0, this.touchLeft - dt);
       world.touch.value.w = Math.min(1, (this.touchLeft / GLASS_TOUCH.seconds) * 1.6);
@@ -137,6 +151,7 @@ export class Powers {
   private answer(hit: OrbHit) {
     const { ambience, motes, world } = this.host;
     const at = new THREE.Vector3(hit.point.x, hit.point.y, hit.point.z);
+    this.host.startle(at);
     switch (hit.target) {
       case 'glassTree':
         ambience.power('glass');
@@ -151,8 +166,19 @@ export class Powers {
       case 'jar':
         ambience.power('glass');
         break;
-      case 'animal':
       case 'tree':
+        // a healed tree: a few leaves and petals shaken loose from its crown
+        ambience.power('land');
+        this.scatter.shake(at);
+        if (!this.still) motes.swirl(() => at, 4, 0.9, 'ember');
+        break;
+      case 'rhodo':
+        // a thicket answers with a little burst of its own blossom
+        ambience.power('land');
+        this.scatter.bloom(at);
+        if (!this.still) motes.swirl(() => at, 10, 1.4, 'rhodo');
+        break;
+      case 'animal':
       case 'ground':
         ambience.power('land');
         if (!this.still) motes.swirl(() => at, 5, 1, 'ember');

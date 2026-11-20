@@ -1,0 +1,154 @@
+/**
+ * What an ember orb knocks loose where it lands outside a mission (SCOPE_PLAN §3, E21): a healed tree lets a few
+ * leaves and rhododendron petals go from its crown, and a rhododendron thicket throws up a small burst of petals
+ * that flutter back down into it. Leaves keep their own green; the only glow is the orb's (DESIGN_SYSTEM §4).
+ * A fixed pool of sprites: nothing is allocated after construction. Reduced motion: fewer, falling straight.
+ */
+import * as THREE from 'three/webgpu';
+import { uv, vec2, vec3 } from 'three/tsl';
+import { mulberry32 } from '../core/random';
+import { MOTE_COLORS } from './Motes';
+
+const POOL = 48;
+/** a falling leaf or petal settles to this speed (m/s) and rocks side to side as it goes */
+const SETTLE_SPEED = 0.55;
+const DRAG = 2.4;
+const GRAVITY = 6;
+/** the forest's own greens, as a leaf looks with the sun through it, and a turning one */
+const LEAF_COLORS = [0x9fbd6a, 0x7e9b5c, 0xc8b45a] as const;
+
+type Kind = 'petal' | 'leaf';
+
+export class OrbScatter {
+  readonly group = new THREE.Group();
+  reducedMotion: boolean;
+  private readonly sprites: THREE.Sprite[] = [];
+  private readonly kinds: Kind[] = [];
+  private readonly age = new Float32Array(POOL).fill(Infinity);
+  private readonly life = new Float32Array(POOL);
+  private readonly size = new Float32Array(POOL);
+  private readonly velocity = new Float32Array(POOL * 3);
+  private readonly flutter = new Float32Array(POOL);
+  private readonly rand = mulberry32(23);
+  private nextPetal = 0;
+  private nextLeaf = 1;
+  private spawned = 0;
+
+  constructor(private readonly groundAt: (x: number, z: number) => number) {
+    this.group.name = 'orb-scatter';
+    this.reducedMotion = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const oval = (stretch: [number, number]) => uv().sub(0.5).mul(vec2(...stretch)).length().oneMinus().clamp(0, 1);
+    const petal = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
+    const pink = new THREE.Color(MOTE_COLORS.rhodo);
+    petal.colorNode = vec3(pink.r, pink.g, pink.b).mul(1.3);
+    petal.opacityNode = oval([2.6, 1.7]).mul(1.6).clamp(0, 0.92);
+    const leaves = LEAF_COLORS.map((hex) => {
+      const leaf = new THREE.SpriteNodeMaterial({ transparent: true, depthWrite: false });
+      const c = new THREE.Color(hex);
+      leaf.colorNode = vec3(c.r, c.g, c.b).mul(0.95);
+      leaf.opacityNode = oval([3.2, 1.7]).mul(2.2).clamp(0, 0.95);
+      return leaf;
+    });
+    // even slots are petals, odd slots leaves, so each kind has a pool of its own
+    for (let i = 0; i < POOL; i++) {
+      const kind: Kind = i % 2 === 0 ? 'petal' : 'leaf';
+      const sprite = new THREE.Sprite(kind === 'petal' ? petal : leaves[(i >> 1) % leaves.length]!);
+      sprite.visible = false;
+      sprite.frustumCulled = false;
+      this.sprites.push(sprite);
+      this.kinds.push(kind);
+      this.group.add(sprite);
+    }
+  }
+
+  /** a healed tree, struck at `at`: a few leaves and petals let go from its crown and drift down around the trunk */
+  shake(at: THREE.Vector3) {
+    const leaves = this.reducedMotion ? 4 : 12;
+    const petals = this.reducedMotion ? 1 : 5;
+    const top = Math.max(at.y + 1.5, this.groundAt(at.x, at.z) + 3.2);
+    for (let n = 0; n < leaves + petals; n++) {
+      const r = this.rand;
+      const a = r() * Math.PI * 2;
+      const d = 0.4 + r() * 1.8;
+      this.spawn(n < leaves ? 'leaf' : 'petal', at.x + Math.cos(a) * d, top + r() * 1.6, at.z + Math.sin(a) * d, 0, -0.2 - r() * 0.3, 0, r() * 0.5);
+    }
+  }
+
+  /** a thicket, struck at `at`: a little burst of petals out of its top, fluttering back down into it */
+  bloom(at: THREE.Vector3) {
+    const petals = this.reducedMotion ? 4 : 14;
+    for (let n = 0; n < petals; n++) {
+      const r = this.rand;
+      const a = r() * Math.PI * 2;
+      const out = this.reducedMotion ? 0 : 0.6 + r() * 1.1;
+      const up = this.reducedMotion ? 0 : 2.2 + r() * 1.8;
+      this.spawn('petal', at.x + Math.cos(a) * 0.2, at.y + 0.1, at.z + Math.sin(a) * 0.2, Math.cos(a) * out, up, Math.sin(a) * out, r() * 0.15, 1.35);
+    }
+  }
+
+  private spawn(kind: Kind, x: number, y: number, z: number, vx: number, vy: number, vz: number, delay: number, grow = 1) {
+    const i = kind === 'petal' ? this.nextPetal : this.nextLeaf;
+    if (kind === 'petal') this.nextPetal = (this.nextPetal + 2) % POOL;
+    else this.nextLeaf = (this.nextLeaf + 2) % POOL;
+    this.spawned++;
+    const r = this.rand;
+    const sprite = this.sprites[i]!;
+    sprite.position.set(x, y, z);
+    sprite.visible = false;
+    const v = i * 3;
+    this.velocity[v] = vx;
+    this.velocity[v + 1] = vy;
+    this.velocity[v + 2] = vz;
+    this.flutter[i] = r() * Math.PI * 2;
+    this.size[i] = (0.11 + r() * 0.05) * grow;
+    this.life[i] = 3.2 + r() * 1.6;
+    // a negative age holds it back until its turn
+    this.age[i] = -delay;
+  }
+
+  update(dt: number) {
+    for (let i = 0; i < POOL; i++) {
+      const sprite = this.sprites[i]!;
+      if (this.age[i]! >= this.life[i]!) continue;
+      const age = (this.age[i] = this.age[i]! + dt);
+      if (age < 0) continue;
+      const k = age / this.life[i]!;
+      if (k >= 1) {
+        sprite.visible = false;
+        continue;
+      }
+      sprite.visible = true;
+      const v = i * 3;
+      const p = sprite.position;
+      // up fast, then down slowly: gravity with drag toward the settling speed
+      const vy = this.velocity[v + 1]!;
+      this.velocity[v + 1] = vy > -SETTLE_SPEED ? vy - GRAVITY * dt : vy + (-SETTLE_SPEED - vy) * (1 - Math.exp(-dt * DRAG));
+      const keep = Math.exp(-dt * DRAG);
+      this.velocity[v] = this.velocity[v]! * keep;
+      this.velocity[v + 2] = this.velocity[v + 2]! * keep;
+      p.x += this.velocity[v]! * dt;
+      p.y += this.velocity[v + 1]! * dt;
+      p.z += this.velocity[v + 2]! * dt;
+      if (!this.reducedMotion) {
+        const f = this.flutter[i]!;
+        const sway = Math.sin(age * (this.kinds[i] === 'leaf' ? 3.2 : 4.6) + f) * 0.5 * dt;
+        p.x += sway * Math.cos(f);
+        p.z += sway * Math.sin(f);
+      }
+      // on the ground it lies a moment, then fades
+      const floor = this.groundAt(p.x, p.z) + 0.03;
+      if (p.y < floor) {
+        p.y = floor;
+        this.velocity[v] = this.velocity[v + 1] = this.velocity[v + 2] = 0;
+        this.age[i] = Math.max(age, this.life[i]! * 0.82);
+      }
+      const fade = Math.min(1, k * 10) * Math.min(1, (1 - k) * 5);
+      sprite.scale.setScalar(this.size[i]! * fade + 0.004);
+    }
+  }
+
+  /** how many leaves and petals have been let go since the start (debug and checks) */
+  get count(): number {
+    return this.spawned;
+  }
+}

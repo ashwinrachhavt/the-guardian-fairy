@@ -139,6 +139,10 @@ export type DebugApi = {
   traces(): { id: string; kind: string; x: number; z: number; revealed: boolean }[];
   /** send an ember orb the way the camera looks, as a click would; false if she cannot (no power, recharging, held) */
   castOrb(): boolean;
+  /** send an orb from her hand to land on a point (captures and checks: the world answers as to any orb) */
+  castOrbAt(x: number, y: number, z: number): boolean;
+  /** how many leaves and petals orbs have knocked loose */
+  orbScatter(): number;
   /** what the last orb landed on */
   lastOrbHit(): OrbHit | null;
   /** free roam: the hidden things still lying in the valley, where they came to rest */
@@ -374,6 +378,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
   const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
+  const thickets = plants.filter((p) => p.kind === 'rhodo');
   /** how near the line from a to b passes to any canopy tree's trunk (m, on the map): a lens closer than a few metres is in its branches */
   const treeClearance = (a: THREE.Vector3, b: THREE.Vector3) => {
     const dx = b.x - a.x;
@@ -406,6 +411,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         return { target: world.glassAtPoint(t.x, t.z) > 0.4 ? 'glassTree' : 'tree', id: String(i) };
       }
     }
+    for (let i = 0; i < thickets.length; i++) {
+      const t = thickets[i]!;
+      const r = 1.5 * t.scale;
+      if (Math.abs(p.x - t.x) < r && Math.abs(p.z - t.z) < r && Math.hypot(p.x - t.x, p.z - t.z) < r && p.y < earth + 2.2 * t.scale) return { target: 'rhodo', id: String(i) };
+    }
     if (p.y <= Math.max(earth, standables.topUnder(p.x, p.z, 0.05))) return { target: 'ground', id: null };
     return null;
   };
@@ -420,6 +430,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     sage: () => ({ position: player.position, heading: player.heading, transformed: outfit === 'fairy' }),
     probe,
     levitate: (levitation) => player.setLevitation(levitation),
+    startle: (at) => void chickadee.startle(at),
   });
   if (params.allPowers) powers.grant('all');
   engine.scene.add(...powers.objects);
@@ -1201,6 +1212,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       },
       traces: () => powers.traces.list(),
       castOrb: () => powers.cast(engine.elapsed),
+      castOrbAt: (x, y, z) => powers.castAt(new THREE.Vector3(x, y, z), engine.elapsed),
+      orbScatter: () => powers.scatter.count,
       lastOrbHit: () => powers.orbs.lastHit,
       finds: () => findsLaid.filter((f) => finds.where(f.id)).map(({ id, x, y, z }) => ({ id, x, y, z })),
     };
