@@ -83,7 +83,7 @@ describe('the three trials', () => {
   it('makes fetching the words in verse order a short walk that turns about, not a zig-zag down the bank', () => {
     const trip = (s: { x: number; z: number }) => 2 * Math.hypot(s.x - STEPPING_STAND.x, s.z - STEPPING_STAND.z);
     const walk = WORD_STONE_SPOTS.reduce((sum, s) => sum + trip(s), 0);
-    expect(walk).toBeLessThan(90);
+    expect(walk).toBeLessThan(70);
     // each trip a little longer than the one before, so she learns the bank as she goes
     const trips = WORD_STONE_SPOTS.map(trip);
     for (let i = 1; i < trips.length; i++) expect(trips[i]!).toBeGreaterThan(trips[i - 1]! - 1);
@@ -92,7 +92,7 @@ describe('the three trials', () => {
     expect(sides.size).toBe(2);
   });
 
-  it('keeps every word-stone on open bank at every quality tier: no thicket, trunk or boulder over it, and off the trail', () => {
+  it('keeps every word-stone on open bank at every quality tier: no thicket, trunk or boulder over it or on the way to it, and off the trail', () => {
     for (const density of [1, 0.7, 0.45]) {
       const placed = scatterValley(density);
       for (const spot of WORD_STONE_SPOTS) {
@@ -103,6 +103,13 @@ describe('the three trials', () => {
         expect(trailDistance(spot.x, spot.z)).toBeGreaterThan(1.8);
         // near enough the trail to be seen from it
         expect(trailDistance(spot.x, spot.z)).toBeLessThan(8);
+        // and nothing to walk round between it and the stepping stones
+        const dx = spot.x - STEPPING_STAND.x;
+        const dz = spot.z - STEPPING_STAND.z;
+        for (const p of placed.filter((q) => ['boulder', 'log', 'brokenLog', 'rhodo', 'poplar', 'birch', 'hemlock'].includes(q.kind) || (q.kind === 'rock' && q.scale >= 0.6))) {
+          const k = Math.max(0, Math.min(1, ((p.x - STEPPING_STAND.x) * dx + (p.z - STEPPING_STAND.z) * dz) / (dx * dx + dz * dz)));
+          expect(Math.hypot(STEPPING_STAND.x + dx * k - p.x, STEPPING_STAND.z + dz * k - p.z)).toBeGreaterThan(0.9);
+        }
       }
     }
   });

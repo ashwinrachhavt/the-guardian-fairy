@@ -5,7 +5,7 @@
  */
 import { OBJECTIVES } from '@/content/objectives';
 import { RIVER_VERSE } from '@/content/trials';
-import { creekX, SITES, WORD_STONE_SPOTS } from '@/engine/world/valley/layout';
+import { creekX, SITES, WORD_STONE_SPOTS, WORD_STONE_STAND } from '@/engine/world/valley/layout';
 import type { EngineApi, WordStoneLayout, WordStonesLaid, Zone } from './EngineApi';
 import { nextWordStone } from './story/reducer';
 import { WORD_STONE_COUNT, type StoryEvent, type StoryState } from './story/state';
@@ -22,7 +22,7 @@ export const STEPPING_STONES: readonly { x: number; z: number }[] = Array.from({
   return { x: creekX(z) + 2.05 - i * 0.95, z };
 });
 /** where she stands on the bank to set a stone down: the near end of the line (the engine slides line and stand together clear of boulders) */
-export const STEPPING_STAND = { x: creekX(BEND_Z + 1.2) + 3.6, z: BEND_Z + 1.2 };
+export const STEPPING_STAND = WORD_STONE_STAND;
 /** if she has not found a stone in this long, the way to the nearest one is shown */
 export const STONE_HINT_SECONDS = 18;
 /** after this many words set out of order, the stone with the next word glows on the bank */

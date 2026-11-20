@@ -46,8 +46,10 @@ export const NOTE_PAGE_SPOTS: readonly { x: number; z: number }[] = [
  * downstream, each a little further than the last. The fourth lies tucked low by the water below the bend, the one
  * she has to look for. The scatter keeps every one of them clear of trunks, thickets and boulders.
  */
-export const WORD_STONE_OFFSETS: readonly (readonly [number, number])[] = [[5.5, 6.5], [-4.5, 5], [9, 6.8], [-8.5, 4.2], [12.5, 5.5]];
+export const WORD_STONE_OFFSETS: readonly (readonly [number, number])[] = [[4, 5.8], [-3.5, 4.6], [6.5, 6.6], [-6, 4.4], [9, 5.2]];
 export const WORD_STONE_SPOTS: readonly { x: number; z: number }[] = WORD_STONE_OFFSETS.map(([along, out]) => ({ x: creekX(SITES.riverBend.z + along) + out, z: SITES.riverBend.z + along }));
+/** where she stands on the bank to set a word-stone down, at the near end of the stepping stones */
+export const WORD_STONE_STAND = { x: creekX(SITES.riverBend.z + 1.2) + 3.6, z: SITES.riverBend.z + 1.2 };
 
 /** where the four animals of Chapter 3 wait around the meadow */
 export const MEADOW_ANIMALS = {
@@ -299,9 +301,19 @@ const WORD_STONE_CLEARANCE: Partial<Record<PlacementKind, number>> = {
   rhodo: 3.6, poplar: 2.6, birch: 2.6, hemlock: 3, rock: 1.6, boulder: 2.4, log: 2.6, brokenLog: 2.8, stump: 1.6, rottedStump: 1.8,
   sapling: 1.6, nettle: 1.2, fern: 0.9, seedling: 0.8, branch: 1.2,
 };
+/** what she would have to walk round on her way from the stepping stones to a stone: kept off the straight way */
+const SOLID_ON_THE_WAY = new Set<PlacementKind>(['rock', 'boulder', 'log', 'brokenLog', 'stump', 'rottedStump', 'rhodo', 'poplar', 'birch', 'hemlock', 'sapling']);
+const fromStand = (p: Placement, s: { x: number; z: number }) => {
+  const dx = s.x - WORD_STONE_STAND.x;
+  const dz = s.z - WORD_STONE_STAND.z;
+  const k = Math.max(0, Math.min(1, ((p.x - WORD_STONE_STAND.x) * dx + (p.z - WORD_STONE_STAND.z) * dz) / (dx * dx + dz * dz)));
+  return Math.hypot(WORD_STONE_STAND.x + dx * k - p.x, WORD_STONE_STAND.z + dz * k - p.z);
+};
 const hidesWordStone = (p: Placement) => {
   const reach = WORD_STONE_CLEARANCE[p.kind];
-  return reach !== undefined && WORD_STONE_SPOTS.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < reach * Math.max(1, p.scale));
+  if (reach !== undefined && WORD_STONE_SPOTS.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < reach * Math.max(1, p.scale))) return true;
+  // pebbles in the creek bed stay; anything she would bump into does not
+  return SOLID_ON_THE_WAY.has(p.kind) && !(p.kind === 'rock' && p.scale < 0.6) && WORD_STONE_SPOTS.some((s) => fromStand(p, s) < 0.9 + 0.6 * p.scale);
 };
 
 /** canopy cover below which a patch of floor counts as sunny: flowers gather there */
