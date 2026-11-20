@@ -123,6 +123,8 @@ export type DebugApi = {
     mistFront: number | null;
     /** how many levitation petals and motes have been let go */
     wisps: number;
+    /** where the camera is (world) */
+    camera: number[];
   };
   /** give or take the levitation power (the story does this at the transformation); the ceiling is in metres */
   levitation(enabled: boolean, ceilingMeters?: number): void;
@@ -1074,6 +1076,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       motes.swirl(() => at, 4, 1.2, 'ember');
     }
     bookstore.update(dt, { x: handAt.x, y: handAt.y, z: handAt.z, heading: player.heading });
+    rig.floating = player.floating;
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     lighting.follow(player.position);
     const { x, z } = player.position;
@@ -1187,6 +1190,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         movement: player.movementState,
         mistFront: mistFront === NO_MIST ? null : mistFront,
         wisps: levitationWisp.count,
+        camera: engine.camera.position.toArray(),
       }),
       levitation: (enabled, ceilingMeters = 4) => player.setLevitation({ enabled, ceilingMeters }),
       stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu, world: valley.stats() }),

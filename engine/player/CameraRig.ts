@@ -31,6 +31,8 @@ export const CAMERA_TUNING = {
 };
 
 const REST_PITCH = 0.18;
+/** while she floats the arm lengthens and tips down over her, so the height reads (m, radians) */
+const FLOAT_VIEW = { extraDistance: 1, extraPitch: 0.14, inSeconds: 0.7, outSeconds: 1.1 };
 const back = new THREE.Vector3();
 const right = new THREE.Vector3();
 const up = new THREE.Vector3();
@@ -58,6 +60,9 @@ export class CameraRig {
   /** what she is about to act on: while the player is not steering, the camera eases to keep it in frame */
   focus: { x: number; z: number } | null = null;
   private lift = 0;
+  /** how much she is floating, 0..1 (set each frame by the game); the camera eases its own share of it */
+  floating = 0;
+  private floatView = 0;
   distance = CAMERA_TUNING.distance;
   private currentDistance = CAMERA_TUNING.distance;
   private readonly smoothPivot = new THREE.Vector3();
@@ -109,7 +114,11 @@ export class CameraRig {
     }
 
     this.distance = THREE.MathUtils.clamp(this.distance + intent.zoom * 0.4, CAMERA_TUNING.minDistance, CAMERA_TUNING.maxDistance);
-    const wanted = this.distance * (1 + Math.min(playerSpeed, 4) * 0.03);
+    // floating, the camera eases back and over her; settling is slower than lifting, so a landing does not jolt
+    const floatK = 1 - Math.exp(-dt / (this.floating > this.floatView ? FLOAT_VIEW.inSeconds : FLOAT_VIEW.outSeconds));
+    this.floatView += (this.floating - this.floatView) * floatK;
+    const wanted = this.distance * (1 + Math.min(playerSpeed, 4) * 0.03) + FLOAT_VIEW.extraDistance * this.floatView;
+    const pitch = Math.min(CAMERA_TUNING.maxPitch, this.pitch + FLOAT_VIEW.extraPitch * this.floatView);
     const target = scratch.copy(playerPos).setY(playerPos.y + CAMERA_TUNING.pivotHeight);
     if (this.snapNext) {
       this.smoothPivot.copy(target);
@@ -131,8 +140,8 @@ export class CameraRig {
 
     if (this.secondsSinceLook > 0.8) this.steer(dt, playerPos, wanted);
 
-    const cp = Math.cos(this.pitch);
-    back.set(-Math.sin(this.yaw) * cp, Math.sin(this.pitch), Math.cos(this.yaw) * cp).normalize();
+    const cp = Math.cos(pitch);
+    back.set(-Math.sin(this.yaw) * cp, Math.sin(pitch), Math.cos(this.yaw) * cp).normalize();
     right.set(Math.cos(this.yaw), 0, Math.sin(this.yaw));
     pivot.copy(this.smoothPivot).addScaledVector(right, CAMERA_TUNING.shoulder);
 

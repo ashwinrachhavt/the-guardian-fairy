@@ -9,6 +9,7 @@ import { addGuardianClothes } from './guardian';
 import type { Intent } from '../core/Input';
 import { addCurls, addGlasses, darkenBaseHair, findBodyMaterial, headFrame } from './appearance';
 import { CarryPose } from './carryPose';
+import { FloatPose } from './floatPose';
 import { NO_LEVITATION, VERTICAL, isAirborne, stepVertical, verticalSpeed, type Body, type Levitation, type VerticalKind } from './movement';
 
 export type Ground = {
@@ -46,8 +47,12 @@ const SLIDE_TURNS = [0, 0.9, -0.9, 1.45, -1.45] as const;
 const LAND_SECONDS = VERTICAL.landSeconds;
 /** the fall clip runs this much slower while she floats, so hovering reads as weightless */
 const FLOAT_CLIP_RATE = 0.35;
-/** while she floats the fall pose shares her body with the standing idle, so she hangs upright and calm */
-const FLOAT_AIR_WEIGHT = 0.45;
+/** while she floats the idle carries her body, so she hangs upright and calm; the float pose shapes her limbs */
+const FLOAT_AIR_WEIGHT = 0.12;
+/** how quickly the float pose comes and goes (s, time constant) */
+const FLOAT_POSE_SECONDS = 0.25;
+/** hovering, she bobs gently (m, s per breath); gliding, the bob fades as she sinks */
+const HOVER_BOB = { meters: 0.05, seconds: 2.6 };
 /** how long her arm takes to come up to carry, or to let go (s) */
 const CARRY_SECONDS = 0.3;
 
@@ -85,6 +90,13 @@ export class Player {
   private carrying = false;
   /** how far her arm has come up to carry, 0..1 */
   private carryAmount = 0;
+  private readonly floatPose: FloatPose;
+  /** how much she is floating, 0..1, eased */
+  private floatAmount = 0;
+  /** how much of the hover's bob she has, 0..1, eased */
+  private bobAmount = 0;
+  private bobClock = 0;
+  private readonly model: THREE.Object3D;
 
   constructor(gltf: GLTF, clips: Record<string, ClipInfo>, look: { curls: number }) {
     const model = gltf.scene;
@@ -103,6 +115,8 @@ export class Player {
     });
     this.root.add(model);
     this.carryPose = new CarryPose(this.root, model);
+    this.floatPose = new FloatPose(this.root, model);
+    this.model = model;
     this.mixer = new THREE.AnimationMixer(model);
     const action = (name: Locomotion) => {
       const clip = gltf.animations.find((a) => a.name === name);
@@ -171,6 +185,11 @@ export class Player {
   /** the heading as a camera yaw. Model forward is (sin h, 0, cos h); camera forward is (sin y, 0, -cos y). */
   get headingAsYaw(): number {
     return Math.PI - this.heading;
+  }
+
+  /** how much she is floating (levitating or gliding), 0..1, eased: the camera pulls back by it */
+  get floating(): number {
+    return this.floatAmount;
   }
 
   get inAir(): boolean {
@@ -283,8 +302,16 @@ export class Player {
       if (name !== 'idle') a.time = this.phase * a.getClip().duration;
     }
     this.carryPose.release();
+    this.floatPose.release();
     this.mixer.update(dt);
     this.carryAmount = THREE.MathUtils.clamp(this.carryAmount + (this.carrying ? dt : -dt) / CARRY_SECONDS, 0, 1);
-    this.carryPose.apply(smoothstep01(this.carryAmount) * ground);
+    const carry = smoothstep01(this.carryAmount);
+    this.floatAmount += ((floating ? 1 : 0) - this.floatAmount) * (1 - Math.exp(-dt / FLOAT_POSE_SECONDS));
+    this.floatPose.apply(dt, smoothstep01(this.floatAmount), 1 - carry);
+    this.carryPose.apply(carry * ground);
+    // the bob rides on the model, not on her height: the vertical state stays exact
+    this.bobAmount += ((state.kind === 'levitating' ? 1 : 0) - this.bobAmount) * (1 - Math.exp(-dt / 0.6));
+    this.bobClock = (this.bobClock + dt) % HOVER_BOB.seconds;
+    this.model.position.y = Math.sin((this.bobClock / HOVER_BOB.seconds) * Math.PI * 2) * HOVER_BOB.meters * this.bobAmount;
   }
 }
