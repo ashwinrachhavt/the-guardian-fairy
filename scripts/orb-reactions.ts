@@ -1,5 +1,5 @@
 /**
- * Stills of the world's own answer to an ember orb (SCOPE_PLAN §3, E21): the chickadee startled off and coming back,
+ * Stills of the world's own answer to an ember orb (SCOPE_PLAN §3, E21): the chickadee holding its perch while it guides,
  * a rhododendron throwing up a burst of petals, a healed tree letting leaves and petals go. A grove save with the
  * high tier (so the scatter matches `scatterValley(1)`). PNGs go to artifacts/orb-reactions/; the run fails if an
  * orb lands on the wrong thing or nothing answers.
@@ -108,7 +108,7 @@ try {
   check((await hit(page))?.target === 'tree', `the orb lands on a healed trunk (${JSON.stringify(await hit(page))})`);
   check((await page.evaluate(() => window.__sage!.orbScatter())) > leavesBefore, 'the tree lets leaves and petals go');
 
-  // 3. the chickadee: startled off by an orb landing near it, back a few seconds later
+  // 3. the chickadee: it is guiding her to the grove's pages, so an orb landing near it does not send it off
   await page.evaluate(([x, z]) => window.__sage!.place(x, z, 0), [bend.x, bend.z] as const);
   let bird: number[] | null = null;
   for (let i = 0; i < 20 && !bird; i++) {
@@ -135,7 +135,7 @@ try {
       await shoot(page, `3-bird-${i + 1}`);
     }
     const fled = Math.max(...path.map((p) => Math.hypot(p[0]! - bird![0]!, p[2]! - bird![2]!)));
-    check(fled > 3, `the chickadee flits off (${fled.toFixed(1)} m)`);
+    check(fled < 1.5, `the guiding chickadee holds its perch (${fled.toFixed(1)} m)`);
     await page.waitForTimeout(4500);
     const back = (await page.evaluate(() => window.__sage!.state().chickadee))!;
     const near = Math.hypot(back[0]! - sage[0]!, back[2]! - sage[2]!);

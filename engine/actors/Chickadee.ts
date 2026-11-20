@@ -122,9 +122,12 @@ export class Chickadee {
     this.mode = { kind: 'flying', from: from.clone(), to: to.clone(), t: 0, seconds };
   }
 
-  /** an orb landed at `at`: if it was near and perched, it flits away, waits, and comes back; true if it went */
+  /**
+   * an orb landed at `at`: if it was near and perched, it flits away, waits, and comes back; true if it went. While it
+   * is leading her somewhere it holds its perch: a guide that flees every orb is no guide.
+   */
   startle(at: THREE.Vector3): boolean {
-    if (!this.root.visible || this.pinned || this.leaving || this.mode.kind !== 'perched') return false;
+    if (!this.root.visible || this.pinned || this.leaving || this.target !== null || this.mode.kind !== 'perched') return false;
     const here = this.root.position;
     const dx = here.x - at.x;
     const dz = here.z - at.z;
