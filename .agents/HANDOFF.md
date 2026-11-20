@@ -1,7 +1,34 @@
 # Handoff
 
-**Last updated:** 2026-11-19 late (paused at the usage limit with four helpers mid-work; see the first section).
+**Last updated:** 2026-11-19 night (all helpers merged and pushed; see the first section).
 **State:** branch `feat/p10-valley-map` at 8d7ac9f; pushed up to db83808 only, so the work below is local. Production is still the older build. `pnpm check` passes (191 tests, 1 skipped). Helper D's full `pnpm playthrough` passed, from the bookstore through to the end of free roam, on the final combined code. Port 3100 may be held by Docker; helpers used 3121 to 3126.
+
+## 2026-11-19 night: third wave merged (read this first)
+
+Branch `feat/p10-valley-map` at 0e1d287, **pushed**; it is pull request 8 into `main`. Merging that pull request is a production deploy, so it needs the author's yes. `pnpm check` passes (216 tests).
+
+Merged since the pause:
+- **K, characters and controls:** orb reticle with aim assist (`pickAimTarget`, 15°/22 m), a stronger Listen dim, the ledge guidance, the deer at real scale with a coat, the keeper card graded and shown only in his chapter and at dawn, the dress readable at night with a lantern fill (`sageFill`).
+- **I, camera:** foliage fades near the lens (`viewClearance.ts`), free roam starts on the bank below the falls (`WANDER_ENTRY`), the transformation is lit and circled, the release has its own camera, and the camera glances at the animal on a wrong voice.
+- **H, perf:** objects past a distance are hidden (`reach.ts`), the hair bloom and chickadee meshes are merged, small parts cast no shadows. The low tier is inside budget except free roam at the meadow (500k triangles after J, limit 500k).
+- **L, Granny:** she now reads as a woman of light (outline-weighted lights, raised hand, bloom at her chest), at `DAWN_SPIRIT` beside the plunge pool, with `SHOT_CLEAR` fading foliage during the shot.
+- **J, ground:** the creek's width varies, with wet banks, cobbles, boulders and white water; a plunge pool; irregular stepping stones; leaf cover, ferns and rhododendron in the grove; night ground no longer reads as snow.
+
+**Not verified on the combined tip:** no full `pnpm playthrough` has run on 0e1d287. Each helper's ran on its own base (the last was on c32c297 plus J's first fix). Run one before anything else.
+
+**Open, ranked:**
+1. A playthrough on 0e1d287.
+2. Low-tier free roam at the meadow: 500k triangles, at the limit. Cheapest cuts: the word-stones' 10 shadow draws and the guardian pieces casting shadows.
+3. Possibly slower high tier, uncapped: 12–15 ms against 6–10 ms earlier. Suspect `sageFill` evaluated at zero intensity. Needs an A/B in the same browser.
+4. The plunge pool reads as a dark slab: rocks at its rim.
+5. Granny's bowed head reads as a crown.
+6. The keeper is still a flat card.
+7. A thicket behind Sage can still pull the camera into her hair.
+8. The keeper chapter's opening frames on a trunk.
+
+Not tested: Safari (the author chose to skip the WebKit install; play the preview in Safari once by hand). The harness never uses the author's Chrome.
+
+Still the author's: Granny's dawn words and the hidden memory (placeholders on screen); wording to teach Q and click (a reticle now shows); names for the orb and levitation; the two weak riddles; the draft lines; whether "Songwater Creek" and "Laurel Cove" are canon; the den on a ledge, not a cave.
 
 ## 2026-11-19 late: paused at the usage limit (resume here)
 
