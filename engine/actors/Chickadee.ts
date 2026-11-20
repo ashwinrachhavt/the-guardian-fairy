@@ -4,6 +4,7 @@
  * stays near her. Built from primitives: grey back, black cap and bib, white cheeks, buff flanks.
  */
 import * as THREE from 'three/webgpu';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const LEAD_METRES = 7;
 const HOP_WHEN_WITHIN = 3.6;
@@ -15,33 +16,40 @@ const STARTLE = { reach: 5, flee: 5.5, seconds: 2.4 };
 type Mode = { kind: 'perched' } | { kind: 'flying'; from: THREE.Vector3; to: THREE.Vector3; t: number; seconds: number };
 
 function buildBird(): { root: THREE.Group; wings: THREE.Mesh[] } {
-  const mat = (color: number) => new THREE.MeshStandardNodeMaterial({ color, roughness: 0.85 });
   const root = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), mat(0x8d9096));
-  body.scale.set(1, 0.95, 1.35);
-  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.031, 12, 10), mat(0xe9dcc6));
-  belly.position.set(0, -0.008, 0.004);
-  belly.scale.set(1, 0.9, 1.3);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.024, 12, 10), mat(0xf2f0ea));
-  head.position.set(0, 0.03, 0.035);
-  const cap = new THREE.Mesh(new THREE.SphereGeometry(0.0245, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), mat(0x15161a));
-  cap.position.copy(head.position);
-  const bib = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), mat(0x15161a));
-  bib.position.set(0, 0.014, 0.05);
-  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.005, 0.014, 6), mat(0x1c1c1c));
-  beak.rotation.x = Math.PI / 2;
-  beak.position.set(0, 0.03, 0.062);
-  const tail = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.004, 0.06), mat(0x5d6068));
-  tail.position.set(0, 0.006, -0.07);
-  tail.rotation.x = -0.25;
+  // the body's pieces never move against each other: one mesh coloured per piece, so the bird is three draws, not nine
+  const piece = (geometry: THREE.BufferGeometry, color: number, at: [number, number, number], scale: [number, number, number] = [1, 1, 1], rotateX = 0) => {
+    const g = geometry.toNonIndexed();
+    g.deleteAttribute('uv');
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(...at), new THREE.Quaternion().setFromEuler(new THREE.Euler(rotateX, 0, 0)), new THREE.Vector3(...scale)));
+    const c = new THREE.Color(color);
+    const colors = new Float32Array(g.attributes.position!.count * 3);
+    for (let i = 0; i < colors.length; i += 3) colors.set([c.r, c.g, c.b], i);
+    g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    return g;
+  };
+  const headAt: [number, number, number] = [0, 0.03, 0.035];
+  const body = new THREE.Mesh(
+    mergeGeometries([
+      piece(new THREE.SphereGeometry(0.035, 12, 10), 0x8d9096, [0, 0, 0], [1, 0.95, 1.35]),
+      piece(new THREE.SphereGeometry(0.031, 12, 10), 0xe9dcc6, [0, -0.008, 0.004], [1, 0.9, 1.3]),
+      piece(new THREE.SphereGeometry(0.024, 12, 10), 0xf2f0ea, headAt),
+      piece(new THREE.SphereGeometry(0.0245, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), 0x15161a, headAt),
+      piece(new THREE.SphereGeometry(0.014, 8, 8), 0x15161a, [0, 0.014, 0.05]),
+      piece(new THREE.ConeGeometry(0.005, 0.014, 6), 0x1c1c1c, [0, 0.03, 0.062], [1, 1, 1], Math.PI / 2),
+      piece(new THREE.BoxGeometry(0.018, 0.004, 0.06), 0x5d6068, [0, 0.006, -0.07], [1, 1, 1], -0.25),
+    ]),
+    new THREE.MeshStandardNodeMaterial({ vertexColors: true, roughness: 0.85 }),
+  );
+  const wingMaterial = new THREE.MeshStandardNodeMaterial({ color: 0x6c7078, roughness: 0.85 });
   const wing = (side: number) => {
-    const w = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.004, 0.045), mat(0x6c7078));
+    const w = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.004, 0.045), wingMaterial);
     w.geometry.translate(0.025 * side, 0, 0);
     w.position.set(0.02 * side, 0.012, 0);
     return w;
   };
   const wings = [wing(-1), wing(1)];
-  root.add(body, belly, head, cap, bib, beak, tail, ...wings);
+  root.add(body, ...wings);
   root.traverse((o) => {
     (o as THREE.Mesh).castShadow = true;
   });
