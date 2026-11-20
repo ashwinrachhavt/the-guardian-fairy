@@ -30,6 +30,7 @@ import { Words } from './fx/Words';
 import { Markers } from './fx/Markers';
 import { WordStones } from './fx/WordStones';
 import { GroveObjects, type GroveObjectKind } from './fx/GroveObjects';
+import { Finds } from './fx/Finds';
 import { buildHairBloom } from './fx/HairBloom';
 import { Chickadee } from './actors/Chickadee';
 import { Animals } from './actors/Animals';
@@ -39,9 +40,10 @@ import { Powers } from './powers/Powers';
 import type { OrbProbe } from './powers/EmberOrbs';
 import { buildBookstore } from './interiors/Bookstore';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
-import type { EngineApi, OrbHit, WordStonesLaid, Zone } from '@/game/EngineApi';
+import type { EngineApi, LaidFind, OrbHit, WordStonesLaid, Zone } from '@/game/EngineApi';
 import type { Power } from '@/game/story/state';
 import { loadSettings } from '@/game/settings';
+import { perchRocks } from '@/game/wanderFinds';
 
 export type GameStatus =
   | { kind: 'loading'; step: string }
@@ -137,6 +139,8 @@ export type DebugApi = {
   castOrb(): boolean;
   /** what the last orb landed on */
   lastOrbHit(): OrbHit | null;
+  /** free roam: the hidden things still lying in the valley, where they came to rest */
+  finds(): { id: string; x: number; y: number; z: number }[];
 };
 
 declare global {
@@ -185,7 +189,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const world = new WorldState();
   world.setLook(params.look);
   const [valley, character, clipInfo] = await Promise.all([
-    buildValley(assets, knobs, world),
+    buildValley(assets, knobs, world, perchRocks()),
     assets.loadGLTF('/assets/character/sage.glb'),
     fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);
@@ -303,6 +307,9 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const wordStones = new WordStones();
   let wordStonesLaid: WordStonesLaid | null = null;
   const groveObjects = new GroveObjects(world);
+  /** free roam's hidden mushrooms and stones, and the ring and cairn they answer with (DECISIONS E23) */
+  const finds = new Finds(world);
+  let findsLaid: LaidFind[] = [];
   /** where each of the grove's answers lies on the ground, and the one in her hand */
   const groveRest = new Map<GroveObjectKind, { x: number; y: number; z: number }>();
   let groveHeld: GroveObjectKind | null = null;
@@ -361,7 +368,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
+  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, den.group, lantern, tracks, granny, spirit.group, beacon);
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
   const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
@@ -468,7 +475,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let interacted: (id: string) => void = () => {};
   const updateZones = () => {
     const { x, z } = player.position;
-    const now = new Set(zones.filter((zone) => Math.hypot(x - zone.x, z - zone.z) < zone.radius).map((zone) => zone.id));
+    const now = new Set(zones.filter((zone) => Math.hypot(x - zone.x, z - zone.z) < zone.radius && (zone.y === undefined || Math.abs(player.position.y - zone.y) < 1.3)).map((zone) => zone.id));
     for (const id of now) if (!inside.has(id)) zoneEntered(id);
     inside = now;
     const next = (controlEnabled && !shots.active && zones.find((zone) => zone.prompt && now.has(zone.id))) || null;
@@ -799,6 +806,12 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       chickadee.appear(player.position);
     },
     teleport: (spot) => void teleport(spot),
+    stand: (at, facing) => {
+      // camera forward is (sin y, 0, −cos y), so the yaw that faces a point is atan2(dx, −dz)
+      const yaw = Math.atan2(facing.x - at.x, -(facing.z - at.z));
+      player.place(at.x, at.z, yaw, ground);
+      rig.snapBehind(yaw);
+    },
     whereIsSage: () => (place === 'forest' ? { x: player.position.x, z: player.position.z, heading: player.heading } : null),
     regard: (target, seconds) => {
       const feet = player.position.clone();
@@ -889,6 +902,46 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     setPowers: (given) => powers.setStory(given),
     setLevitationCeiling: (metres) => powers.setLevitationCeiling(metres),
     powerEarned: () => powers.earned(),
+    setFinds: (list) => {
+      const laid = list.map((f) => {
+        // a mushroom at the foot of a trunk, never inside it; a stone on whatever rock is under it (its high rock)
+        const free = colliders.resolve(f.x, f.z, f.kind === 'mushroom' ? 0.3 : 0.2);
+        const y = Math.max(valley.heightfield.heightAt(free.x, free.z), standables.topUnder(free.x, free.z, 0.08));
+        return { ...f, x: free.x, z: free.z, y };
+      });
+      finds.lay(laid);
+      findsLaid = laid;
+      return laid;
+    },
+    pickFind: (id) => {
+      const at = finds.where(id);
+      if (!at) return;
+      finds.pick(id);
+      const puff = at.clone().setY(at.y + 0.2);
+      motes.swirl(() => puff, 14, 1.8, 'rhodo');
+      motes.swirl(() => puff, 8, 1.8, 'ember');
+      ambience.power('found');
+    },
+    showFairyRing: async (at, radius, animate) => {
+      finds.showRing(at, radius, (x, z) => valley.heightfield.heightAt(x, z), animate, 5);
+      if (!animate) return;
+      ambience.power('ringOpens');
+      const centre = new THREE.Vector3(at.x, valley.heightfield.heightAt(at.x, at.z) + 0.6, at.z);
+      await tweens.wait(5.5);
+      motes.swirl(() => centre, 40, 4, 'rhodo');
+      motes.swirl(() => centre, 24, 4, 'ember');
+      await tweens.wait(3);
+    },
+    showCairn: async (at, animate) => {
+      finds.showCairn(at, valley.heightfield.heightAt(at.x, at.z), animate, 5);
+      if (!animate) return;
+      await tweens.wait(5.6);
+      ambience.power('cairnLit');
+      const top = new THREE.Vector3(at.x, valley.heightfield.heightAt(at.x, at.z) + 1.8, at.z);
+      motes.swirl(() => top, 30, 4.5, 'ember');
+      motes.swirl(() => top, 18, 4.5, 'rhodo');
+      await tweens.wait(3);
+    },
     listen: powers.traces,
     orbs: powers.orbs,
     setPaused: (paused) => {
@@ -1014,6 +1067,12 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     levitationWisp.update(dt, player.position, player.movementState === 'levitating' || player.movementState === 'gliding');
     wordStones.update(dt, handAt, player.heading);
     groveObjects.update(dt);
+    finds.update(dt);
+    for (const at of finds.arrivals('ring', dt)) motes.swirl(() => at, 5, 1.6, 'rhodo');
+    for (const at of finds.arrivals('cairn', dt)) {
+      ambience.power('stoneSet');
+      motes.swirl(() => at, 4, 1.2, 'ember');
+    }
     bookstore.update(dt, { x: handAt.x, y: handAt.y, z: handAt.z, heading: player.heading });
     rig.update(dt, intent, player.position, player.speed, player.headingAsYaw);
     lighting.follow(player.position);
@@ -1139,6 +1198,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       traces: () => powers.traces.list(),
       castOrb: () => powers.cast(engine.elapsed),
       lastOrbHit: () => powers.orbs.lastHit,
+      finds: () => findsLaid.filter((f) => finds.where(f.id)).map(({ id, x, y, z }) => ({ id, x, y, z })),
     };
   }
 
@@ -1155,6 +1215,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     api,
     dispose() {
       groveObjects.dispose();
+      finds.dispose();
       input.dispose();
       ambience.dispose();
       assets.dispose();

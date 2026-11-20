@@ -33,7 +33,12 @@ export type ShopTarget = { kind: 'cart' } | { kind: 'gap'; book: number } | { ki
 export type HealSite = 'river' | 'grove' | 'meadow' | 'valley' | `page${0 | 1 | 2 | 3 | 4}`;
 export type OutfitName = 'forest' | 'bookstore' | 'fairy';
 export type AnimalName = 'deer' | 'frog' | 'raven' | 'hummingbird';
-export type Zone = { id: string; x: number; z: number; radius: number; prompt?: string };
+/** `y`: only counts with her feet within a little of this height (a stone on a high rock is not reached from below it) */
+export type Zone = { id: string; x: number; z: number; radius: number; prompt?: string; y?: number };
+/** free roam's hidden things (DECISIONS E23) */
+export type FindPlace = { id: string; kind: 'mushroom' | 'stone'; x: number; z: number };
+/** where a find came to rest: out of any trunk, and on top of whatever rock is under it */
+export type LaidFind = FindPlace & { y: number };
 /**
  * The river's word-stones: where each lies on the bank with its word, the stepping stone each belongs on, and where
  * she stands on the bank to set one down.
@@ -168,6 +173,8 @@ export type EngineApi = {
    */
   openWay(toward: { x: number; z: number }, mistTo: number | null, seconds: number): Promise<void>;
   teleport(spot: string): void;
+  /** put Sage at a point in the valley, facing another, with the camera behind her (a fade should hide it) */
+  stand(at: { x: number; z: number }, facing: { x: number; z: number }): void;
   /** where Sage stands in the valley and the way she faces (model forward is (sin heading, 0, cos heading)); null indoors */
   whereIsSage(): { x: number; z: number; heading: number } | null;
   /**
@@ -181,6 +188,16 @@ export type EngineApi = {
   powerEarned(power: Power): void;
   /** how high levitation lifts her once it is hers (m): about 4, about 8 after dawn (DECISIONS E22) */
   setLevitationCeiling(metres: number): void;
+  /** free roam: lay the hidden things still to find; returns where each came to rest */
+  setFinds(finds: readonly FindPlace[]): LaidFind[];
+  /** she picks one up: it lifts away in a puff of petals and embers with a soft chime */
+  pickFind(id: string): void;
+  /**
+   * Free roam's answers, light and sound only: a fairy ring of mushrooms and blooms opens around a point, or a
+   * cairn of stones builds itself and glows. Animated, they resolve when finished; otherwise they are simply there.
+   */
+  showFairyRing(at: { x: number; z: number }, radius: number, animate: boolean): Promise<void>;
+  showCairn(at: { x: number; z: number }, animate: boolean): Promise<void>;
   readonly listen: ListenApi;
   readonly orbs: OrbApi;
   /** stop the world's clock and her controls (the pause screen) */

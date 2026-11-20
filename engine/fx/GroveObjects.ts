@@ -33,7 +33,7 @@ const smooth = (a: number, b: number, x: number) => {
  * A grid of `cols` × `rows` vertices filled by `fill(u, v)`, u across and v along, both 0..1. `wrap` joins the last
  * column to the first, so tubes and solids of revolution have no seam in their shading.
  */
-function sheet(cols: number, rows: number, wrap: boolean, fill: Fill): THREE.BufferGeometry {
+export function sheet(cols: number, rows: number, wrap: boolean, fill: Fill): THREE.BufferGeometry {
   const positions = new Float32Array(cols * rows * 3);
   const colors = new Float32Array(cols * rows * 3);
   const rough = new Float32Array(cols * rows);
@@ -77,7 +77,7 @@ const Y = new THREE.Vector3(0, 1, 0);
 const Z = new THREE.Vector3(0, 0, 1);
 
 /** a round stalk along a path: stems, shafts, stamens */
-function stalk(path: (t: number, out: THREE.Vector3) => void, radius: (t: number) => number, paint: (t: number, out: THREE.Color) => void, rough: number, rings: number, sides = 7): THREE.BufferGeometry {
+export function stalk(path: (t: number, out: THREE.Vector3) => void, radius: (t: number) => number, paint: (t: number, out: THREE.Color) => void, rough: number, rings: number, sides = 7): THREE.BufferGeometry {
   return sheet(sides, rings, true, (u, v, out) => {
     path(Math.min(1, v + 0.01), ahead);
     path(Math.max(0, v - 0.01), out.p);
@@ -93,7 +93,7 @@ function stalk(path: (t: number, out: THREE.Vector3) => void, radius: (t: number
 }
 
 /** a solid of revolution about +Y whose surface is given in (angle, 0..1 along the profile) */
-function revolved(cols: number, rows: number, surface: (angle: number, v: number, out: { r: number; y: number }) => void, paint: (angle: number, v: number, out: Vert) => void): THREE.BufferGeometry {
+export function revolved(cols: number, rows: number, surface: (angle: number, v: number, out: { r: number; y: number }) => void, paint: (angle: number, v: number, out: Vert) => void): THREE.BufferGeometry {
   const at = { r: 0, y: 0 };
   return sheet(cols, rows, true, (u, v, out) => {
     const angle = u * TAU;
@@ -103,7 +103,7 @@ function revolved(cols: number, rows: number, surface: (angle: number, v: number
   });
 }
 
-function join(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+export function join(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const out = mergeGeometries(parts);
   parts.forEach((p) => p.dispose());
   if (!out) throw new Error('grove object parts have mismatched attributes');
@@ -111,13 +111,13 @@ function join(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
 }
 
 /** settle a finished shape on the ground: its lowest point at y = 0, centred over the origin */
-function settle(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+export function settle(geo: THREE.BufferGeometry): THREE.BufferGeometry {
   geo.computeBoundingBox();
   const box = geo.boundingBox!; // computed on the line above
   return geo.translate(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2);
 }
 
-const turned = (geo: THREE.BufferGeometry, x: number, y: number, z: number, at?: THREE.Vector3) => {
+export const turned = (geo: THREE.BufferGeometry, x: number, y: number, z: number, at?: THREE.Vector3) => {
   geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(x, y, z, 'YXZ')));
   return at ? geo.translate(at.x, at.y, at.z) : geo;
 };

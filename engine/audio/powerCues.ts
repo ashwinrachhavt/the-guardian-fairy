@@ -4,7 +4,7 @@
  */
 import type { ShopPart } from './shopCues';
 
-export type PowerCue = 'listenIn' | 'cast' | 'glass' | 'water' | 'land' | 'earned';
+export type PowerCue = 'listenIn' | 'cast' | 'glass' | 'water' | 'land' | 'earned' | 'found' | 'stoneSet' | 'ringOpens' | 'cairnLit';
 
 /** a struck bell: a fundamental with two quiet inharmonic partials, ringing out */
 const bell = (at: number, hz: number, seconds: number, level: number): ShopPart[] => [
@@ -38,4 +38,29 @@ export const POWER_CUES: Record<PowerCue, ShopPart[]> = {
   ],
   // a gift from the forest: three bells rising, the first two the chickadee's whole tone turned upward
   earned: [...bell(0, 1175, 2.2, 0.035), ...bell(0.28, 1319, 2.2, 0.032), ...bell(0.62, 1760, 2.8, 0.035)],
+  // free roam (DECISIONS E23): a find is two small bells, the second a fourth above, like something remembered
+  found: [...bell(0, 1568, 1.3, 0.03), ...bell(0.13, 2093, 1.6, 0.026)],
+  // a cairn stone settling on the one below: a dry knock with a little ring in it
+  stoneSet: [
+    { kind: 'noise', at: 0, seconds: 0.09, filter: 'bandpass', hz: 1400, toHz: 900, q: 1.4, level: 0.05 },
+    { kind: 'tone', at: 0, seconds: 0.35, wave: 'sine', hz: 523, toHz: 520, level: 0.018 },
+  ],
+  // the fairy ring opening: bells rising around the circle, ending on the chickadee's whole tone turned upward
+  ringOpens: [
+    ...bell(0, 1047, 2.4, 0.026),
+    ...bell(0.45, 1175, 2.4, 0.026),
+    ...bell(0.9, 1319, 2.4, 0.028),
+    ...bell(1.35, 1568, 2.6, 0.028),
+    ...bell(1.8, 1760, 3.2, 0.03),
+    ...bell(2.4, 1976, 3.4, 0.026),
+    ...bell(2.6, 2093, 4.2, 0.03),
+  ],
+  // the cairn lit from within: a low warm chord that swells and rings out long
+  cairnLit: [
+    { kind: 'tone', at: 0, seconds: 4.5, wave: 'sine', hz: 196, toHz: 196, level: 0.03 },
+    { kind: 'tone', at: 0.2, seconds: 4.3, wave: 'sine', hz: 294, toHz: 294, level: 0.022 },
+    { kind: 'tone', at: 0.4, seconds: 4.1, wave: 'sine', hz: 392, toHz: 392, level: 0.02 },
+    ...bell(0.6, 784, 3.6, 0.03),
+    ...bell(1.1, 1175, 3.2, 0.022),
+  ],
 };
