@@ -13,6 +13,8 @@ import { attachToBone, findBone, type HeadFrame } from './appearance';
 const UP = new THREE.Vector3(0, 1, 0);
 const CLOTH = [0x6a7838, 0x7e8a4c, 0x735a3e, 0x8e7450, 0xc9bd98, 0xbcb08c, 0x58682f].map((hex) => new THREE.Color(hex));
 const ALL_TONES = [0, 1, 2, 3, 4, 5, 6] as const;
+/** how much brighter the cloth is drawn than its swatches */
+const CLOTH_LIFT = 1.3;
 /** cream gauze underneath, bark and olive over it, moss outermost */
 const UNDER = [4, 5, 4, 3] as const;
 const MIDDLE = [1, 2, 3, 1] as const;
@@ -77,7 +79,8 @@ export function addGuardianClothes(model: THREE.Object3D, frame: HeadFrame, seed
   const cloth = new THREE.MeshStandardNodeMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 1 });
   // an open weave and uneven dye, so the layers read as worn gauze and not flat card
   const weave = mx_noise_float(positionLocal.mul(vec3(420, 60, 420))).mul(0.1).add(mx_noise_float(positionLocal.mul(14)).mul(0.16)).add(0.96);
-  cloth.colorNode = vertexColor().rgb.mul(weave);
+  // lifted a little above the swatch values: under night light the moss and bark layers sank to black (critic 2026-11-21)
+  cloth.colorNode = vertexColor().rgb.mul(weave).mul(CLOTH_LIFT);
   const { right, forward } = frame;
   const around = (a: number) => new THREE.Vector3().addScaledVector(right, Math.cos(a)).addScaledVector(forward, Math.sin(a));
   const pieces: THREE.Object3D[] = [];

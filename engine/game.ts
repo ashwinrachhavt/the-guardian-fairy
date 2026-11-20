@@ -378,6 +378,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     })
     .catch(() => {});
   const lantern = new THREE.PointLight(0xf2c46d, 0, 15);
+  /** a soft warm fill on her from the camera's side while the lantern is lit, so the guardian's dress never reads as a black cloak at night */
+  const sageFill = new THREE.PointLight(0xffe4bd, 0, 3.6, 2);
   let lanternOn = false;
   let lanternTarget: { x: number; z: number } | null = null;
   let firefliesOn = false;
@@ -412,7 +414,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, voiceWisps.group, orbGlow, den.group, lantern, tracks, granny, spirit.group, beacon);
+  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, voiceWisps.group, orbGlow, den.group, lantern, tracks, granny, spirit.group, beacon, sageFill);
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
   const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
@@ -1073,6 +1075,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     markers.update(dt);
     chickadee.update(dt, player.position);
     animals.update(dt);
+    den.night.value += ((tod === 'night' ? 1 : 0) - den.night.value) * (1 - Math.exp(-dt * 0.5));
     den.update(dt, engine.camera.position);
     // lantern: warm light at her side, brighter as she nears the next sign
     const near = lanternTarget ? Math.max(0, 1 - Math.hypot(player.position.x - lanternTarget.x, player.position.z - lanternTarget.z) / 14) : 0;
@@ -1100,6 +1103,9 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     lantern.intensity += (wantLantern - lantern.intensity) * (1 - Math.exp(-dt * 4));
     // held low and a step ahead, so it lights the ground and not her hair
     lantern.position.set(player.position.x + Math.sin(player.heading) * 0.7, player.position.y + 0.65, player.position.z + Math.cos(player.heading) * 0.7);
+    // between her and the lens, at her chest: it lights what the camera sees of her and little else
+    sageFill.intensity = lanternOn ? Math.min(lantern.intensity, 3) * 0.55 : 0;
+    sageFill.position.set(player.position.x + (engine.camera.position.x - player.position.x) * 0.45, player.position.y + 1.15, player.position.z + (engine.camera.position.z - player.position.z) * 0.45);
     fireflyClock -= dt;
     if (firefliesOn && fireflyClock <= 0) {
       fireflyClock = 1.2;
