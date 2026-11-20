@@ -7,6 +7,7 @@ import { tallyLine, WANDER_TEXT } from '@/content/wander';
 import type { EngineApi, LaidFind, Zone } from './EngineApi';
 import { CAIRN, FAIRY_RING_RADIUS, findId, MUSHROOMS, parseFindId, SITTING_ROCK, STONES } from './wanderFinds';
 import { FIND_COUNT, type FindKind, type StoryEvent, type StoryState } from './story/state';
+import { creekX } from '@/engine/world/valley/layout';
 
 export type WanderHost = {
   api: EngineApi;
@@ -22,6 +23,12 @@ const REACH = 1.7;
 /** where she stands to watch each answer, what she faces (beside it, so she does not hide it), and for how long */
 const RING_VIEW = { stand: { x: SITTING_ROCK.x + 6.5, z: SITTING_ROCK.z + 4 }, facing: { x: SITTING_ROCK.x + 1.2, z: SITTING_ROCK.z + 1.8 }, seconds: 9 };
 const CAIRN_VIEW = { stand: { x: CAIRN.x - 0.2, z: CAIRN.z + 4.2 }, facing: { x: CAIRN.x - 1.3, z: CAIRN.z }, seconds: 9 };
+
+/**
+ * Where free roam begins: on the open bank below the falls, facing down the creek, so the first frame is the whole
+ * healed valley in morning light and not whatever bush the ending left her beside.
+ */
+export const WANDER_ENTRY = { stand: { x: creekX(-126) + 3, z: -126 }, facing: { x: creekX(-96) + 3, z: -96 } } as const;
 
 export const foundOf = (state: StoryState, kind: FindKind) => (kind === 'mushroom' ? state.wander.mushrooms : state.wander.stones);
 
