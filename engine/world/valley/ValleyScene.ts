@@ -120,11 +120,12 @@ function meadowWeight(x: number, z: number): number {
   return 1 - THREE.MathUtils.smoothstep(Math.hypot(x - m.x, z - m.z) + wander, m.radius * 0.85, m.radius * 1.3);
 }
 
-export async function buildValley(assets: Assets, knobs: Knobs, world: WorldState): Promise<Valley> {
+/** `extras`: authored placements laid over the scatter, the same on every tier (free roam's high rocks) */
+export async function buildValley(assets: Assets, knobs: Knobs, world: WorldState, extras: readonly Placement[] = []): Promise<Valley> {
   const group = new THREE.Group();
   group.name = 'valley';
   const heightfield = buildValleyHeightfield();
-  const placements = scatterValley(knobs.density);
+  const placements = [...scatterValley(knobs.density), ...extras];
   // the ground map must be painted before any ground material samples it
   paintGroundMap(buildCanopy(placements), meadowWeight);
   const creek = buildCreek(heightfield, world);
