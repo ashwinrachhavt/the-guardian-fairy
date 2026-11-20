@@ -28,6 +28,8 @@ export type StoryUi = {
   /** resolves with what she wrote, or null if she closed the journal without offering */
   openJournal(site: ForestSite): Promise<JournalEntry | null>;
   say(text: string, seconds: number): void;
+  /** take a line said earlier off the screen, if it is the one still showing */
+  unsay(text: string): void;
   /** the one line at the top that says what to do next; null hides it */
   setObjective(text: string | null): void;
   /** shows one of Granny's pages (0..4); `found` is how many she has now; resolves when she puts it away */
@@ -162,6 +164,7 @@ export class Director {
       state: () => this.state,
       dispatch: (event) => this.dispatch(event),
       say: (text, seconds) => ui.say(text, seconds),
+      unsay: (text) => ui.unsay(text),
       setObjective: (text) => ui.setObjective(text),
       release: () => this.releaseHoard(),
     });

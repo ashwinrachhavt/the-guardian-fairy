@@ -7,7 +7,7 @@
  * starts fresh on a reload; the story keeps only what counts (CLUE_FOUND, the den beats).
  */
 import { OBJECTIVES } from '@/content/objectives';
-import { CLUES, DEN, DEN_LEDGE } from '@/engine/world/valley/layout';
+import { CLUES, DEN, DEN_LEDGE, denLedgeDistance } from '@/engine/world/valley/layout';
 import type { EngineApi, OrbHit, Zone } from './EngineApi';
 import { HintClock, hintAtLeast, type HintStage } from './hints';
 import { CLUE_COUNT, type StoryEvent, type StoryState } from './story/state';
@@ -46,6 +46,20 @@ export function cluesLitBy(point: { x: number; z: number }, from: number): numbe
   return DARK_CLUES.filter((i) => i >= from && Math.hypot(point.x - CLUES[i]!.x, point.z - CLUES[i]!.z) <= LIGHT_REACH);
 }
 
+/** within this far outside the ledge's edge she stands at its foot, where the guidance tells her to rise (m) */
+export const LEDGE_FOOT_REACH = 4.5;
+/** she has to walk this far from the ledge before its hint is told again (m) */
+const LEDGE_FOOT_AWAY = 10;
+
+/** she stands on the ground at the foot of the ledge, not on it */
+export const atLedgeFoot = (x: number, z: number) => {
+  const d = denLedgeDistance(x, z);
+  return d > 0 && d <= LEDGE_FOOT_REACH;
+};
+
+/** the dark-stretch line still applies: she is inside the stretch around that sign and it is still unlit */
+export const inDarkStretch = (distance: number, visible: boolean) => distance < DARK_RADIUS && !visible;
+
 /** the jars are open enough that the rest let go */
 export const jarsDone = (opened: number) => opened >= JARS_TO_OPEN;
 
@@ -63,6 +77,8 @@ export type KeeperMission = {
   state(): StoryState;
   dispatch(event: StoryEvent): boolean;
   say(text: string, seconds: number): void;
+  /** take a line said earlier off the screen, if it is still showing */
+  unsay(text: string): void;
   setObjective(text: string | null): void;
   /** enough jars are open: the rest let go (the Director's release beat) */
   release(): Promise<void>;
@@ -80,6 +96,10 @@ export class KeeperTrail {
   private listened = false;
   private nudged = false;
   private toldDark = new Set<number>();
+  /** the dark sign whose line is on screen now, so it goes when she leaves that stretch */
+  private darkShowing: number | null = null;
+  /** the ledge's hint has been told on this approach to its foot */
+  private toldLedge = false;
   private opened = 0;
   private releasing = false;
   private generation = 0;
@@ -107,7 +127,6 @@ export class KeeperTrail {
     api.setFireflies(true);
     api.setGuide(null);
     api.setHoardLit(true);
-    api.setDarkPlaces(darkPlaces());
     this.show();
     void this.watch(++this.generation);
   }
@@ -125,6 +144,8 @@ export class KeeperTrail {
     const phase = this.phase;
     const { clues } = state();
     this.showTracks();
+    // the dark stretches matter only while she follows the trail (and so do the orb's pulls toward them)
+    api.setDarkPlaces(phase === 'tracking' ? darkPlaces() : []);
     if (phase === 'tracking') {
       api.setZones([DEN_APPROACH]);
       api.setLanternTarget(CLUES[clues]!);
@@ -216,6 +237,7 @@ export class KeeperTrail {
       await this.mission.api.wait(TICK);
       this.clock += TICK;
       if (this.phase === 'tracking') this.followTrail();
+      if (this.phase === 'tracking' || this.phase === 'ledge') this.guideAtLedge();
       const stage = this.hints.tick(TICK);
       if (stage) this.help(stage);
     }
@@ -233,10 +255,14 @@ export class KeeperTrail {
     // a lit stretch goes dark again: its sign hides until it is lit once more
     if (this.visibleAhead().join() !== this.shownAhead) this.showTracks();
     const distance = Math.hypot(where.x - at.x, where.z - at.z);
-    if (DARK_CLUES.includes(clue) && distance < DARK_RADIUS && !clueVisible(clue, this.litUntil.get(clue) ?? 0, this.clock, this.hints.stage) && !this.toldDark.has(clue)) {
+    const dark = DARK_CLUES.includes(clue) && inDarkStretch(distance, clueVisible(clue, this.litUntil.get(clue) ?? 0, this.clock, this.hints.stage));
+    if (dark && !this.toldDark.has(clue)) {
       this.toldDark.add(clue);
+      this.darkShowing = clue;
       this.mission.say(OBJECTIVES.darkStretch, 7);
     }
+    // out of the stretch, or lit: the line no longer applies
+    if (!dark && this.darkShowing !== null) this.clearDarkLine();
     if (!this.nudged && !this.listened && this.hints.seconds >= LISTEN_NUDGE_SECONDS) {
       this.nudged = true;
       this.mission.setObjective(OBJECTIVES.listenForTrail);
@@ -248,6 +274,26 @@ export class KeeperTrail {
     api.playVoice('deer');
     this.progress();
     this.show();
+  }
+
+  private clearDarkLine() {
+    this.darkShowing = null;
+    this.mission.unsay(OBJECTIVES.darkStretch);
+  }
+
+  /** at the foot of the ledge the guidance says one thing: rise */
+  private guideAtLedge() {
+    const where = this.mission.api.whereIsSage();
+    if (!where) return;
+    if (!atLedgeFoot(where.x, where.z)) {
+      if (denLedgeDistance(where.x, where.z) > LEDGE_FOOT_AWAY) this.toldLedge = false;
+      return;
+    }
+    if (this.toldLedge) return;
+    this.toldLedge = true;
+    if (this.darkShowing !== null) this.clearDarkLine();
+    this.mission.setObjective(OBJECTIVES.toTheKeeper);
+    this.mission.say(OBJECTIVES.ledgeHint, 8);
   }
 
   /** where the help points now */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLUES, DEN, DEN_LEDGE, denLedgeDistance, valleyHeight } from '@/engine/world/valley/layout';
-import { clueFound, clueVisible, cluesLitBy, DARK_CLUES, DEN_APPROACH, DEN_ZONE, FOUND_REACH, JARS_TO_OPEN, jarsDone, LIGHT_REACH } from '@/game/keeperTrail';
+import { atLedgeFoot, clueFound, clueVisible, cluesLitBy, DARK_CLUES, DARK_RADIUS, inDarkStretch, LEDGE_FOOT_REACH, DEN_APPROACH, DEN_ZONE, FOUND_REACH, JARS_TO_OPEN, jarsDone, LIGHT_REACH } from '@/game/keeperTrail';
 import { MOVEMENT } from '@/engine/player/Player';
 import { VERTICAL } from '@/engine/player/movement';
 
@@ -62,5 +62,27 @@ describe("the keeper's ledge", () => {
 
   it('leaves every sign of the trail on the ground below', () => {
     for (const c of CLUES) expect(denLedgeDistance(c.x, c.z)).toBeGreaterThan(2);
+  });
+});
+
+describe('guidance by the ledge', () => {
+  const front = (out: number) => {
+    let z = DEN_LEDGE.z;
+    while (denLedgeDistance(DEN_LEDGE.x, z) < out) z += 0.05;
+    return { x: DEN_LEDGE.x, z };
+  };
+
+  it('knows the foot of the ledge from the top of it and from the trail further down', () => {
+    expect(atLedgeFoot(DEN.x, DEN.z)).toBe(false);
+    const foot = front(1.5);
+    expect(atLedgeFoot(foot.x, foot.z)).toBe(true);
+    const away = front(LEDGE_FOOT_REACH + 2);
+    expect(atLedgeFoot(away.x, away.z)).toBe(false);
+  });
+
+  it('keeps the dark-stretch line only while she is in the stretch and it is unlit', () => {
+    expect(inDarkStretch(DARK_RADIUS - 1, false)).toBe(true);
+    expect(inDarkStretch(DARK_RADIUS - 1, true)).toBe(false);
+    expect(inDarkStretch(DARK_RADIUS + 1, false)).toBe(false);
   });
 });

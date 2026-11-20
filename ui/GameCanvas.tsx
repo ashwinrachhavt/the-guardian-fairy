@@ -165,6 +165,7 @@ export function GameCanvas() {
                   window.clearTimeout(lineTimer);
                   lineTimer = window.setTimeout(() => setLine(null), seconds * 1000);
                 },
+                unsay: (text) => setLine((line) => (line?.text === text ? null : line)),
               },
               browserServices(store, query.get('ai') !== 'off'),
             );
