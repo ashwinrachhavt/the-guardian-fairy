@@ -10,6 +10,8 @@ export const SUNLIGHT = {
   leafGlow: uniform(0.1),
   /** the share of sun or moon that reaches the floor through a canopy's shadow: a real crown is never a solid lid */
   canopyLeak: uniform(0.06),
+  /** 0..1: the night's hold on the forest floor (LightPreset.moonFloor) */
+  moonFloor: uniform(0),
 };
 
 /** objects on this layer are drawn into the shadow map and never into the picture (cheap stand-ins that cast) */

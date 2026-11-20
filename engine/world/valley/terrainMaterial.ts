@@ -10,6 +10,7 @@ import { attribute, mix, mx_noise_float, normalMap, positionWorld, texture, vec2
 import type { Assets } from '../../core/assets';
 import type { Vec3Node } from '../../core/tsl';
 import { hollowed } from '../../veg/materials';
+import { SUNLIGHT } from '../../sky/sunlight';
 import type { WorldState } from '../WorldState';
 import { groundAt, underCanopy } from './groundMap';
 
@@ -37,9 +38,16 @@ export async function buildTerrainMaterial(assets: Assets, world: WorldState): P
   // a path worn by feet has a ragged edge: fine noise moves the line a hand's width either way
   const ragged = mx_noise_float(vec3(x.mul(1.3), z.mul(1.3), 2)).mul(0.14);
   const trail = smoothstep(0.3, 0.62, ground.r.add(ragged));
-  const wet = ground.g.mul(trail.oneMinus());
+  // the bank is mud for a few steps up from the water, and wet and dark over the last of them; the line wanders
+  const damp = ground.g.add(ragged.mul(1.4));
+  const wet = smoothstep(0.08, 0.5, damp).mul(trail.oneMinus());
+  const soaked = smoothstep(0.55, 0.9, damp).mul(trail.oneMinus());
   const rock = attribute('rock', 'float').mul(trail.oneMinus());
   const sample = (i: number, kind: 'diff' | 'nor') => texture(maps[i]![kind], vec2(x, z).div(TILE_METRES[i]!));
+  // steep rock is laid from the side (the valley's walls face across it), so a slope is not one stretched smear
+  const side = vec2(z.add(x.mul(0.3)), positionWorld.y.mul(1.15)).div(TILE_METRES[3]);
+  const across = smoothstep(0.35, 0.6, attribute('rock', 'float'));
+  const rockSample = (kind: 'diff' | 'nor') => mix(sample(3, kind), texture(maps[3]![kind], side), across);
 
   // a second look at the same texture, turned 37° and 2.7× larger; noise picks between the two
   const turned = vec2(x.mul(0.8).add(z.mul(0.6)), z.mul(0.8).sub(x.mul(0.6)));
@@ -65,14 +73,21 @@ export async function buildTerrainMaterial(assets: Assets, world: WorldState): P
   // the meadow floor under the grass: sward, deeper and yellower in soft drifts, with the moss texture's grain
   const sward = mix(SWARD_DEEP, SWARD_SUNNY, swell).mul(grain);
   const floor = mix(forest, sward, ground.b);
-  const color = mix(mix(mix(floor, sample(1, 'diff').rgb.mul(vec3(0.92, 0.88, 0.8)), trail), sample(2, 'diff').rgb.mul(0.8), wet), sample(3, 'diff').rgb, rock);
+  // under the moon the path is packed earth, warm against the blue, and the floor sinks into the dark
+  const night = SUNLIGHT.moonFloor;
+  const path = sample(1, 'diff').rgb.mul(mix(vec3(0.92, 0.88, 0.8), vec3(0.62, 0.5, 0.38), night));
+  const mud = sample(2, 'diff').rgb.mul(mix(float(0.8), float(0.38), soaked));
+  const earth = mix(mix(mix(floor, path, trail), mud, wet), rockSample('diff').rgb, rock);
+  const color = earth.mul(night.mul(-0.38).add(1));
 
   const r = (i: number) => float(ROUGHNESS[i]!);
   const floorNormal = mix(sample(3, 'nor'), sample(0, 'nor'), littered);
   const material = new THREE.MeshStandardNodeMaterial();
   material.colorNode = hollowed(color as unknown as Vec3Node, world);
-  material.normalNode = normalMap(mix(mix(mix(floorNormal, sample(1, 'nor'), trail), sample(2, 'nor'), wet), sample(3, 'nor'), rock).rgb);
-  material.roughnessNode = mix(mix(mix(mix(r(3), r(0), littered), r(1), trail), r(2), wet), r(3), rock);
+  material.normalNode = normalMap(mix(mix(mix(floorNormal, sample(1, 'nor'), trail), sample(2, 'nor'), wet), rockSample('nor'), rock).rgb);
+  // wet mud by the water glistens a little; at night nothing on the floor catches the moon as a sheen
+  const rough = mix(mix(mix(mix(mix(r(3), r(0), littered), r(1), trail), r(2), wet), float(0.38), soaked), r(3), rock);
+  material.roughnessNode = mix(rough, float(1), night);
   underCanopy(material);
   return material;
 }

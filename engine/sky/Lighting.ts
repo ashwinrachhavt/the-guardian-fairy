@@ -76,6 +76,7 @@ export class Lighting {
         backdrop: k < 0.5 ? from.backdrop : b.backdrop,
         grade: { saturation: n(from.grade.saturation, b.grade.saturation), contrast: n(from.grade.contrast, b.grade.contrast), split: n(from.grade.split, b.grade.split) },
         sunGlow: n(from.sunGlow, b.sunGlow), leafGlow: n(from.leafGlow, b.leafGlow), canopyLeak: n(from.canopyLeak, b.canopyLeak), shadowBlur: n(from.shadowBlur, b.shadowBlur),
+        moonFloor: n(from.moonFloor, b.moonFloor),
       },
       renderer,
     );
@@ -106,6 +107,7 @@ export class Lighting {
     SUNLIGHT.color.value.setHex(p.sunColor);
     SUNLIGHT.leafGlow.value = p.leafGlow;
     SUNLIGHT.canopyLeak.value = p.canopyLeak;
+    SUNLIGHT.moonFloor.value = p.moonFloor;
     this.sun.shadow.radius = p.shadowBlur;
     GRADE.saturation.value = p.grade.saturation;
     GRADE.contrast.value = p.grade.contrast;
