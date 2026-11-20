@@ -138,7 +138,7 @@ export type DebugApi = {
   };
   /** give or take the levitation power (the story does this at the transformation); the ceiling is in metres */
   levitation(enabled: boolean, ceilingMeters?: number): void;
-  stats(): FrameStats & { cpuMs: number; tier: string; gpu: string; world: ReturnType<Valley['stats']> };
+  stats(): FrameStats & { cpuMs: number; elapsed: number; tier: string; gpu: string; world: ReturnType<Valley['stats']> };
   /** one frame's draw calls and triangles by pass and scene group */
   drawBreakdown(): Promise<DrawRow[]>;
   /** a power without its trial, for testing ('all' for every one); ?powers=all does the same from the start */
@@ -188,7 +188,7 @@ const WISP_ORBIT = 0.55;
  * where Granny's spirit stands at dawn: beside the plunge pool, across the falls from the den (x, z), about 12 m from
  * where the chickadee leads Sage, so from the lens behind her the whole 13 m figure fills most of the frame
  */
-const DAWN_SPIRIT = { x: creekX(-145) + 8, z: -145 };
+const DAWN_SPIRIT = { x: creekX(-146) + 7, z: -146 };
 /** how wide the corridor of foliage cleared between the lens and her is (m): her raised hand is 4.8 m off her middle */
 const SPIRIT_CLEAR_RADIUS = 6;
 /** the lens for her: metres behind Sage and to her side, height above the ground, and where it aims (m, share of her height) */
@@ -1463,7 +1463,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         camera: engine.camera.position.toArray(),
       }),
       levitation: (enabled, ceilingMeters = 4) => player.setLevitation({ enabled, ceilingMeters }),
-      stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, tier, gpu, world: valley.stats() }),
+      stats: () => ({ ...engine.stats(), cpuMs: engine.cpuMs, elapsed: engine.elapsed, tier, gpu, world: valley.stats() }),
       drawBreakdown: () => drawBreakdown(engine.renderer, () => lighting.sun.shadow.map),
       grantPower: (power) => powers.grant(power),
       powers: () => powers.usable(),

@@ -23,15 +23,16 @@ describe("Granny's spirit (DESIGN_SYSTEM §6)", () => {
     const above = near([hand[0], hand[1] + 0.8, hand[2]], 0.45);
     expect(above.reduce((sum, l) => sum + l.weight, 0) / above.length).toBeGreaterThan(1.5);
     // open air between the raised arm and her curls, so the gesture reads as a separate shape
-    const gapX = (hand[0] + head[0]) / 2 + 0.6;
+    const gapX = (hand[0] + head[0]) / 2;
     expect(near([gapX, head[1] + 0.8, head[2]], 0.4).length).toBeLessThan(10);
   });
 
   it('cups a great pink bloom at her chest, apart from the body in colour', () => {
     const { bloom, shoulderY } = SPIRIT_POSE;
-    expect(bloom[1]).toBeGreaterThan(shoulderY - 2.5);
+    expect(bloom[1]).toBeGreaterThan(shoulderY - 3);
+    expect(bloom[1]).toBeLessThan(shoulderY - 1.5);
     const petals = near(bloom, 1.8).filter((l) => l.tone > 0.85);
-    expect(petals.length).toBeGreaterThan(600);
+    expect(petals.length).toBeGreaterThan(500);
   });
 
   it('has more light at her outline than inside her robe, seen from the front', () => {

@@ -19,13 +19,16 @@ try {
   await page.evaluate(([x, z]) => {
     const sage = window.__sage!;
     sage.setOutfit('fairy');
-    sage.place(x!, z!, Math.PI * 0.7);
+    // facing where she rises (DAWN_SPIRIT in engine/game.ts)
+    sage.place(x!, z!, 0.86);
     sage.api.grannyAppear({ x: x!, z: z! }, 600);
   }, [spot.x, spot.z]);
-  // she gathers over ~4.5 s and the lens settles in 5 s
-  await page.waitForTimeout(2200);
+  // in game time (headless frames are slow): she gathers over ~4.5 s and the lens settles in 5 s
+  const start = await page.evaluate(() => window.__sage!.stats().elapsed);
+  const at = (seconds: number) => page.waitForFunction((t) => window.__sage!.stats().elapsed >= t, start + seconds, { timeout: 120_000 });
+  await at(3.2);
   await page.screenshot({ path: join(dir, `${prefix}-gathering.png`) });
-  await page.waitForTimeout(6000);
+  await at(8);
   await page.screenshot({ path: join(dir, `${prefix}.png`) });
   console.log(session.console.slice(0, 8).join('\n') || 'no console errors');
   console.log(`shots in ${dir}`);
