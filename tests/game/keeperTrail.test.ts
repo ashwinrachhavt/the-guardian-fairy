@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLUES, DEN, DEN_LEDGE, denLedgeDistance, valleyHeight } from '@/engine/world/valley/layout';
+import { CLUES, DEN, DEN_CAVE, DEN_LEDGE, denLedgeDistance, valleyHeight } from '@/engine/world/valley/layout';
 import { atLedgeFoot, clueFound, clueVisible, cluesLitBy, DARK_CLUES, DARK_RADIUS, inDarkStretch, LEDGE_FOOT_REACH, DEN_APPROACH, DEN_ZONE, FOUND_REACH, JARS_TO_OPEN, jarsDone, LIGHT_REACH } from '@/game/keeperTrail';
 import { MOVEMENT } from '@/engine/player/Player';
 import { VERTICAL } from '@/engine/player/movement';
@@ -49,8 +49,9 @@ describe("the keeper's ledge", () => {
     expect(denLedgeDistance(DEN_APPROACH.x, DEN_APPROACH.z) + DEN_APPROACH.radius).toBeLessThan(0);
   });
 
-  it('is too tall to walk or hop up from the trail side, and low enough to rise to (4 m of levitation)', () => {
-    for (let dx = -DEN_LEDGE.halfX + 1; dx <= 1; dx += 0.5) {
+  it('is too tall to walk or hop up anywhere across the cave’s mouth, and low enough to rise to (4 m of levitation)', () => {
+    // the walls and jambs close everything but the mouth
+    for (let dx = -DEN_CAVE.mouthX; dx <= DEN_CAVE.mouthX; dx += 0.5) {
       const x = DEN_LEDGE.x + dx;
       let z = DEN_LEDGE.z;
       while (denLedgeDistance(x, z) < 0) z += 0.1;

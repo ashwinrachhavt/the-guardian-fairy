@@ -133,11 +133,11 @@ export const TRAIL: readonly (readonly [number, number])[] = [
 export const DEN = { x: creekX(VALLEY.fallsZ + 2.5), z: VALLEY.fallsZ + 2.5 };
 
 /**
- * The cave's floor (SCOPE_PLAN §4): a shelf of rock at the foot of the cliff, about 2.4 m above the bank in front of it
- * (more above the pool's bed, and still within the 4 m she can rise), with the den on top. She cannot walk or jump up it; she rises to it, through the falling water or beside it. A
+ * The cave's floor (SCOPE_PLAN §4): a shelf of rock at the foot of the cliff, about 1.5 m above the banks and 3.6 m above the pool's bed in front of it
+ * (too high to hop, and within the 4 m she can rise from anywhere across the mouth), with the den on top. She cannot walk or jump up it; she rises to it, through the falling water or beside it. A
  * rounded rectangle with a ragged edge; `rise` is its flat top above the ground at the den.
  */
-export const DEN_LEDGE = { x: DEN.x, z: DEN.z - 0.3, halfX: 6.8, halfZ: 5.8, corner: 2.2, rise: 2.4 } as const;
+export const DEN_LEDGE = { x: DEN.x, z: DEN.z - 0.3, halfX: 6.8, halfZ: 5.8, corner: 2.2, rise: 2.5 } as const;
 
 /**
  * The cave over that shelf: a roof of rock reaching out from the top of the cliff, with the creek running over it
