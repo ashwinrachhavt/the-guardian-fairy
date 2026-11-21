@@ -212,6 +212,8 @@ export type EngineApi = {
   readonly orbs: OrbApi;
   /** stop the world's clock and her controls (the pause screen) */
   setPaused(paused: boolean): void;
+  /** a film fills the screen: the world stops being drawn until it ends */
+  setCovered(covered: boolean): void;
   setVolume(volume: number): void;
   /** 1 = default mouse-look speed */
   setSensitivity(multiplier: number): void;

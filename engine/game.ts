@@ -9,7 +9,7 @@ import { Assets } from './core/assets';
 import { drawBreakdown, type DrawRow } from './core/drawBreakdown';
 import { Reach } from './core/reach';
 import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/params';
-import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
+import { KNOBS, withOverrides, cleanGpuName, guessTier, webglRendererName } from './core/quality';
 import { Lighting } from './sky/Lighting';
 import { GRADE } from './core/grade';
 import { Ambience } from './audio/Ambience';
@@ -230,7 +230,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const gpu = cleanGpuName(webglRendererName());
   const chosen = loadSettings(window.localStorage).tier;
   const tier = params.tier ?? (params.test ? 'high' : chosen !== 'auto' ? chosen : guessTier(gpu));
-  const knobs = KNOBS[tier];
+  const knobs = withOverrides(KNOBS[tier], params.knobs);
 
   onStatus({ kind: 'loading', step: 'Waking the renderer' });
   const engine = await Engine.create(container, knobs, params.forceWebGL);
@@ -1177,9 +1177,13 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     orbs: powers.orbs,
     setPaused: (paused) => {
       engine.frozen = paused;
+      engine.still = paused;
       controlBeforePause = paused ? controlEnabled : controlBeforePause;
       controlEnabled = paused ? false : controlBeforePause;
       if (paused && document.pointerLockElement) document.exitPointerLock();
+    },
+    setCovered: (covered) => {
+      engine.covered = covered;
     },
     setVolume: (volume) => {
       ambience.volume = volume;

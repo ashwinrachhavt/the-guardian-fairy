@@ -219,6 +219,11 @@ export function GameCanvas() {
     }, 700);
   };
 
+  // nothing of the world shows behind a film
+  useEffect(() => {
+    apiRef.current?.setCovered(films !== null);
+  }, [films]);
+
   const busy = journal !== null || notePage !== null || ending !== null || title !== null || films !== null || cinematic;
   useEffect(() => {
     // Esc pauses and resumes, but never interrupts a page she is reading or writing
