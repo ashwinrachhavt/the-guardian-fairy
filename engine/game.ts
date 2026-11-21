@@ -42,6 +42,7 @@ import { VoiceWisps } from './fx/VoiceWisps';
 import { buildDenLedge } from './world/valley/denLedge';
 import { ledgeDressing } from './world/valley/ledgeDressing';
 import { glowBall } from './powers/glow';
+import { Keepsakes } from './fx/Keepsakes';
 import { listenReach, ORB, traceGlow } from './powers/rules';
 import { Reticle } from './powers/Reticle';
 import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
@@ -410,6 +411,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   wispGlow.renderOrder = wispHalo.renderOrder = 2;
   wisp.add(wispGlow, wispHalo);
   wisp.visible = false;
+  const keepsakes = new Keepsakes((x, z) => valley.heightfield.heightAt(x, z), (z) => waterLevelAt(valley.heightfield, z));
   const voiceWisps = new VoiceWisps((x, z) => valley.heightfield.heightAt(x, z));
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   // he and his hoard sit on top of the ledge
@@ -460,7 +462,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, voiceWisps.group, orbGlow, den.group, lantern, tracks, granny, spirit.group, beacon, sageFill);
+  engine.scene.add(keepsakes.group, atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, voiceWisps.group, orbGlow, den.group, lantern, tracks, granny, spirit.group, beacon, sageFill);
   // set pieces are drawn only within reach of the camera, scaled by the tier as the trees' distances are; past it the
   // mist has them, and the GPU would still draw every part
   const fallsMist = valley.group.getObjectByName('falls-mist');
@@ -920,6 +922,23 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     setCarrying: (carrying) => {
       wisp.visible = carrying;
     },
+    strikeLighter: async () => {
+      const hand = new THREE.Vector3();
+      ambience.shop('switch');
+      motes.swirl(() => player.handAnchor.getWorldPosition(hand), 12, 1.6, 'ember');
+      await tweens.wait(0.9);
+    },
+    setMemoryLights: (lights) => keepsakes.setLights(lights),
+    takeMemoryLight: async (id) => {
+      const hand = new THREE.Vector3();
+      await keepsakes.take(id, player.handAnchor);
+      ambience.power('found');
+      motes.swirl(() => player.handAnchor.getWorldPosition(hand), 14, 2.2, 'ember');
+    },
+    launchBarkBoat: (from) => {
+      ambience.power('water');
+      return keepsakes.launch(from);
+    },
     setLantern: (on) => {
       lanternOn = on;
     },
@@ -1351,6 +1370,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     levitationWisp.update(dt, player.position, player.movementState === 'levitating' || player.movementState === 'gliding');
     wordStones.update(dt, handAt, player.heading);
     groveObjects.update(dt);
+    keepsakes.update(dt, engine.elapsed);
     finds.update(dt, engine.camera.position);
     for (const at of finds.arrivals('ring', dt)) motes.swirl(() => at, 5, 1.6, 'rhodo');
     for (const at of finds.arrivals('cairn', dt)) {

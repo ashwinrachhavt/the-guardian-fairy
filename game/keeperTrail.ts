@@ -80,6 +80,8 @@ export type KeeperMission = {
   /** take a line said earlier off the screen, if it is still showing */
   unsay(text: string): void;
   setObjective(text: string | null): void;
+  /** false while the lantern waits for Granny's lighter (game/keepsakes.ts) */
+  lanternLit(): boolean;
   /** enough jars are open: the rest let go (the Director's release beat) */
   release(): Promise<void>;
 };
@@ -123,7 +125,7 @@ export class KeeperTrail {
   /** night on the trail as the story has it; starts the watch that counts signs and escalates help */
   enter() {
     const { api } = this.mission;
-    api.setLantern(true);
+    api.setLantern(this.mission.lanternLit());
     api.setFireflies(true);
     api.setGuide(null);
     api.setHoardLit(true);

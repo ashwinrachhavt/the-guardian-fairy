@@ -127,6 +127,14 @@ export type EngineApi = {
   setVoiceWisps(wisps: { animal: AnimalName; voice: AnimalName }[]): void;
   /** Chapter 4 */
   setLantern(on: boolean): void;
+  /** Granny's lighter: a spark and a small flame at Sage's hand; resolves when the flame has caught */
+  strikeLighter(): Promise<void>;
+  /** the memory lights hovering by the keeper's trail are exactly these (an empty list takes them away) */
+  setMemoryLights(lights: { id: string; x: number; z: number }[]): void;
+  /** one memory light comes to her hand and goes out there */
+  takeMemoryLight(id: string): Promise<void>;
+  /** a bark boat with a yellow flower is set on the creek from the bank at `from`; resolves when the water has carried it out of sight */
+  launchBarkBoat(from: { x: number; z: number }): Promise<void>;
   /** the lantern burns brighter as she nears this point; null = steady */
   setLanternTarget(target: { x: number; z: number } | null): void;
   setFireflies(on: boolean): void;

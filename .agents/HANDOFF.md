@@ -1,7 +1,7 @@
 # Handoff
 
 **Last updated:** 2026-11-20 evening.
-**State:** branch `feat/p11-load-and-hunt`, cut from `feat/p10-valley-map` after pull request 8 was merged into `main` (the author played that build). `pnpm check` passes (231 tests, 1 skipped). `pnpm playthrough` passed on a production build of this code (59 checks). Pushed; the branch push makes the Vercel preview. Port 3100 was held by another project's dev server, so the harness ran against `next start -p 3131` with `BASE_URL`.
+**State:** branch `feat/p11-load-and-hunt`, cut from `feat/p10-valley-map` after pull request 8 was merged into `main` (the author played that build). `pnpm check` passes (240 tests, 1 skipped). `pnpm playthrough` passed on a production build of the final code, keepsakes included (59 checks). Pushed; the branch push makes the Vercel preview. Port 3100 was held by another project's dev server, so the harness ran against `next start -p 3131` with `BASE_URL`.
 
 ## 2026-11-20: the load on the GPU, and the grove as a hunt (read this first)
 
@@ -19,17 +19,21 @@ The author played the build and said: the graphics are good; the GPU and the fan
 - Weak: the stump is a low dark stump, not a cut one with rings. The bloom and the feather lie near the mist at the grove's south end. The bloom is not yet the one pink thing in the grey laurel. The chickadee does not help with the hunt (PRODUCT_SPEC §5.5 says it hints).
 - Draft lines for the author: the five `where` lines in `content/trials.ts`.
 
-**The author's story against the game** (for the author to settle; none of it is built):
-1. The den is a cave behind the waterfall in the story; the game has a ledge beside the falls.
-2. Fireflies are pieces of the forest's memory, and touching one shows a moment of Granny (chapter four). The game has fireflies at night with nothing to touch.
-3. Granny's red lighter ("a person should always have a way to make a fire"). The keeper chapter's lantern could be lit with it.
-4. The bark boat with a yellow flower at the old oak ("It remembers the way"). A small joy for the healed creek.
-5. Healing costs Sage a memory for a moment (the name of the town). Nothing in the game shows a cost.
-6. The fawn calls and the doe does not answer, until the creek runs. The meadow's deer could carry this.
-7. A rabbit-man guides her in the story; the game's guide is the chickadee (S12). The story has a library; the game has the bookstore (frozen, E16). Granny has a face and speaks at the creek in chapter five; the game keeps her faceless until dawn (S14).
-8. The story heals the creek with the brass key; the game uses the word-stones and her written memory (approved).
+**The keepsakes (DECISIONS E27), built the same evening on the author's yes.** `content/keepsakes.ts`, `game/keepsakes.ts` (`Keepsakes`, `withSharedZones`), `engine/fx/Keepsakes.ts`, four new `EngineApi` calls. Their zones are added after each mission's own, so a mission's prompt wins where they overlap. `scripts/keepsakes.ts` plays all three and writes stills to `artifacts/missions/keepsakes/`.
+- The bark boat: at the river bend from the grove chapter on, also in free roam. The four lines are said the first time in a session only.
+- The lighter: the prompt follows her from nightfall. On a save resumed part way up the trail the lantern is already lit.
+- The memory lights: four, beside the trail between his signs. The moments come in the story's order whichever light she reaches first. Taking them is not saved: a reload sets them out again.
+- Not checked: the natural walk from the meadow's transformation into the night (the check used a saved night); the low tier; whether a memory light can fall in a thicket on some tier (the zone is 2.6 m wide, so it stays reachable). No sound was made for these: the lighter uses the shop's switch click, the light the "found" cue, the boat the "water" cue.
+- For the author: the three prompts are drafts; Granny's lines are yours, copied from chapters one, four and five. PRODUCT_SPEC G3 says the game does not contain the story: these eleven short lines are the exception you asked for.
 
-**Exact next step:** the author plays the preview in their own Chrome and says whether the fans are quiet; then the story touches they choose from the list above; then the Nov 21 polish list and a critic pass (none has run on today's changes).
+**The author's story against the game, still open** (for the author to settle; none of it is built):
+1. The den is a cave behind the waterfall in the story; the game has a ledge beside the falls.
+2. Healing costs Sage a memory for a moment (the name of the town). Nothing in the game shows a cost.
+3. The fawn calls and the doe does not answer, until the creek runs. The meadow's deer could carry this.
+4. A rabbit-man guides her in the story; the game's guide is the chickadee (S12). The story has a library; the game has the bookstore (frozen, E16). Granny has a face and speaks at the creek in chapter five; the game keeps her faceless until dawn (S14).
+5. The story heals the creek with the brass key; the game uses the word-stones and her written memory (approved).
+
+**Exact next step:** the author plays the preview in their own Chrome and says whether the fans are quiet; then the cave den if they want it (the largest item left from the story); then the Nov 21 polish list and a critic pass (none has run on today's changes).
 
 ## 2026-11-19 night: third wave merged (read this first)
 
