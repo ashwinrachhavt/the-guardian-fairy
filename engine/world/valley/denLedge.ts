@@ -18,7 +18,7 @@ import { hollowed } from '../../veg/materials';
 import type { Heightfield } from '../Heightfield';
 import type { Standable, TopMap } from '../Standables';
 import type { WorldState } from '../WorldState';
-import { creekDistance, creekX, DEN, DEN_LEDGE, denLedgeDistance, ledgeRimRadius, VALLEY } from './layout';
+import { creekDistance, creekX, DEN, DEN_CAVE, DEN_LEDGE, denLedgeDistance, ledgeRimRadius, VALLEY } from './layout';
 
 const AROUND = 168;
 /** top rings, as shares of the way from the middle to the rim */
@@ -37,7 +37,7 @@ const BLOCK_METRES = 1.7;
 const DEEPEST = 0.8;
 const ROOTS = 7;
 /** the foot of the falls, where the spray is heaviest */
-const FALLS = { x: creekX(VALLEY.fallsZ), z: VALLEY.fallsZ };
+const FALLS = { x: creekX(DEN_CAVE.lipZ), z: DEN_CAVE.lipZ };
 
 /** a fixed 0..1 for a block of stone in a bed */
 const hash = (block: number, bed: number) => {
@@ -92,7 +92,8 @@ function wetness(x: number, z: number, t: number): number {
   return Math.min(1, Math.max(spray, splash));
 }
 
-export type DenLedge = { mesh: THREE.Mesh; standable: Standable; top: number };
+/** `material`: the valley's mossy rock, which the cave over the shelf is made of too */
+export type DenLedge = { mesh: THREE.Mesh; standable: Standable; top: number; material: THREE.MeshStandardNodeMaterial };
 
 export async function buildDenLedge(heightfield: Heightfield, assets: Assets, world: WorldState): Promise<DenLedge> {
   const top = heightfield.heightAt(DEN.x, DEN.z) + DEN_LEDGE.rise;
@@ -169,11 +170,12 @@ export async function buildDenLedge(heightfield: Heightfield, assets: Assets, wo
 
   const geometry = mergeGeometries([face, ...roots(rim, facePoint, top)]);
   if (!geometry) throw new Error('buildDenLedge: the roots did not merge with the rock');
-  const mesh = new THREE.Mesh(geometry, await ledgeMaterial(assets, world));
+  const material = await ledgeMaterial(assets, world);
+  const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'den-ledge';
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  return { mesh, standable: ledgeStandable(top), top };
+  return { mesh, standable: ledgeStandable(top), top, material };
 }
 
 /**

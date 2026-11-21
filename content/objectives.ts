@@ -32,13 +32,13 @@ export const OBJECTIVES = {
   sendByOrb: 'A voice will not go by hand. Aim at the one it belongs to and click to send it on an ember orb.',
   meadowCatchHint: 'Each animal holds a voice that is not its own. Go to one and catch it.',
   meadowSendHint: 'Hold Q to listen: a thread runs from where each voice was toward its home.',
-  /** Chapter 4 (SCOPE_PLAN §4): his trail shows only to one who listens; dark stretches want light; the den is up a ledge */
+  /** Chapter 4 (SCOPE_PLAN §4): his trail shows only to one who listens; dark stretches want light; the den is a cave behind the falls, its floor a ledge she rises to */
   tracking: 'Follow his trail up the valley',
   listenForTrail: 'His trail is there for one who listens. Hold Q.',
   trackingHint: 'Hold Q and look for the glow of his tracks. The next sign is near.',
   darkStretch: 'Too dark to see his trail here. Light it with an ember orb.',
-  toTheKeeper: 'Rise up to the keeper’s ledge: jump, then hold Space',
-  ledgeHint: 'The den is up on the ledge. Jump, and keep holding Space to rise.',
+  toTheKeeper: 'His cave is behind the falling water. Jump, then hold Space to rise to it',
+  ledgeHint: 'The cave’s floor is above you, behind the water. Jump, and keep holding Space to rise.',
   sitWithKeeper: 'Sit with the keeper',
   jars: (open: number, total: number) => `Break the jars with ember orbs · ${open} of ${total}`,
   jarsHint: 'Aim at the jars around him and click to break them open.',

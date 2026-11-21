@@ -17,7 +17,7 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, GROVE_HIDES, GROVE_HIDE_SOUTH_LIMIT, scatterValley, SITES, SPOTS, TRAIL, VALLEY, waterHalfWidth } from './world/valley/layout';
+import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, GROVE_HIDES, GROVE_HIDE_SOUTH_LIMIT, PLUNGE_POOL, scatterValley, SITES, SPOTS, TRAIL, VALLEY, waterHalfWidth } from './world/valley/layout';
 import { waterLevelAt } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
@@ -40,6 +40,7 @@ import { Animals } from './actors/Animals';
 import { Den } from './actors/Den';
 import { VoiceWisps } from './fx/VoiceWisps';
 import { buildDenLedge } from './world/valley/denLedge';
+import { buildDenCave, underCaveRoof } from './world/valley/denCave';
 import { ledgeDressing } from './world/valley/ledgeDressing';
 import { glowBall } from './powers/glow';
 import { Keepsakes } from './fx/Keepsakes';
@@ -192,7 +193,7 @@ const WISP_ORBIT = 0.55;
  * where Granny's spirit stands at dawn: beside the plunge pool, across the falls from the den (x, z), about 12 m from
  * where the chickadee leads Sage, so from the lens behind her the whole 13 m figure fills most of the frame
  */
-const DAWN_SPIRIT = { x: creekX(-146) + 7, z: -146 };
+const DAWN_SPIRIT = { x: creekX(PLUNGE_POOL.z) + 5.5, z: PLUNGE_POOL.z + 0.5 };
 /** how wide the corridor of foliage cleared between the lens and her is (m): her raised hand is 4.8 m off her middle */
 const SPIRIT_CLEAR_RADIUS = 6;
 /** the lens for her: metres behind Sage and to her side, height above the ground, and where it aims (m, share of her height) */
@@ -203,13 +204,15 @@ const TRANSFORM_VIEW = { distance: 3.3, centre: 1.0, pitch: 0.06, arc: 1.9, stil
 const TRANSFORM_LIGHT = { key: 9, rim: 16, fadeSeconds: 1.2 };
 /** foliage gives way this far from the lens (m) while an authored shot flies through the canopy */
 const LENS_CLEAR_SHOT = { goneAt: 4.5, fadeTo: 6.5 };
+/** her height and a hand over it: how far below a rock roof her feet stay (m) */
+const HEAD_CLEARANCE = 2;
 /**
- * The release's lens, as offsets from the den (x, metres above the ledge top, z): first wide across the plunge pool
- * on the keeper and his jars, then drawn back and tilted up after the streams of light (seconds to arrive and return)
+ * The release's lens, as offsets from the den (x, metres above the ledge top, z): first from over the plunge pool,
+ * in past the edge of the falling water to the keeper and his jars in the cave, then drawn back and tilted up after the streams of light (seconds to arrive and return)
  */
 const RELEASE_VIEW = {
-  wide: { position: [11, 1.0, 5], target: [0, 1.4, 1] },
-  away: { position: [16, 2.6, 5], target: [0, 5, 5] },
+  wide: { position: [4.6, 0.7, 9.4], target: [-0.4, 1.4, 0.5] },
+  away: { position: [7.5, 2.4, 14], target: [0, 5.5, 8] },
   inSeconds: 2.2,
   returnSeconds: 1.8,
 } as const;
@@ -262,9 +265,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   engine.scene.add(valley.group);
   // the keeper's ledge stands against the falls in every chapter; she stands on it like any rock
   const ledge = await buildDenLedge(valley.heightfield, assets, world);
-  engine.scene.add(ledge.mesh);
-  const colliders = new Colliders(valley.colliders);
-  const cameraBlockers = new Colliders(valley.cameraBlockers);
+  // and the cave over it, behind the falling water
+  const cave = buildDenCave(valley.heightfield, ledge.top, ledge.material);
+  engine.scene.add(ledge.mesh, cave.mesh);
+  const colliders = new Colliders([...valley.colliders, ...cave.colliders]);
+  const cameraBlockers = new Colliders([...valley.cameraBlockers, ...cave.colliders]);
   const standables = new Standables([...valley.standables, ledge.standable]);
   let place: 'forest' | 'bookstore' = 'forest';
   const ground: Ground = {
@@ -277,6 +282,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     },
     // the mist stops her going up the valley past it; if she is somehow beyond it already, she is free to walk out
     // the foot of the falls is the head of the valley: the slope above it is not hers to climb, but the keeper's ledge is
+    // under the cave's roof she rises no higher than leaves her head clear of the rock
+    roofAt: (x, z) => (place === 'forest' && underCaveRoof(x, z) ? cave.underside - HEAD_CLEARANCE : Infinity),
     contains: (x, z) => (place === 'bookstore' ? Math.abs(x - ORIGIN.x) < ROOM.halfX && Math.abs(z - ORIGIN.z) < ROOM.halfZ : inPlayArea(x, z) && (z > HEAD_OF_VALLEY_Z || onDenLedge(x, z)) && (z >= mistFront + 1.5 || player.position.z < mistFront + 1)),
   };
   const bookstore = buildBookstore();
