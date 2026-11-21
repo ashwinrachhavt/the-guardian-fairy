@@ -64,6 +64,33 @@ export const NOTE_PAGE_SPOTS: readonly { x: number; z: number }[] = [
   [-9, 9], [8, 12], [13, -3], [2, -13], [-12, -6],
 ].map(([dx, dz]) => ({ x: SITES.glassGrove.x + dx!, z: SITES.glassGrove.z + dz! }));
 
+export type HideKind = 'water' | 'stump' | 'boulder' | 'log' | 'thicket';
+/** a chosen spot and what the thing hidden there lies beside */
+export type Hide = { x: number; z: number; beside: HideKind };
+const fromGrove = (dx: number, dz: number, beside: HideKind): Hide => ({ x: SITES.glassGrove.x + dx, z: SITES.glassGrove.z + dz, beside });
+/**
+ * Where the grove's five answers are hidden (author, 2026-11-20: a hunt, not five things lying together). Each riddle
+ * names its answer and, to one who thinks about it, where such a thing would be: the river's stone at the creek's
+ * still pool beside the grove, the acorn by a cut stump with its rings open, the feather among the great stones
+ * where a call comes back, the frond by the trail she walked in on, the bloom at the laurel on the slope. They lie
+ * 20 to 40 m out from the grove's middle, each in a different direction, none within sight of a tree's foot.
+ */
+export const GROVE_HIDES = {
+  stone: { x: creekX(SITES.glassGrove.z + 3) + 1, z: SITES.glassGrove.z + 3, beside: 'water' },
+  acorn: fromGrove(11, 27, 'stump'),
+  feather: fromGrove(-3, -23, 'boulder'),
+  frond: { x: creekX(SITES.glassGrove.z + 36) + 19, z: SITES.glassGrove.z + 36, beside: 'log' },
+  bloom: fromGrove(16, -16, 'thicket'),
+} as const satisfies Record<string, Hide>;
+/** nothing is hidden south of this (z): 6 m short of the mist that closes the grove, so she never searches against the wall */
+export const GROVE_HIDE_SOUTH_LIMIT = SITES.glassGrove.z - SITES.glassGrove.radius - 12 + 6;
+/** the prop stood at a hiding place when the scatter grew none there, so the riddle's place is real on every tier */
+const HIDE_PROP: Readonly<Partial<Record<HideKind, { kind: PlacementKind; scale: number; clear: number }>>> = {
+  stump: { kind: 'stump', scale: 1.1, clear: 2.4 },
+  boulder: { kind: 'boulder', scale: 0.8, clear: 3.4 },
+  log: { kind: 'log', scale: 1, clear: 3.2 },
+};
+
 /**
  * Where the river's five word-stones lie, in the order of its verse: [metres along the valley from the bend (+ = back
  * toward the trailhead), metres out from the creek on the trail's side]. She carries each one back to the stepping
@@ -381,7 +408,16 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
   // cleared last, so the random streams above are untouched and the rest of the valley stays where it was: nothing
   // hides a word-stone, and nothing grows out of the keeper's ledge
   // where a pool spreads, the bank's small growing things that would now stand in the water are not grown
-  return out.filter((p) => !hidesWordStone(p) && !onDenLedge(p.x, p.z, 0.6) && !inWater(p));
+  const kept = out.filter((p) => !hidesWordStone(p) && !onDenLedge(p.x, p.z, 0.6) && !inWater(p));
+  // the hunt's props are stood last and use no random numbers, so nothing placed before them moves
+  for (const hide of Object.values(GROVE_HIDES)) {
+    const prop = HIDE_PROP[hide.beside];
+    if (!prop) continue;
+    // beside the chosen spot, not on it: the thing lies on the spot's side of its prop. The first place clear of trunks and thickets.
+    const place = [1.6, 3.2, 4.8, 6.4].flatMap((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((turn) => ({ x: hide.x + Math.cos((turn * Math.PI) / 4) * r, z: hide.z + Math.sin((turn * Math.PI) / 4) * r }))).find((at) => !kept.some((p) => SOLID_ON_THE_WAY.has(p.kind) && Math.hypot(p.x - at.x, p.z - at.z) < prop.clear));
+    if (place) kept.push({ kind: prop.kind, variant: 0, ...place, rotY: (hide.x * 7 + hide.z * 3) % (Math.PI * 2), scale: prop.scale });
+  }
+  return kept;
 }
 
 /** how far each kind keeps from a word-stone: solid or concealing things far enough to leave it on open bank */

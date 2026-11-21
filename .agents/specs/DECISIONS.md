@@ -65,6 +65,9 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 | E22 | **Levitation, not flight:** a ceiling of about 4 m (about 8 m after dawn), never above the canopy; the mist wall still blocks. A movement-state model in `Player` keeps the existing colliders. | A |
 | E23 | **Free roam after the credits ("Keep wandering"):** the healed valley, all powers, 20 hidden mushrooms (a fairy ring blooms when all are found) and 20 hidden stones (a cairn lights up). Rewards are light and sound only; any words are the author's. | A |
 | E24 | **No retention mechanics in the gift.** The gifting-service idea is parked until after Nov 24 (`docs/ideas/gift-studio-brief.md`). | A |
+| E25 | **The grove is a hunt** (author, 2026-11-20: the five things lay together, "there really isn't a notion of treasure hunt"). Each riddle names its answer and, to one who thinks, where it would be: the river stone at the creek's still pool, the acorn by a stump, the feather by a great stone, the frond beside the trail she came by, the bloom at the laurel on the slope. They lie 20 to 37 m from the grove's middle in five directions, each beside a real prop on every tier (`GROVE_HIDES`, `hidingSpot`). Asking a tree a second time, or waiting 50 s, gives a line saying where to look; at 120 s the answer glows and guidance points to it. The where-lines are drafts. | A |
+| E26 | **The picture is drawn to a budget, not to the screen** (author, 2026-11-20: the GPU and fans ran too hard). Frames are held to 60 a second; the drawing buffer is capped per tier (high 2.8 MP, medium 2.4, low 2.1) and sharpened after it is stretched; a governor shrinks it further when frames run late; nothing is drawn behind a film and a paused world is drawn ten times a second. | A |
+| E27 | **Three keepsakes from the author's story** (author, 2026-11-20: "Yes, all three"), all optional: a bark boat with a yellow flower set on the running creek at the bend; the night trail begins with the lantern unlit until she strikes Granny's lighter (it lights by itself after 25 m walked or 90 s); four memory lights by the keeper's trail, each showing a moment of Granny. Granny's lines are the author's own sentences from the story, copied and never reworded (`content/keepsakes.ts`); the three prompts are drafts. None is story state. | A |
 
 ## 4. Look and sound
 
@@ -130,6 +133,8 @@ Legend: **A** = approved by the author · **C** = Claude's call (author delegate
 ## Change log
 
 - 2026-11-18 (evening): the Dream film is back (E16); D00, falling asleep, is in the game as the last shot of the night film.
+- 2026-11-20 (evening): E27 the three keepsakes.
+- 2026-11-20 (after the author played the build): E25 the grove as a hunt, E26 the picture drawn to a budget. The author approved the stones game and the pages. The author's full story (five chapters) was pasted in chat; where it differs from the game is listed in HANDOFF for the author to settle.
 - 2026-11-19 (scope grill): E20 powers per trial, E21 missions she starts and harder thinking, E22 levitation not flight, E23 free roam with 20 mushrooms and 20 stones, E24 no retention mechanics; scope in `specs/SCOPE_PLAN.md`.
 - 2026-11-18 (reconciliation grill): E16 forest play first and what is dropped, E17 world missions, E18 the valley opens in levels, E19 the fourth film, V1a storybook-ideal look (author, "yes to all").
 - 2026-11-16: v2 created from the planning grill. v1 docs archived to `docs/archive/v1/`.

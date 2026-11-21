@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { GROVE_RIDDLES, RIVER_VERSE } from '@/content/trials';
 import { initialState, NOTE_PAGE_COUNT, WORD_STONE_COUNT } from '@/game/story/state';
 import { trialsPassed } from '@/game/trials';
-import { creekX, NOTE_PAGE_SPOTS, scatterValley, SITES, trailDistance } from '@/engine/world/valley/layout';
+import { creekX, GROVE_HIDES, GROVE_HIDE_SOUTH_LIMIT, inPlayArea, NOTE_PAGE_SPOTS, scatterValley, SITES, trailDistance, waterHalfWidth } from '@/engine/world/valley/layout';
+import { HIDE_SEARCH_RADIUS, hidingSpot } from '@/engine/world/valley/hides';
 import { GROVE_OBJECT_KINDS } from '@/engine/fx/GroveObjects';
-import { givenSpot, GROVE_ANSWERS, GROVE_OBJECT_SPOTS, objectsLying, offerToTree, treesAsking } from '@/game/groveObjects';
+import { givenSpot, GROVE_ANSWERS, objectsLying, offerToTree, treesAsking } from '@/game/groveObjects';
 import { mistFrontFor } from '@/game/Director';
 import { STEPPING_STAND, STEPPING_STONES, stonesLeft, stoneVerdict, WORD_STONE_SPOTS } from '@/game/riverStones';
 
@@ -44,13 +45,47 @@ describe('the three trials', () => {
     expect(treesAsking([0, 4])).toEqual([1, 2, 3]);
   });
 
-  it('lays the things in the grove, clear of the trees, and rests a given one at the foot of its tree', () => {
+  it('hides the five things out from the trees, apart from each other, on every tier', () => {
     const grove = SITES.glassGrove;
-    for (const kind of GROVE_OBJECT_KINDS) {
-      const spot = GROVE_OBJECT_SPOTS[kind];
-      expect(Math.hypot(spot.x - grove.x, spot.z - grove.z)).toBeLessThan(grove.radius);
-      expect(Math.min(...NOTE_PAGE_SPOTS.map((t) => Math.hypot(t.x - spot.x, t.z - spot.z)))).toBeGreaterThan(4);
+    for (const density of [1, 0.7, 0.45]) {
+      const grown = scatterValley(density);
+      const spots = GROVE_OBJECT_KINDS.map((kind) => hidingSpot(GROVE_HIDES[kind], grown, GROVE_HIDE_SOUTH_LIMIT));
+      for (const [i, spot] of spots.entries()) {
+        // a walk out from the trees, never against the mist or out of the valley
+        expect(Math.hypot(spot.x - grove.x, spot.z - grove.z)).toBeGreaterThan(18);
+        // out of reach of every tree's riddle, so the hunt is a walk away from the trees
+        for (const tree of NOTE_PAGE_SPOTS) expect(Math.hypot(spot.x - tree.x, spot.z - tree.z)).toBeGreaterThan(8);
+        // the riddle's place is real: a fitting prop stands within a few steps (the water and the laurel are always there)
+        const hide = GROVE_HIDES[GROVE_OBJECT_KINDS[i]!];
+        const props = { stump: ['stump', 'rottedStump'], boulder: ['boulder', 'rock'], log: ['log', 'brokenLog'], thicket: ['rhodo'], water: [] }[hide.beside] as string[];
+        if (props.length) expect(grown.some((p) => props.includes(p.kind) && Math.hypot(p.x - spot.x, p.z - spot.z) < 4.5)).toBe(true);
+        expect(spot.z).toBeGreaterThan(GROVE_HIDE_SOUTH_LIMIT - 3);
+        expect(inPlayArea(spot.x, spot.z)).toBe(true);
+        expect(Math.hypot(spot.x - GROVE_HIDES[GROVE_OBJECT_KINDS[i]!].x, spot.z - GROVE_HIDES[GROVE_OBJECT_KINDS[i]!].z)).toBeLessThan(HIDE_SEARCH_RADIUS + 4);
+        for (const other of spots.slice(i + 1)) expect(Math.hypot(spot.x - other.x, spot.z - other.z)).toBeGreaterThan(12);
+      }
     }
+  });
+
+  it('hides the river stone on the bank at the waterline, on the grove side', () => {
+    const spot = hidingSpot(GROVE_HIDES.stone, [], GROVE_HIDE_SOUTH_LIMIT);
+    expect(spot.x - creekX(spot.z) - waterHalfWidth(spot.z)).toBeCloseTo(0.8, 5);
+    // and never under one of the creek's own stones
+    const grown = scatterValley(1);
+    const clear = hidingSpot(GROVE_HIDES.stone, grown, GROVE_HIDE_SOUTH_LIMIT);
+    expect(grown.some((p) => (p.kind === 'rock' || p.kind === 'boulder') && Math.hypot(p.x - clear.x, p.z - clear.z) < 1.3 * Math.max(1, p.scale))).toBe(false);
+  });
+
+  it('hides a thing beside the nearest fitting prop, on the side she comes from, and where it was told when none is near', () => {
+    const stump = { kind: 'stump' as const, variant: 0, x: 10, z: 10, rotY: 0, scale: 1 };
+    const far = { ...stump, x: 40 };
+    expect(hidingSpot({ x: 14, z: 10, beside: 'stump' }, [far, stump], 0)).toEqual({ x: 11.1, z: 10 });
+    expect(hidingSpot({ x: 14, z: 10, beside: 'boulder' }, [far, stump], 0)).toEqual({ x: 14, z: 10 });
+    // a prop behind the mist is not used
+    expect(hidingSpot({ x: 14, z: 10, beside: 'stump' }, [stump], 20)).toEqual({ x: 14, z: 10 });
+  });
+
+  it('rests a given thing at the foot of its tree', () => {
     for (const [page, tree] of NOTE_PAGE_SPOTS.entries()) expect(Math.hypot(givenSpot(page).x - tree.x, givenSpot(page).z - tree.z)).toBeLessThan(1.5);
   });
 

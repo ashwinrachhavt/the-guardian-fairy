@@ -1,7 +1,39 @@
 # Handoff
 
-**Last updated:** 2026-11-19 night (all helpers merged and pushed; see the first section).
-**State:** branch `feat/p10-valley-map` at 8d7ac9f; pushed up to db83808 only, so the work below is local. Production is still the older build. `pnpm check` passes (191 tests, 1 skipped). Helper D's full `pnpm playthrough` passed, from the bookstore through to the end of free roam, on the final combined code. Port 3100 may be held by Docker; helpers used 3121 to 3126.
+**Last updated:** 2026-11-20 evening.
+**State:** branch `feat/p11-load-and-hunt`, cut from `feat/p10-valley-map` after pull request 8 was merged into `main` (the author played that build). `pnpm check` passes (240 tests, 1 skipped). `pnpm playthrough` passed on a production build of the final code, keepsakes included (59 checks). Pushed; the branch push makes the Vercel preview. Port 3100 was held by another project's dev server, so the harness ran against `next start -p 3131` with `BASE_URL`.
+
+## 2026-11-20: the load on the GPU, and the grove as a hunt (read this first)
+
+The author played the build and said: the graphics are good; the GPU and the fans run too hard; the stones game and the pages are approved; the grove's things lie together, so there is no hunt. They pasted their full story (five chapters, ending at the mouth of the cave) and asked for the game to match it as far as possible, with missions that are fun, hard to think through and personal.
+
+**The load (DECISIONS E26).** Measured with `scripts/load.ts` on a production build, headless Chromium on this Mac's GPU (M5 Pro, 24 GB), at the author's screen size (1512 x 982 points at 2x), high tier, story mode:
+- Before: 5.94 megapixels a frame, 24 to 36 frames a second with the GPU flat out. Throughput stayed near 160 megapixels a second at 1.5, 3.3 and 5.9 megapixels, so the limit is pixels shaded, not triangles or the CPU. Memory is small: about 130 MB of JavaScript heap and under 350 MB in the GPU process. 24 GB is not the limit.
+- One at a time at 5.94 MP (one run each, another project's tests were loading the machine): no multisampling saved about 12 ms a frame, no occlusion about 17 ms, no bloom about 12 ms; with all three off a frame still took 17 ms.
+- After: 2.80 megapixels, 60 frames a second, p95 16.8 ms at the grove and the meadow. The river bend dipped once to 2.17 megapixels (the governor reacting to load-time stalls); it grows back after about 12 s of steady frames.
+- What changed: `engine/core/pacing.ts` (frame pacer at 60, resolution governor, pixel budget), `Engine.ts` (occlusion 8 rays, bloom chain at a quarter size, a sharpening pass after the grade, `covered` and `still`), `quality.ts` (new knobs; `?knobs=name:value,...` replaces any of them for measuring).
+- The look: stills of the same frozen frame are in `artifacts/perf/` (old, new, new with sharpening). The new picture is a little softer in a full-size crop; sharpening brings most of it back.
+- **Not measured:** the author's own Chrome on the 120 Hz panel (headless Chromium ticks at 60), Safari, and the Windows laptop. Uncapped cost at the new settings is about 13 ms a frame at the meadow, so at 60 a second the GPU still works about four fifths of the time in this harness. If the fans still run, the next lever is the scene's own shading (17 ms at 5.94 MP with every pass off): foliage overdraw and the ground and leaf shaders. `?knobs=pixelBudget:2.2` is a quick test of a smaller picture.
+
+**The grove hunt (DECISIONS E25).** `GROVE_HIDES` in `layout.ts`, `engine/world/valley/hides.ts` (`hidingSpot`, pure, tested on all three densities), `game/groveObjects.ts`. A stump, a boulder and a log are stood at their hiding places after the scatter, using no random numbers, so nothing else in the valley moved. Stills: `artifacts/missions/hunt/` (`scripts/grove-hunt.ts`).
+- Weak: the stump is a low dark stump, not a cut one with rings. The bloom and the feather lie near the mist at the grove's south end. The bloom is not yet the one pink thing in the grey laurel. The chickadee does not help with the hunt (PRODUCT_SPEC §5.5 says it hints).
+- Draft lines for the author: the five `where` lines in `content/trials.ts`.
+
+**The keepsakes (DECISIONS E27), built the same evening on the author's yes.** `content/keepsakes.ts`, `game/keepsakes.ts` (`Keepsakes`, `withSharedZones`), `engine/fx/Keepsakes.ts`, four new `EngineApi` calls. Their zones are added after each mission's own, so a mission's prompt wins where they overlap. `scripts/keepsakes.ts` plays all three and writes stills to `artifacts/missions/keepsakes/`.
+- The bark boat: at the river bend from the grove chapter on, also in free roam. The four lines are said the first time in a session only.
+- The lighter: the prompt follows her from nightfall. On a save resumed part way up the trail the lantern is already lit.
+- The memory lights: four, beside the trail between his signs. The moments come in the story's order whichever light she reaches first. Taking them is not saved: a reload sets them out again.
+- Not checked: the natural walk from the meadow's transformation into the night (the check used a saved night); the low tier; whether a memory light can fall in a thicket on some tier (the zone is 2.6 m wide, so it stays reachable). No sound was made for these: the lighter uses the shop's switch click, the light the "found" cue, the boat the "water" cue.
+- For the author: the three prompts are drafts; Granny's lines are yours, copied from chapters one, four and five. PRODUCT_SPEC G3 says the game does not contain the story: these eleven short lines are the exception you asked for.
+
+**The author's story against the game, still open** (for the author to settle; none of it is built):
+1. The den is a cave behind the waterfall in the story; the game has a ledge beside the falls.
+2. Healing costs Sage a memory for a moment (the name of the town). Nothing in the game shows a cost.
+3. The fawn calls and the doe does not answer, until the creek runs. The meadow's deer could carry this.
+4. A rabbit-man guides her in the story; the game's guide is the chickadee (S12). The story has a library; the game has the bookstore (frozen, E16). Granny has a face and speaks at the creek in chapter five; the game keeps her faceless until dawn (S14).
+5. The story heals the creek with the brass key; the game uses the word-stones and her written memory (approved).
+
+**Exact next step:** the author plays the preview in their own Chrome and says whether the fans are quiet; then the cave den if they want it (the largest item left from the story); then the Nov 21 polish list and a critic pass (none has run on today's changes).
 
 ## 2026-11-19 night: third wave merged (read this first)
 

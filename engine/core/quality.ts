@@ -7,6 +7,20 @@ import type { Tier } from './params';
 export type Knobs = {
   renderScale: number;
   maxPixelRatio: number;
+  /** the drawing buffer never holds more than this many megapixels, whatever the screen: a Retina panel asks for 6 */
+  pixelBudget: number;
+  /** frames drawn a second at most; a 120 Hz display would otherwise double the work. Measuring lifts it (`?knobs=frameCap:1000`) */
+  frameCap: number;
+  /** shrink the drawing buffer when frames run late (off for measuring a fixed size) */
+  governor: boolean;
+  /** rays per pixel for ambient occlusion */
+  aoSamples: number;
+  /** the bloom's blur chain, as a share of the picture's width and height */
+  bloomScale: number;
+  /** contrast-adaptive sharpening of the finished picture, which is drawn smaller than the screen and stretched: 0 is the strongest, 2 none; null leaves the pass out */
+  sharpness: number | null;
+  /** multisampling on the scene pass: every sample is shaded for depth and stored, so it costs with the pixel count */
+  antialias: boolean;
   shadowMapSize: number;
   shadows: boolean;
   bloom: boolean;
@@ -23,10 +37,27 @@ export type Knobs = {
 };
 
 export const KNOBS: Record<Tier, Knobs> = {
-  low: { renderScale: 0.75, maxPixelRatio: 1, shadowMapSize: 1024, shadows: true, bloom: false, ao: false, density: 0.45, lodScale: 0.52, shadowReach: 18, hairCurls: 210 },
-  medium: { renderScale: 0.9, maxPixelRatio: 1.5, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 0.7, lodScale: 0.8, shadowReach: 24, hairCurls: 380 },
-  high: { renderScale: 1, maxPixelRatio: 2, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 1, lodScale: 1, shadowReach: 27, hairCurls: 560 },
+  low: { renderScale: 0.75, maxPixelRatio: 1, antialias: true, pixelBudget: 2.1, frameCap: 60, governor: true, aoSamples: 8, bloomScale: 0.5, sharpness: null, shadowMapSize: 1024, shadows: true, bloom: false, ao: false, density: 0.45, lodScale: 0.52, shadowReach: 18, hairCurls: 210 },
+  medium: { renderScale: 0.9, maxPixelRatio: 1.5, antialias: true, pixelBudget: 2.4, frameCap: 60, governor: true, aoSamples: 8, bloomScale: 0.25, sharpness: 0.7, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 0.7, lodScale: 0.8, shadowReach: 24, hairCurls: 380 },
+  high: { renderScale: 1, maxPixelRatio: 2, antialias: true, pixelBudget: 2.8, frameCap: 60, governor: true, aoSamples: 8, bloomScale: 0.25, sharpness: 0.7, shadowMapSize: 2048, shadows: true, bloom: true, ao: true, density: 1, lodScale: 1, shadowReach: 27, hairCurls: 560 },
 };
+
+/**
+ * `?knobs=ao:0,renderScale:0.7`: a tier with some knobs replaced, for measuring what each one costs. Unknown names
+ * and values that are not numbers are ignored.
+ */
+export function withOverrides(knobs: Knobs, overrides: string | null): Knobs {
+  if (!overrides) return knobs;
+  const out: Record<string, number | boolean | null> = { ...knobs };
+  for (const pair of overrides.split(',')) {
+    const [name, raw] = pair.split(':');
+    const value = Number(raw);
+    if (!name || !(name in knobs) || !Number.isFinite(value)) continue;
+    if (name === 'sharpness') out[name] = value < 0 ? (null as unknown as number) : value;
+    else out[name] = typeof knobs[name as keyof Knobs] === 'boolean' ? value !== 0 : value;
+  }
+  return out as Knobs;
+}
 
 /** the GPU name from an ANGLE renderer string ("ANGLE (Intel, Intel(R) UHD Graphics 620 (0x...) Direct3D11 ...)") */
 export function cleanGpuName(renderer: string): string {

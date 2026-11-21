@@ -1,3 +1,4 @@
+import type { Hide } from '@/engine/world/valley/layout';
 import type { GroveObjectKind } from '@/engine/fx/GroveObjects';
 import type { ClosingTask, Power, Powers } from './story/state';
 
@@ -101,10 +102,11 @@ export type EngineApi = {
   /** Chapters 1 and 2: what she holds out is gently refused: it stays in her hand, shivers, and a soft low knock sounds */
   refuseCarried(): void;
   /**
-   * Chapter 2: lay the grove's answers: `lying` on the forest floor (each moved to the nearest clear ground), `given`
-   * resting at the foot of the tree that took it. Returns where the lying ones came to rest; null takes them all away.
+   * Chapter 2: lay the grove's answers: `lying` hidden in the valley (each beside the real prop nearest its spot and
+   * north of `southLimit`, then on the nearest clear ground), `given` resting at the foot of the tree that took it.
+   * Returns where the lying ones came to rest; null takes them all away.
    */
-  setGroveObjects(layout: { lying: { kind: GroveObjectKind; x: number; z: number }[]; given: { kind: GroveObjectKind; x: number; z: number }[] } | null): { kind: GroveObjectKind; x: number; z: number }[] | null;
+  setGroveObjects(layout: { lying: ({ kind: GroveObjectKind } & Hide)[]; southLimit: number; given: { kind: GroveObjectKind; x: number; z: number }[] } | null): { kind: GroveObjectKind; x: number; z: number }[] | null;
   /** Chapter 2: she picks one up and carries it; one already in her hand goes back to where it lay */
   liftGroveObject(kind: GroveObjectKind): void;
   /** Chapter 2: from her hand to the foot of the tree that took it */
@@ -125,6 +127,14 @@ export type EngineApi = {
   setVoiceWisps(wisps: { animal: AnimalName; voice: AnimalName }[]): void;
   /** Chapter 4 */
   setLantern(on: boolean): void;
+  /** Granny's lighter: a spark and a small flame at Sage's hand; resolves when the flame has caught */
+  strikeLighter(): Promise<void>;
+  /** the memory lights hovering by the keeper's trail are exactly these (an empty list takes them away) */
+  setMemoryLights(lights: { id: string; x: number; z: number }[]): void;
+  /** one memory light comes to her hand and goes out there */
+  takeMemoryLight(id: string): Promise<void>;
+  /** a bark boat with a yellow flower is set on the creek from the bank at `from`; resolves when the water has carried it out of sight */
+  launchBarkBoat(from: { x: number; z: number }): Promise<void>;
   /** the lantern burns brighter as she nears this point; null = steady */
   setLanternTarget(target: { x: number; z: number } | null): void;
   setFireflies(on: boolean): void;
@@ -212,6 +222,8 @@ export type EngineApi = {
   readonly orbs: OrbApi;
   /** stop the world's clock and her controls (the pause screen) */
   setPaused(paused: boolean): void;
+  /** a film fills the screen: the world stops being drawn until it ends */
+  setCovered(covered: boolean): void;
   setVolume(volume: number): void;
   /** 1 = default mouse-look speed */
   setSensitivity(multiplier: number): void;

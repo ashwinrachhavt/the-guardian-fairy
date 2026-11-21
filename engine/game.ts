@@ -9,7 +9,7 @@ import { Assets } from './core/assets';
 import { drawBreakdown, type DrawRow } from './core/drawBreakdown';
 import { Reach } from './core/reach';
 import { readParams, TIMES_OF_DAY, type Params, type TimeOfDay } from './core/params';
-import { KNOBS, cleanGpuName, guessTier, webglRendererName } from './core/quality';
+import { KNOBS, withOverrides, cleanGpuName, guessTier, webglRendererName } from './core/quality';
 import { Lighting } from './sky/Lighting';
 import { GRADE } from './core/grade';
 import { Ambience } from './audio/Ambience';
@@ -17,7 +17,7 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, scatterValley, SITES, SPOTS, TRAIL, VALLEY, waterHalfWidth } from './world/valley/layout';
+import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, GROVE_HIDES, GROVE_HIDE_SOUTH_LIMIT, scatterValley, SITES, SPOTS, TRAIL, VALLEY, waterHalfWidth } from './world/valley/layout';
 import { waterLevelAt } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
@@ -42,19 +42,21 @@ import { VoiceWisps } from './fx/VoiceWisps';
 import { buildDenLedge } from './world/valley/denLedge';
 import { ledgeDressing } from './world/valley/ledgeDressing';
 import { glowBall } from './powers/glow';
+import { Keepsakes } from './fx/Keepsakes';
 import { listenReach, ORB, traceGlow } from './powers/rules';
 import { Reticle } from './powers/Reticle';
 import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
 import { Powers } from './powers/Powers';
 import type { OrbProbe } from './powers/EmberOrbs';
 import { buildBookstore } from './interiors/Bookstore';
+import { hidingSpot } from './world/valley/hides';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
 import { LENS_CLEAR, LENS_CLEAR_PLAY, SHOT_CLEAR, VIEW_TARGET } from './veg/viewClearance';
 import type { EngineApi, LaidFind, OrbHit, WordStonesLaid, Zone } from '@/game/EngineApi';
 import type { Power } from '@/game/story/state';
 import { loadSettings } from '@/game/settings';
 import { perchRocks, STONES } from '@/game/wanderFinds';
-import { givenSpot, GROVE_OBJECT_SPOTS } from '@/game/groveObjects';
+import { givenSpot } from '@/game/groveObjects';
 import { NOTE_PAGE_COUNT } from '@/game/story/state';
 
 export type GameStatus =
@@ -230,7 +232,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const gpu = cleanGpuName(webglRendererName());
   const chosen = loadSettings(window.localStorage).tier;
   const tier = params.tier ?? (params.test ? 'high' : chosen !== 'auto' ? chosen : guessTier(gpu));
-  const knobs = KNOBS[tier];
+  const knobs = withOverrides(KNOBS[tier], params.knobs);
 
   onStatus({ kind: 'loading', step: 'Waking the renderer' });
   const engine = await Engine.create(container, knobs, params.forceWebGL);
@@ -249,9 +251,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   ) as Record<Outfit, THREE.Texture>;
   const world = new WorldState();
   world.setLook(params.look);
+  /** every placement the valley is grown with on this tier */
+  const grown = scatterValley(knobs.density);
   const [valley, character, clipInfo] = await Promise.all([
     // the grove's five things and the stones on the ground are there to be seen: nothing low grows over them
-    buildValley(assets, knobs, world, [...perchRocks(), ...ledgeDressing()], [...Object.values(GROVE_OBJECT_SPOTS), ...Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => givenSpot(i)), ...STONES.filter((s) => !s.perch)]),
+    buildValley(assets, knobs, world, [...perchRocks(), ...ledgeDressing()], [...Object.values(GROVE_HIDES).map((hide) => hidingSpot(hide, grown, GROVE_HIDE_SOUTH_LIMIT)), ...Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => givenSpot(i)), ...STONES.filter((s) => !s.perch)]),
     assets.loadGLTF('/assets/character/sage.glb'),
     fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);
@@ -407,6 +411,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   wispGlow.renderOrder = wispHalo.renderOrder = 2;
   wisp.add(wispGlow, wispHalo);
   wisp.visible = false;
+  const keepsakes = new Keepsakes((x, z) => valley.heightfield.heightAt(x, z), (z) => waterLevelAt(valley.heightfield, z));
   const voiceWisps = new VoiceWisps((x, z) => valley.heightfield.heightAt(x, z));
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   // he and his hoard sit on top of the ledge
@@ -457,7 +462,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   let beaconEmbers = 0;
   let grannyUntil = 0;
   let grannyPetals = 0;
-  engine.scene.add(atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, voiceWisps.group, orbGlow, den.group, lantern, tracks, granny, spirit.group, beacon, sageFill);
+  engine.scene.add(keepsakes.group, atmosphere.sprite, motes.group, levitationWisp.group, words.group, markers.group, wordStones.group, wordStones.light, groveObjects.group, groveObjects.light, finds.group, chickadee.root, animals.group, wisp, voiceWisps.group, orbGlow, den.group, lantern, tracks, granny, spirit.group, beacon, sageFill);
   // set pieces are drawn only within reach of the camera, scaled by the tier as the trees' distances are; past it the
   // mist has them, and the GPU would still draw every part
   const fallsMist = valley.group.getObjectByName('falls-mist');
@@ -467,8 +472,10 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     new Reach(groveObjects.group, SITES.glassGrove, 90 * knobs.lodScale + SITES.glassGrove.radius),
     ...(fallsMist ? [new Reach(fallsMist, SITES.falls, 120 * knobs.lodScale)] : []),
   ];
+  /** the stumps, stones, logs and thickets a small thing can be hidden beside */
+  const hidingProps = grown.filter((p) => p.kind === 'stump' || p.kind === 'rottedStump' || p.kind === 'boulder' || p.kind === 'rock' || p.kind === 'log' || p.kind === 'brokenLog' || p.kind === 'rhodo');
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
-  const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
+  const plants = grown.filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
   const thickets = plants.filter((p) => p.kind === 'rhodo');
   /** how near the line from a to b passes to any canopy tree's trunk (m, on the map): a lens closer than a few metres is in its branches */
@@ -859,7 +866,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         return null;
       }
       const ground = (p: { x: number; z: number }) => ({ ...p, y: valley.heightfield.heightAt(p.x, p.z) });
-      const lying = layout.lying.map((p) => ({ kind: p.kind, ...nearestOpenGround(p.x, p.z, { x: Infinity, z: Infinity }) }));
+      const lying = layout.lying.map((p) => {
+        const spot = hidingSpot(p, hidingProps, layout.southLimit);
+        // the bank is not open ground (it is the water's edge), and that is where the river's stone belongs
+        return { kind: p.kind, ...(p.beside === 'water' ? spot : nearestOpenGround(spot.x, spot.z, { x: Infinity, z: Infinity })) };
+      });
       for (const p of lying) groveRest.set(p.kind, ground(p));
       groveObjects.lay(Object.fromEntries(lying.map((p) => [p.kind, ground(p)])));
       for (const p of layout.given) groveObjects.setDown(p.kind, ground(p));
@@ -910,6 +921,23 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     },
     setCarrying: (carrying) => {
       wisp.visible = carrying;
+    },
+    strikeLighter: async () => {
+      const hand = new THREE.Vector3();
+      ambience.shop('switch');
+      motes.swirl(() => player.handAnchor.getWorldPosition(hand), 12, 1.6, 'ember');
+      await tweens.wait(0.9);
+    },
+    setMemoryLights: (lights) => keepsakes.setLights(lights),
+    takeMemoryLight: async (id) => {
+      const hand = new THREE.Vector3();
+      await keepsakes.take(id, player.handAnchor);
+      ambience.power('found');
+      motes.swirl(() => player.handAnchor.getWorldPosition(hand), 14, 2.2, 'ember');
+    },
+    launchBarkBoat: (from) => {
+      ambience.power('water');
+      return keepsakes.launch(from);
     },
     setLantern: (on) => {
       lanternOn = on;
@@ -1177,9 +1205,13 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     orbs: powers.orbs,
     setPaused: (paused) => {
       engine.frozen = paused;
+      engine.still = paused;
       controlBeforePause = paused ? controlEnabled : controlBeforePause;
       controlEnabled = paused ? false : controlBeforePause;
       if (paused && document.pointerLockElement) document.exitPointerLock();
+    },
+    setCovered: (covered) => {
+      engine.covered = covered;
     },
     setVolume: (volume) => {
       ambience.volume = volume;
@@ -1338,6 +1370,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     levitationWisp.update(dt, player.position, player.movementState === 'levitating' || player.movementState === 'gliding');
     wordStones.update(dt, handAt, player.heading);
     groveObjects.update(dt);
+    keepsakes.update(dt, engine.elapsed);
     finds.update(dt, engine.camera.position);
     for (const at of finds.arrivals('ring', dt)) motes.swirl(() => at, 5, 1.6, 'rhodo');
     for (const at of finds.arrivals('cairn', dt)) {

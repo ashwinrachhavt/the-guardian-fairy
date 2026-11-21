@@ -14,6 +14,8 @@ export type Params = {
   look: 'illusion' | 'hollow' | 'restored';
   tod: TimeOfDay;
   tier: Tier | null;
+  /** ?knobs=name:value,...: replaces some of the tier's quality knobs (measuring) */
+  knobs: string | null;
   forceWebGL: boolean;
   freeze: boolean;
   hud: boolean;
@@ -41,6 +43,7 @@ export function readParams(search: string, production: boolean): Params {
     look: oneOf(get('look'), ['illusion', 'hollow', 'restored'] as const) ?? 'illusion',
     tod: oneOf(get('tod'), TIMES_OF_DAY) ?? 'morning',
     tier: oneOf(get('tier'), TIERS),
+    knobs: get('knobs'),
     forceWebGL: get('webgl') === '1',
     freeze: get('freeze') === '1',
     hud: get('hud') !== '0',

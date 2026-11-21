@@ -22,6 +22,7 @@ import { tracesFor } from './listenTraces';
 import { Wander, WANDER_ENTRY } from './wander';
 import { MeadowVoices } from './meadowVoices';
 import { KeeperTrail } from './keeperTrail';
+import { Keepsakes, withSharedZones } from './keepsakes';
 
 export type JournalEntry = { sense: Sense | null; text: string };
 export type StoryUi = {
@@ -118,13 +119,21 @@ export class Director {
   /** settles once the world is as the save describes */
   private readonly restored: Promise<void>;
 
+  private readonly api: EngineApi;
+  /** the small optional things from the author's story, laid over each chapter's mission */
+  private readonly keepsakes: Keepsakes;
+
   constructor(
     initial: StoryState,
-    private readonly api: EngineApi,
+    engineApi: EngineApi,
     private readonly ui: StoryUi,
     private readonly services: StoryServices,
   ) {
     this.state = initial;
+    // every mission sets its zones through this api, and the keepsakes' zones ride along after them
+    const zones = withSharedZones(engineApi, () => this.keepsakes.zones());
+    const api = (this.api = zones.api);
+    this.keepsakes = new Keepsakes({ api, state: () => this.state, say: (text, seconds) => ui.say(text, seconds), zonesChanged: zones.refresh });
     this.evening = {
       api,
       say: (text, seconds) => ui.say(text, seconds),
@@ -166,6 +175,7 @@ export class Director {
       say: (text, seconds) => ui.say(text, seconds),
       unsay: (text) => ui.unsay(text),
       setObjective: (text) => ui.setObjective(text),
+      lanternLit: () => this.keepsakes.lanternLit(),
       release: () => this.releaseHoard(),
     });
     api.onZoneEntered((id) => void this.entered(id));
@@ -202,6 +212,7 @@ export class Director {
   /** what to do next in the valley, from the story alone (the bookstore words its own steps) */
   private showObjective() {
     const { chapter, riverBeat, pagesFound, voices, keeperBeat, stonesPlaced, verseMended } = this.state;
+    this.keepsakes.sync();
     if (chapter === 'bookstore') return;
     const line =
       chapter === 'river'
@@ -637,6 +648,7 @@ export class Director {
 
   private async interacted(id: string) {
     if (await this.wander.interact(id)) return;
+    if (!this.busy && (await this.keepsakes.interact(id))) return;
     if (interactInShop(this.evening, id)) return;
     if (!this.busy && (await this.arrival.interact(id))) return;
     if (id === DONATION_BOX_ZONE.id) return this.findGrannyBook();
