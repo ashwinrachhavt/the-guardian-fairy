@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { buildValleyHeightfield, creekDistance, creekX, scatterValley, SITES, VALLEY, WATER_HALF_WIDTH, waterHalfWidth } from '@/engine/world/valley/layout';
 import { waterLevelAt } from '@/engine/world/valley/creek';
 import { CAIRN, MUSHROOMS, STONES } from '@/game/wanderFinds';
-import { GROVE_OBJECT_SPOTS } from '@/game/groveObjects';
 import { WANDER_ENTRY } from '@/game/wander';
 
 const hf = buildValleyHeightfield();
@@ -45,10 +44,5 @@ describe('the creek', () => {
 
   it('lies level across the plunge pool', () => {
     expect(waterLevelAt(hf, VALLEY.fallsZ + 1)).toBeCloseTo(waterLevelAt(hf, VALLEY.fallsZ + 8), 5);
-  });
-
-  it('grows nothing solid on the grove objects', () => {
-    const solid = scatterValley(1).filter((p) => (p.kind === 'rock' && !p.loose) || p.kind === 'boulder' || p.kind === 'rhodo' || p.kind === 'log' || p.kind === 'stump');
-    for (const spot of Object.values(GROVE_OBJECT_SPOTS)) expect(solid.some((p) => Math.hypot(p.x - spot.x, p.z - spot.z) < 1.5 * Math.max(1, p.scale))).toBe(false);
   });
 });

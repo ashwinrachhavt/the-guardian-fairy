@@ -7,7 +7,7 @@
 import { OBJECTIVES } from '@/content/objectives';
 import { GROVE_RIDDLES, RIDDLE_TEXT } from '@/content/trials';
 import type { GroveObjectKind } from '@/engine/fx/GroveObjects';
-import { NOTE_PAGE_SPOTS, SITES } from '@/engine/world/valley/layout';
+import { GROVE_HIDES, GROVE_HIDE_SOUTH_LIMIT, NOTE_PAGE_SPOTS, SITES } from '@/engine/world/valley/layout';
 import type { EngineApi, Zone } from './EngineApi';
 import { NOTE_PAGE_COUNT, type StoryEvent, type StoryState } from './story/state';
 
@@ -18,8 +18,10 @@ import { NOTE_PAGE_COUNT, type StoryEvent, type StoryState } from './story/state
 export const GROVE_ANSWERS: readonly GroveObjectKind[] = ['stone', 'acorn', 'feather', 'frond', 'bloom'];
 /** after this many wrong things offered to one tree, the right one glows */
 export const REFUSALS_BEFORE_GLOW = 2;
-/** or after this long since she first heard a tree's riddle without bringing it anything right (SCOPE_PLAN §2.3) */
-export const RIDDLE_HINT_SECONDS = 60;
+/** this long after she first heard a tree's riddle with nothing right brought, the tree says where to look */
+export const WHERE_HINT_SECONDS = 50;
+/** and this long after, the answer itself glows and guidance points to it (never stuck, SCOPE_PLAN §2.3) */
+export const RIDDLE_HINT_SECONDS = 120;
 
 /** how many wrong things each tree (by page) has refused so far */
 export type GroveTries = Readonly<Record<number, number>>;
@@ -40,14 +42,6 @@ export function objectsLying(pagesFound: readonly number[], carried: GroveObject
 /** the trees still asking (their pages not yet given up) */
 export const treesAsking = (pagesFound: readonly number[]) => Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => i).filter((p) => !pagesFound.includes(p));
 
-/**
- * Where the five lie: between the trees, in the middle of the grove where she walks, none at the foot of a tree.
- * [metres from the grove's middle, x and z]. The engine moves each to the nearest clear ground.
- */
-const OBJECT_OFFSETS: Readonly<Record<GroveObjectKind, readonly [number, number]>> = { feather: [0, 4], acorn: [-4, -1.5], frond: [5, 4.5], stone: [5.5, -7], bloom: [-6.5, 2.5] };
-export const GROVE_OBJECT_SPOTS: Readonly<Record<GroveObjectKind, { x: number; z: number }>> = Object.fromEntries(
-  Object.entries(OBJECT_OFFSETS).map(([kind, [dx, dz]]) => [kind, { x: SITES.glassGrove.x + dx, z: SITES.glassGrove.z + dz }]),
-) as Record<GroveObjectKind, { x: number; z: number }>;
 /** where a given answer rests: at the foot of its tree, a step toward the grove's middle */
 export function givenSpot(page: number): { x: number; z: number } {
   const tree = NOTE_PAGE_SPOTS[page]!;
@@ -64,6 +58,7 @@ const askZoneId = (page: number) => `tree-ask-${page}`;
 /** Listen shows a faint trace under each thing still lying on the grove floor (SCOPE_PLAN §4) */
 const traceId = (kind: GroveObjectKind) => `grove-${kind}`;
 const RIDDLE_SECONDS = 11;
+const WHERE_SECONDS = 8;
 
 export type GroveMission = {
   api: EngineApi;
@@ -87,7 +82,7 @@ export class GroveTrees {
   /** trees whose riddle she has heard (each starts its own wait for a hint once) */
   private readonly heard = new Set<number>();
   /** where each came to rest on the ground (the engine's answer) */
-  private lying: Partial<Record<GroveObjectKind, { x: number; z: number }>> = { ...GROVE_OBJECT_SPOTS };
+  private lying: Partial<Record<GroveObjectKind, { x: number; z: number }>> = {};
 
   constructor(private readonly mission: GroveMission) {}
 
@@ -109,7 +104,8 @@ export class GroveTrees {
     // once the grove is healed every tree has had its answer
     const pagesFound = chapter === 'grove' ? state().pagesFound : treesAsking([]);
     const laid = api.setGroveObjects({
-      lying: objectsLying(pagesFound, null).map((kind) => ({ kind, ...GROVE_OBJECT_SPOTS[kind] })),
+      lying: objectsLying(pagesFound, null).map((kind) => ({ kind, ...GROVE_HIDES[kind] })),
+      southLimit: GROVE_HIDE_SOUTH_LIMIT,
       given: pagesFound.map((page) => ({ kind: GROVE_ANSWERS[page]!, ...givenSpot(page) })),
     });
     for (const p of laid ?? []) this.lying[p.kind] = { x: p.x, z: p.z };
@@ -157,11 +153,13 @@ export class GroveTrees {
     return true;
   }
 
-  private ask(page: number) {
+  /** `again`: she asks a tree she has already heard, so it says where to look */
+  private ask(page: number, again = false) {
     const riddle = GROVE_RIDDLES[page];
     if (!riddle) return;
     this.listened = page;
-    this.mission.say(`${RIDDLE_TEXT.heading}: “${riddle.ask}”`, RIDDLE_SECONDS);
+    if (again && this.heard.has(page)) this.mission.say(riddle.where, WHERE_SECONDS);
+    else this.mission.say(`${RIDDLE_TEXT.heading}: “${riddle.ask}”`, RIDDLE_SECONDS);
     this.mission.waypointChanged();
     if (!this.heard.has(page)) {
       this.heard.add(page);
@@ -171,9 +169,12 @@ export class GroveTrees {
 
   /** never stuck: a riddle left unanswered a long while shows her its answer */
   private async hintLater(page: number) {
-    await this.mission.api.wait(RIDDLE_HINT_SECONDS);
-    const { chapter, pagesFound } = this.mission.state();
-    if (chapter !== 'grove' || pagesFound.includes(page) || this.glowing) return;
+    const unanswered = () => this.mission.state().chapter === 'grove' && !this.mission.state().pagesFound.includes(page);
+    await this.mission.api.wait(WHERE_HINT_SECONDS);
+    // not while she already carries its answer back, and not over another tree's words
+    if (unanswered() && this.listened === page && this.carried !== GROVE_ANSWERS[page]) this.mission.say(GROVE_RIDDLES[page]!.where, WHERE_SECONDS);
+    await this.mission.api.wait(RIDDLE_HINT_SECONDS - WHERE_HINT_SECONDS);
+    if (!unanswered() || this.glowing) return;
     this.showAnswer(page);
   }
 
@@ -214,7 +215,7 @@ export class GroveTrees {
     const page = Number(id.slice('page-'.length));
     if (state().pagesFound.includes(page)) return true;
     if (this.carried === null) {
-      this.ask(page);
+      this.ask(page, true);
       return true;
     }
     const held = this.carried;

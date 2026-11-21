@@ -3,7 +3,8 @@
  * river's lost words back to it, answers the glass trees' riddles and gives the animals back their voices. Every line here is a
  * DRAFT by Claude for the author to approve or rewrite. The riddles are old folk riddles, reworded.
  */
-export type Riddle = { ask: string; answer: string; others: readonly [string, string, string] };
+/** `where`: what the tree says when she asks again or waits: where such a thing would lie (the hunt, 2026-11-20) */
+export type Riddle = { ask: string; answer: string; others: readonly [string, string, string]; where: string };
 // `answer` and `others` were the old card's choices; in the world she answers with a thing (game/groveObjects.ts)
 
 export const TRIALS = {
@@ -28,11 +29,11 @@ export const RIVER_VERSE = {
 
 /** one riddle per glass tree, said as she comes near; the right thing brought to it thaws the tree and gives up its page */
 export const GROVE_RIDDLES: readonly Riddle[] = [
-  { ask: 'I have a bed but never sleep, a mouth but never speak. I run all day and have no feet.', answer: 'A river', others: ['The wind', 'A road', 'A clock'] },
-  { ask: 'I drink without a mouth and climb without hands. I count my years in rings.', answer: 'A tree', others: ['A candle', 'A well', 'A bell'] },
-  { ask: 'I answer though you never asked me twice. I have no voice but the one you lend me.', answer: 'An echo', others: ['A mirror', 'A shadow', 'A letter'] },
-  { ask: 'The more of me you take, the more of me you leave behind.', answer: 'Footsteps', others: ['Breaths', 'Leaves', 'Hours'] },
-  { ask: 'Hold me alone and I fade. Give me away and I am kept.', answer: 'A memory', others: ['A secret', 'A coin', 'A flame'] },
+  { ask: 'I have a bed but never sleep, a mouth but never speak. I run all day and have no feet.', answer: 'A river', others: ['The wind', 'A road', 'A clock'], where: 'Look where the creek lies still, beside the grove.' },
+  { ask: 'I drink without a mouth and climb without hands. I count my years in rings.', answer: 'A tree', others: ['A candle', 'A well', 'A bell'], where: 'Look where a tree once stood and only its stump is left.' },
+  { ask: 'I answer though you never asked me twice. I have no voice but the one you lend me.', answer: 'An echo', others: ['A mirror', 'A shadow', 'A letter'], where: 'Look among the great stones, where a call comes back.' },
+  { ask: 'The more of me you take, the more of me you leave behind.', answer: 'Footsteps', others: ['Breaths', 'Leaves', 'Hours'], where: 'Look back along the trail you came by.' },
+  { ask: 'Hold me alone and I fade. Give me away and I am kept.', answer: 'A memory', others: ['A secret', 'A coin', 'A flame'], where: 'Look up the slope, where the laurel still holds its colour.' },
 ];
 
 export const RIDDLE_TEXT = {

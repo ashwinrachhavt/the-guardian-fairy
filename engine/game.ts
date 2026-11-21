@@ -17,7 +17,7 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, scatterValley, SITES, SPOTS, TRAIL, VALLEY, waterHalfWidth } from './world/valley/layout';
+import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, GROVE_HIDES, GROVE_HIDE_SOUTH_LIMIT, scatterValley, SITES, SPOTS, TRAIL, VALLEY, waterHalfWidth } from './world/valley/layout';
 import { waterLevelAt } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
@@ -48,13 +48,14 @@ import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
 import { Powers } from './powers/Powers';
 import type { OrbProbe } from './powers/EmberOrbs';
 import { buildBookstore } from './interiors/Bookstore';
+import { hidingSpot } from './world/valley/hides';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
 import { LENS_CLEAR, LENS_CLEAR_PLAY, SHOT_CLEAR, VIEW_TARGET } from './veg/viewClearance';
 import type { EngineApi, LaidFind, OrbHit, WordStonesLaid, Zone } from '@/game/EngineApi';
 import type { Power } from '@/game/story/state';
 import { loadSettings } from '@/game/settings';
 import { perchRocks, STONES } from '@/game/wanderFinds';
-import { givenSpot, GROVE_OBJECT_SPOTS } from '@/game/groveObjects';
+import { givenSpot } from '@/game/groveObjects';
 import { NOTE_PAGE_COUNT } from '@/game/story/state';
 
 export type GameStatus =
@@ -249,9 +250,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   ) as Record<Outfit, THREE.Texture>;
   const world = new WorldState();
   world.setLook(params.look);
+  /** every placement the valley is grown with on this tier */
+  const grown = scatterValley(knobs.density);
   const [valley, character, clipInfo] = await Promise.all([
     // the grove's five things and the stones on the ground are there to be seen: nothing low grows over them
-    buildValley(assets, knobs, world, [...perchRocks(), ...ledgeDressing()], [...Object.values(GROVE_OBJECT_SPOTS), ...Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => givenSpot(i)), ...STONES.filter((s) => !s.perch)]),
+    buildValley(assets, knobs, world, [...perchRocks(), ...ledgeDressing()], [...Object.values(GROVE_HIDES).map((hide) => hidingSpot(hide, grown, GROVE_HIDE_SOUTH_LIMIT)), ...Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => givenSpot(i)), ...STONES.filter((s) => !s.perch)]),
     assets.loadGLTF('/assets/character/sage.glb'),
     fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);
@@ -467,8 +470,10 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     new Reach(groveObjects.group, SITES.glassGrove, 90 * knobs.lodScale + SITES.glassGrove.radius),
     ...(fallsMist ? [new Reach(fallsMist, SITES.falls, 120 * knobs.lodScale)] : []),
   ];
+  /** the stumps, stones, logs and thickets a small thing can be hidden beside */
+  const hidingProps = grown.filter((p) => p.kind === 'stump' || p.kind === 'rottedStump' || p.kind === 'boulder' || p.kind === 'rock' || p.kind === 'log' || p.kind === 'brokenLog' || p.kind === 'rhodo');
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
-  const plants = scatterValley(knobs.density).filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
+  const plants = grown.filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
   const thickets = plants.filter((p) => p.kind === 'rhodo');
   /** how near the line from a to b passes to any canopy tree's trunk (m, on the map): a lens closer than a few metres is in its branches */
@@ -859,7 +864,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         return null;
       }
       const ground = (p: { x: number; z: number }) => ({ ...p, y: valley.heightfield.heightAt(p.x, p.z) });
-      const lying = layout.lying.map((p) => ({ kind: p.kind, ...nearestOpenGround(p.x, p.z, { x: Infinity, z: Infinity }) }));
+      const lying = layout.lying.map((p) => {
+        const spot = hidingSpot(p, hidingProps, layout.southLimit);
+        // the bank is not open ground (it is the water's edge), and that is where the river's stone belongs
+        return { kind: p.kind, ...(p.beside === 'water' ? spot : nearestOpenGround(spot.x, spot.z, { x: Infinity, z: Infinity })) };
+      });
       for (const p of lying) groveRest.set(p.kind, ground(p));
       groveObjects.lay(Object.fromEntries(lying.map((p) => [p.kind, ground(p)])));
       for (const p of layout.given) groveObjects.setDown(p.kind, ground(p));

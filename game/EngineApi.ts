@@ -1,3 +1,4 @@
+import type { Hide } from '@/engine/world/valley/layout';
 import type { GroveObjectKind } from '@/engine/fx/GroveObjects';
 import type { ClosingTask, Power, Powers } from './story/state';
 
@@ -101,10 +102,11 @@ export type EngineApi = {
   /** Chapters 1 and 2: what she holds out is gently refused: it stays in her hand, shivers, and a soft low knock sounds */
   refuseCarried(): void;
   /**
-   * Chapter 2: lay the grove's answers: `lying` on the forest floor (each moved to the nearest clear ground), `given`
-   * resting at the foot of the tree that took it. Returns where the lying ones came to rest; null takes them all away.
+   * Chapter 2: lay the grove's answers: `lying` hidden in the valley (each beside the real prop nearest its spot and
+   * north of `southLimit`, then on the nearest clear ground), `given` resting at the foot of the tree that took it.
+   * Returns where the lying ones came to rest; null takes them all away.
    */
-  setGroveObjects(layout: { lying: { kind: GroveObjectKind; x: number; z: number }[]; given: { kind: GroveObjectKind; x: number; z: number }[] } | null): { kind: GroveObjectKind; x: number; z: number }[] | null;
+  setGroveObjects(layout: { lying: ({ kind: GroveObjectKind } & Hide)[]; southLimit: number; given: { kind: GroveObjectKind; x: number; z: number }[] } | null): { kind: GroveObjectKind; x: number; z: number }[] | null;
   /** Chapter 2: she picks one up and carries it; one already in her hand goes back to where it lay */
   liftGroveObject(kind: GroveObjectKind): void;
   /** Chapter 2: from her hand to the foot of the tree that took it */
