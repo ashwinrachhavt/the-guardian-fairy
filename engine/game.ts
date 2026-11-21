@@ -266,7 +266,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   // the keeper's ledge stands against the falls in every chapter; she stands on it like any rock
   const ledge = await buildDenLedge(valley.heightfield, assets, world);
   // and the cave over it, behind the falling water
-  const cave = buildDenCave(valley.heightfield, ledge.top, ledge.material);
+  const cave = buildDenCave(valley.heightfield, ledge.top, ledge.material, tier !== 'low');
   engine.scene.add(ledge.mesh, cave.mesh);
   const colliders = new Colliders([...valley.colliders, ...cave.colliders]);
   const cameraBlockers = new Colliders([...valley.cameraBlockers, ...cave.colliders]);
@@ -427,7 +427,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   void Promise.all((['hunched', 'turned', 'open'] as const).map((pose) => assets.loadTexture(`/assets/character/keeper/${pose}.webp`, { color: true, repeat: 1 })))
     .then(([hunched, turned, open]) => {
       for (const map of [hunched!, turned!, open!]) map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
-      den.setPortraits({ hunched: hunched!, turned: turned!, open: open! });
+      den.setPortraits({ hunched: hunched!, turned: turned!, open: open! }, tier !== 'low');
     })
     .catch(() => {});
   const lantern = new THREE.PointLight(0xf2c46d, 0, 15);

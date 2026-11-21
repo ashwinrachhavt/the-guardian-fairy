@@ -11,8 +11,8 @@ import type { Circle } from '../Colliders';
 import type { Heightfield } from '../Heightfield';
 import { creekX, DEN, DEN_CAVE, DEN_LEDGE } from './layout';
 
-/** rock is cut into vertices about this far apart (m): fine enough for its beds and blocks to show */
-const CELL = 0.5;
+/** rock is cut into vertices about this far apart (m): fine enough for its beds and blocks to show; coarser on the low tier */
+export const ROCK_CELL = { fine: 0.5, coarse: 1 } as const;
 const BED_METRES = 1.1;
 const BLOCK_METRES = 1.9;
 /** the furthest a face stands out from its block's box (m) */
@@ -74,9 +74,9 @@ function warp(p: THREE.Vector3) {
 }
 
 /** one block of living rock filling the box `min`..`max`, its edges worn round and its faces broken into beds and blocks */
-export function rockBlock(min: THREE.Vector3, max: THREE.Vector3, seed: number, look: RockLook): THREE.BufferGeometry {
+export function rockBlock(min: THREE.Vector3, max: THREE.Vector3, seed: number, look: RockLook, cell: number = ROCK_CELL.fine): THREE.BufferGeometry {
   const size = max.clone().sub(min);
-  const cuts = (metres: number) => Math.max(2, Math.min(44, Math.round(metres / CELL)));
+  const cuts = (metres: number) => Math.max(2, Math.min(44, Math.round(metres / cell)));
   const box = new THREE.BoxGeometry(size.x, size.y, size.z, cuts(size.x), cuts(size.y), cuts(size.z));
   box.deleteAttribute('uv');
   box.deleteAttribute('normal');
@@ -165,7 +165,8 @@ export const caveRoofTop = (heightfield: Heightfield) => heightfield.heightAt(cr
 
 export type DenCave = { mesh: THREE.Mesh; colliders: Circle[]; underside: number };
 
-export function buildDenCave(heightfield: Heightfield, top: number, material: THREE.Material): DenCave {
+/** `fine`: false on the low tier, where the rock is cut coarser and throws no shadow of its own */
+export function buildDenCave(heightfield: Heightfield, top: number, material: THREE.Material, fine: boolean): DenCave {
   const roofTop = caveRoofTop(heightfield);
   const { lipZ, outerX } = DEN_CAVE;
   // the ground falls away toward the pool: the walls are buried below the lowest of it
@@ -177,11 +178,11 @@ export function buildDenCave(heightfield: Heightfield, top: number, material: TH
     // inside the cave little sky reaches the stone
     shade: (p) => (underCaveRoof(p.x, p.z) && Math.abs(p.x - DEN.x) < DEN_CAVE.innerX + 0.4 && p.y < top + DEN_CAVE.height + 0.3 ? 0.55 + 0.45 * THREE.MathUtils.clamp((p.z - (lipZ - 4)) / 4, 0, 1) : 1),
   };
-  const geometry = mergeGeometries(caveBlocks(top, roofTop, lowest).map((b, i) => rockBlock(b.min, b.max, 3 + i * 1.7, look)));
+  const geometry = mergeGeometries(caveBlocks(top, roofTop, lowest).map((b, i) => rockBlock(b.min, b.max, 3 + i * 1.7, look, fine ? ROCK_CELL.fine : ROCK_CELL.coarse)));
   if (!geometry) throw new Error('buildDenCave: the rock did not merge');
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'den-cave';
-  mesh.castShadow = true;
+  mesh.castShadow = fine;
   mesh.receiveShadow = true;
   return { mesh, colliders: caveColliders(), underside: top + DEN_CAVE.height };
 }
