@@ -9,13 +9,17 @@ import type { Heightfield } from '../Heightfield';
 import type { WorldState } from '../WorldState';
 import { hollowed } from '../../veg/materials';
 import type { Vec3Node } from '../../core/tsl';
-import { creekX, PLUNGE_POOL, riffleAt, VALLEY, waterHalfWidth } from './layout';
+import { creekX, DEN_CAVE, PLUNGE_POOL, riffleAt, VALLEY, waterHalfWidth } from './layout';
 
 /** the creek's surface sits this far above the terrain along its centreline */
 export const WATER_ABOVE_BED = 0.42;
-/** the falls: water leaves the upper ledge at the lip and lands in the pool */
-export const FALLS_LIP_Z = VALLEY.fallsZ - 7;
-export const FALLS_POOL_Z = VALLEY.fallsZ + 1.5;
+/** the falls: the creek crosses the roof of the keeper's cave, leaves it at the lip and lands in the pool, a curtain across the cave's mouth */
+export const FALLS_LIP_Z = DEN_CAVE.lipZ;
+export const FALLS_POOL_Z = DEN_CAVE.lipZ + 1.3;
+/** the curtain is wide enough to hide most of the cave's mouth, with a gap at each side to pass by it */
+const FALLS_HALF_WIDTH = 3.3;
+/** where the creek's own bed ends at the top of the cliff and the cave's roof carries it on */
+const CLIFF_TOP_Z = DEN_CAVE.cliffTopZ;
 
 /** how much of the sky's colour running water gives back as its own light, and how bright a glint is against it */
 const SKY_IN_WATER = 0.3;
@@ -133,11 +137,12 @@ export function waterLevelAt(hf: Heightfield, z: number): number {
 /** the water reaches this far past its waterline, under the bank, so the ground and not the mesh draws its edge */
 const UNDER_BANK = 1.4;
 
-function ribbon(hf: Heightfield, zFrom: number, zTo: number): THREE.BufferGeometry {
+/** `level`: the water lies at this height all along, not on the creek's bed (the stretch over the cave's roof) */
+function ribbon(hf: Heightfield, zFrom: number, zTo: number, level?: number): THREE.BufferGeometry {
   const rows: Row[] = [];
   for (let z = zFrom; z <= zTo; z += 1) {
     const cx = creekX(z);
-    rows.push({ center: new THREE.Vector3(cx, waterLevelAt(hf, z), z), along: z, width: waterHalfWidth(z), riffle: riffleAt(z) });
+    rows.push({ center: new THREE.Vector3(cx, level ?? waterLevelAt(hf, z), z), along: z, width: level === undefined ? waterHalfWidth(z) : FALLS_HALF_WIDTH - UNDER_BANK, riffle: riffleAt(z) });
   }
   return strip(rows, [-1, -0.62, -0.3, 0, 0.3, 0.62, 1], (row) => row.width! + UNDER_BANK);
 }
@@ -145,9 +150,9 @@ function ribbon(hf: Heightfield, zFrom: number, zTo: number): THREE.BufferGeomet
 function fallsSheet(hf: Heightfield, world: WorldState): THREE.Mesh {
   const lipX = creekX(FALLS_LIP_Z);
   const poolX = creekX(FALLS_POOL_Z);
-  const top = hf.heightAt(lipX, FALLS_LIP_Z) + WATER_ABOVE_BED;
+  const top = hf.heightAt(creekX(CLIFF_TOP_Z), CLIFF_TOP_Z) + WATER_ABOVE_BED;
   const bottom = waterLevelAt(hf, FALLS_POOL_Z);
-  const arc = new THREE.QuadraticBezierCurve3(new THREE.Vector3(lipX, top, FALLS_LIP_Z), new THREE.Vector3((lipX + poolX) / 2, top + 0.2, FALLS_POOL_Z - 1), new THREE.Vector3(poolX, bottom, FALLS_POOL_Z));
+  const arc = new THREE.QuadraticBezierCurve3(new THREE.Vector3(lipX, top, FALLS_LIP_Z), new THREE.Vector3((lipX + poolX) / 2, top + 0.15, FALLS_POOL_Z - 0.35), new THREE.Vector3(poolX, bottom, FALLS_POOL_Z));
   const steps = 24;
   const rows = Array.from({ length: steps + 1 }, (_, i) => ({ center: arc.getPoint(i / steps), along: i / steps }));
   const x = attribute('across', 'float');
@@ -156,8 +161,8 @@ function fallsSheet(hf: Heightfield, world: WorldState): THREE.Mesh {
   const m = new THREE.MeshStandardNodeMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.3 });
   m.colorNode = hollowed(vec3(0.82, 0.88, 0.9) as unknown as Vec3Node, world);
   m.emissiveNode = vec3(0.1, 0.12, 0.13).mul(flow);
-  m.opacityNode = smoothstep(-0.45, 0.25, streaks).mul(0.95).mul(smoothstep(2.4, 1.6, x.abs())).mul(flow);
-  const mesh = new THREE.Mesh(strip(rows, [-1, -0.5, 0, 0.5, 1], () => 2.4), m);
+  m.opacityNode = smoothstep(-0.45, 0.25, streaks).mul(0.95).mul(smoothstep(FALLS_HALF_WIDTH, FALLS_HALF_WIDTH - 0.8, x.abs())).mul(flow);
+  const mesh = new THREE.Mesh(strip(rows, [-1, -0.5, 0, 0.5, 1], () => FALLS_HALF_WIDTH), m);
   mesh.name = 'falls';
   return mesh;
 }
@@ -200,11 +205,14 @@ export function buildCreek(hf: Heightfield, world: WorldState): Creek {
   const skyTint = uniform(new THREE.Color(0xc9cdbf));
   const material = waterMaterial(world, skyTint);
   const lower = new THREE.Mesh(ribbon(hf, POOL_HEAD_Z, VALLEY.zMax + 14), material);
-  const upper = new THREE.Mesh(ribbon(hf, VALLEY.zMin - 40, FALLS_LIP_Z + 0.5), material);
-  lower.receiveShadow = upper.receiveShadow = true;
+  const upper = new THREE.Mesh(ribbon(hf, VALLEY.zMin - 40, CLIFF_TOP_Z + 0.5), material);
+  // over the cave's roof to its lip, level with where it left the cliff
+  const over = new THREE.Mesh(ribbon(hf, CLIFF_TOP_Z + 0.5, FALLS_LIP_Z + 0.2, hf.heightAt(creekX(CLIFF_TOP_Z), CLIFF_TOP_Z) + WATER_ABOVE_BED), material);
+  over.name = 'creek-over-cave';
+  lower.receiveShadow = upper.receiveShadow = over.receiveShadow = true;
   lower.name = 'creek';
   upper.name = 'creek-upper';
   const group = new THREE.Group();
-  group.add(lower, upper, fallsSheet(hf, world), plungePool(hf, world), mist(hf, world));
+  group.add(lower, upper, over, fallsSheet(hf, world), plungePool(hf, world), mist(hf, world));
   return { group, skyTint };
 }

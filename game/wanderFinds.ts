@@ -6,7 +6,7 @@
  * About a third of the stones lie on top of high rocks that only levitation reaches. Those rocks are part of the
  * valley from the start (they are just big mossy boulders until then), laid over the scatter by `perchRocks`.
  */
-import { creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, VALLEY, type Placement } from '@/engine/world/valley/layout';
+import { creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, PLUNGE_POOL, SITES, VALLEY, type Placement } from '@/engine/world/valley/layout';
 import { FIND_COUNT, type FindKind } from './story/state';
 
 type Point = { x: number; z: number };
@@ -40,8 +40,8 @@ export const MUSHROOMS: readonly MushroomSpot[] = [
   { ...bank(-70, 10), nook: 'across the creek from the meadow trail, among the trunks' },
   { ...bank(-92, -22), nook: 'up the west slope above the trail' },
   { ...bank(-125, 12), nook: 'the east side below the falls' },
-  { ...bank(-149, 5.5), nook: 'behind the spray of the falls, at the pool’s east edge' },
-  { ...off(DEN, -2.5, 6.5), nook: 'near the keeper’s den, where the cliff meets the trees' },
+  { ...off(DEN, 4.4, -0.5), nook: 'behind the falling water, on the floor of the keeper’s cave' },
+  { ...off(DEN, -4.6, 1.5), nook: 'in the keeper’s cave, by its west wall' },
   { ...bank(40, -18), nook: 'the west side opposite the grove, where no path goes' },
 ];
 
@@ -78,8 +78,8 @@ export const FAIRY_RING_RADIUS = 2.5;
  * The skipping pool: the calm tail of the plunge pool below the falls. The cairn builds itself on its east bank, in
  * the falls' clearing, where no tree or thicket grows on any tier to hide it.
  */
-export const SKIPPING_POOL = bank(-144, 0);
-export const CAIRN = bank(-143, 4.8);
+export const SKIPPING_POOL = bank(PLUNGE_POOL.z, 0);
+export const CAIRN = bank(PLUNGE_POOL.z + 2.5, 5.2);
 
 export const findId = (kind: FindKind, index: number) => `${kind}-${index}`;
 export function parseFindId(id: string): { kind: FindKind; index: number } | null {

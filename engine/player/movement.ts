@@ -29,6 +29,8 @@ export type VerticalInput = {
   /** the height her feet would rest at where she is now: the ground, or the top of a rock or log */
   support: number;
   levitation: Levitation;
+  /** the highest her feet may rise here whatever the ceiling: rock overhead (the keeper's cave). Absent: open sky */
+  roof?: number;
 };
 
 export const VERTICAL = {
@@ -69,10 +71,10 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-dt * rate);
 
 /** advance her height by one frame; `body.vertical` may be replaced by the next state */
 export function stepVertical(body: Body, input: VerticalInput): void {
-  const { dt, support, levitation } = input;
+  const { dt, support, levitation, roof = Infinity } = input;
   const v = body.vertical;
   const canLevitate = levitation.enabled && levitation.ceilingMeters > 0;
-  const ceiling = support + levitation.ceilingMeters;
+  const ceiling = Math.min(support + levitation.ceilingMeters, Math.max(roof, support));
   switch (v.kind) {
     case 'grounded': {
       v.landing = Math.max(0, v.landing - dt);

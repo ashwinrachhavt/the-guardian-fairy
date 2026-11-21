@@ -18,6 +18,8 @@ export type Ground = {
   standAt(x: number, z: number, radius: number): number;
   resolve(x: number, z: number, radius: number): { x: number; z: number };
   contains(x: number, z: number, margin: number): boolean;
+  /** the highest her feet may rise at this spot (rock overhead); absent where the sky is open */
+  roofAt?(x: number, z: number): number;
 };
 
 /** one locomotion clip: its duration and the speed (m/s) its root motion was authored at */
@@ -265,7 +267,7 @@ export class Player {
     }
     const wasAirborne = this.inAir;
     this.motion.y = pos.y;
-    stepVertical(this.motion, { dt, jumpPressed: intent.jump, jumpHeld: intent.jumpHeld, support, levitation: this.levitation });
+    stepVertical(this.motion, { dt, jumpPressed: intent.jump, jumpHeld: intent.jumpHeld, support, levitation: this.levitation, roof: ground.roofAt?.(pos.x, pos.z) });
     pos.y = this.motion.y;
     if (wasAirborne && !this.inAir) this.onStep?.(false);
     this.root.rotation.y = this.heading;

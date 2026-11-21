@@ -34,8 +34,8 @@ export const WATER_HALF_WIDTH = 1.8;
 const POOLS: readonly (readonly [number, number, number])[] = [[138, 2.8, 4.5], [80, 3.0, 5.5], [30, 3.05, 6], [-56, 2.9, 5.5], [-116, 2.7, 4.5]];
 /** the riffles, where the bed steepens and the creek narrows and breaks white: [z, metres either way] */
 export const RIFFLES: readonly (readonly [number, number])[] = [[163, 3], [125, 2.4], [93, 2.6], [57, 3], [3, 3], [-24, 2.6], [-87, 3], [-129, 2.4]];
-/** the plunge pool under the falls: a bowl wider than the creek, its water level with its outflow */
-export const PLUNGE_POOL = { z: VALLEY.fallsZ + 4.5, halfLength: 5.5, halfWidth: 3.3, depth: 1.1 } as const;
+/** the plunge pool under the falls: a bowl wider than the creek, its water level with its outflow. It lies in front of the keeper's cave, where the water comes down off the cave's lip */
+export const PLUNGE_POOL = { z: VALLEY.fallsZ + 11, halfLength: 4.6, halfWidth: 3.3, depth: 1.1 } as const;
 /** 0..1: how much of a riffle the creek is at this z */
 export const riffleAt = (z: number) => RIFFLES.reduce((r, [rz, reach]) => Math.max(r, Math.exp(-(((z - rz) / reach) ** 2))), 0);
 /** 0..1: how far inside the plunge pool this z is */
@@ -129,15 +129,37 @@ export const TRAIL: readonly (readonly [number, number])[] = [
   [creekX(-138) - 6, -138],
 ];
 
-/** Bigfoot's den: the foot of the cliff beside the plunge pool */
-export const DEN = { x: creekX(VALLEY.fallsZ + 4) - 9, z: VALLEY.fallsZ + 5 };
+/** Bigfoot's den: in the cave behind the waterfall (the author's story, chapter five), on the creek's own line */
+export const DEN = { x: creekX(VALLEY.fallsZ + 2.5), z: VALLEY.fallsZ + 2.5 };
 
 /**
- * The keeper's ledge (SCOPE_PLAN §4): a shelf of rock against the foot of the falls, about 3 m above the ground in
- * front of it, with the den on top. She cannot walk or jump up it; she rises to it. A rounded rectangle with a ragged
- * edge; `rise` is its flat top above the ground at the den.
+ * The cave's floor (SCOPE_PLAN §4): a shelf of rock at the foot of the cliff, about 1.5 m above the banks and 3.6 m above the pool's bed in front of it
+ * (too high to hop, and within the 4 m she can rise from anywhere across the mouth), with the den on top. She cannot walk or jump up it; she rises to it, through the falling water or beside it. A
+ * rounded rectangle with a ragged edge; `rise` is its flat top above the ground at the den.
  */
-export const DEN_LEDGE = { x: DEN.x - 0.3, z: DEN.z - 0.6, halfX: 5.8, halfZ: 7.4, corner: 2.6, rise: 3.1 } as const;
+export const DEN_LEDGE = { x: DEN.x, z: DEN.z - 0.3, halfX: 6.8, halfZ: 5.8, corner: 2.2, rise: 2.5 } as const;
+
+/**
+ * The cave over that shelf: a roof of rock reaching out from the top of the cliff, with the creek running over it
+ * and falling from its lip as a curtain across the mouth; a wall down each side and a jamb at each side of the mouth,
+ * so the mouth is narrower than the cave. All in metres; x is measured from the den, heights from the shelf's top.
+ */
+export const DEN_CAVE = {
+  /** the roof's front edge, where the water leaves it */
+  lipZ: DEN_LEDGE.z + DEN_LEDGE.halfZ + 1.3,
+  /** the cliff the roof grows out of, and where the creek comes to the cliff's top */
+  backZ: VALLEY.fallsZ - 8,
+  cliffTopZ: VALLEY.fallsZ - 7,
+  /** inner faces of the side walls, and their outer faces */
+  innerX: 6.3,
+  outerX: 8.6,
+  /** the mouth's half width between the jambs */
+  mouthX: 5.2,
+  /** how far back from the lip the jambs go */
+  jambDepth: 2.2,
+  /** the roof's underside above the shelf */
+  height: 4.7,
+} as const;
 
 /** she walks no further up the valley than the foot of the falls: the steep ground above it is the valley's head */
 export const HEAD_OF_VALLEY_Z = VALLEY.fallsZ - 2;
@@ -185,7 +207,7 @@ export const onDenLedge = (x: number, z: number, pad = 0) => denLedgeDistance(x,
 
 /** the seven signs of his passing, meadow to den, a little off the trail (yaw: the way he was walking) */
 export const CLUES: readonly { x: number; z: number; yaw: number }[] = (() => {
-  const path: [number, number][] = [[SITES.meadow.x + 2, SITES.meadow.z - 12], ...TRAIL.slice(11).map(([x, z]) => [x, z] as [number, number]), [DEN.x + 4, DEN.z + 7]];
+  const path: [number, number][] = [[SITES.meadow.x + 2, SITES.meadow.z - 12], ...TRAIL.slice(11).map(([x, z]) => [x, z] as [number, number]), [DEN.x - 5.5, PLUNGE_POOL.z + 1]];
   const lengths = path.slice(1).map(([x, z], i) => Math.hypot(x - path[i]![0], z - path[i]![1]));
   const total = lengths.reduce((a, b) => a + b, 0);
   return Array.from({ length: 7 }, (_, k) => {

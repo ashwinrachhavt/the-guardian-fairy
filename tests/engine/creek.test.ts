@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildValleyHeightfield, creekDistance, creekX, scatterValley, SITES, VALLEY, WATER_HALF_WIDTH, waterHalfWidth } from '@/engine/world/valley/layout';
+import { buildValleyHeightfield, creekDistance, creekX, PLUNGE_POOL, scatterValley, SITES, VALLEY, WATER_HALF_WIDTH, waterHalfWidth } from '@/engine/world/valley/layout';
 import { waterLevelAt } from '@/engine/world/valley/creek';
 import { CAIRN, MUSHROOMS, STONES } from '@/game/wanderFinds';
 import { WANDER_ENTRY } from '@/game/wander';
@@ -43,6 +43,6 @@ describe('the creek', () => {
   });
 
   it('lies level across the plunge pool', () => {
-    expect(waterLevelAt(hf, VALLEY.fallsZ + 1)).toBeCloseTo(waterLevelAt(hf, VALLEY.fallsZ + 8), 5);
+    expect(waterLevelAt(hf, PLUNGE_POOL.z - PLUNGE_POOL.halfLength + 0.5)).toBeCloseTo(waterLevelAt(hf, PLUNGE_POOL.z + PLUNGE_POOL.halfLength - 0.5), 5);
   });
 });

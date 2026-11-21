@@ -118,13 +118,15 @@ export class Motes {
       const r = this.rand;
       const out3 = new THREE.Vector3((r() - 0.5) * 30, 9 + r() * 14, 20 + r() * 70);
       const curl = new THREE.Vector3((r() - 0.5) * 6, 0, (r() - 0.5) * 6);
-      const rise = 2.5 + r() * 2.5;
+      // a low first lift and a late climb: they leave the cave by its mouth before they go up over the valley
+      const rise = 1.2 + r() * 1.2;
       const life = seconds * (0.6 + r() * 0.4);
       const leave = r() * seconds * 0.45;
       const color = i % 3 === 0 ? 'rhodo' : 'ember';
       for (let j = 0; j < (i % 2 === 0 ? RELEASE_STREAM : 1); j++) {
         this.spawn(color, life, leave + j * 0.14, j === 0 ? 0.3 : 0.2, (k, out) => {
           out.copy(from).addScaledVector(out3, k * k).addScaledVector(curl, Math.sin(k * Math.PI));
+          out.y -= out3.y * k * k * (1 - k);
           out.y += Math.sin(Math.min(1, k * 2.5) * Math.PI * 0.5) * rise;
         });
       }

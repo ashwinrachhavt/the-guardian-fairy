@@ -1,7 +1,7 @@
 # Handoff
 
 **Last updated:** 2026-11-20 evening.
-**State:** branch `feat/p11-load-and-hunt`, cut from `feat/p10-valley-map` after pull request 8 was merged into `main` (the author played that build). `pnpm check` passes (240 tests, 1 skipped). `pnpm playthrough` passed on a production build of the final code, keepsakes included (59 checks). Pushed; the branch push makes the Vercel preview. Port 3100 was held by another project's dev server, so the harness ran against `next start -p 3131` with `BASE_URL`.
+**State:** branch `feat/p11-load-and-hunt`, cut from `feat/p10-valley-map` after pull request 8 was merged into `main` (the author played that build). `pnpm check` passes (245 tests, 1 skipped). `pnpm playthrough` passed with the cave and the solid keeper in (59 checks); the last change after it only made the low tier's cave and keeper coarser. Pull request 9 into `main` is open; merging it is a production deploy and needs the author's yes. Pushed; the branch push makes the Vercel preview. Port 3100 was held by another project's dev server, so the harness ran against `next start -p 3131` with `BASE_URL`.
 
 ## 2026-11-20: the load on the GPU, and the grove as a hunt (read this first)
 
@@ -26,14 +26,21 @@ The author played the build and said: the graphics are good; the GPU and the fan
 - Not checked: the natural walk from the meadow's transformation into the night (the check used a saved night); the low tier; whether a memory light can fall in a thicket on some tier (the zone is 2.6 m wide, so it stays reachable). No sound was made for these: the lighter uses the shop's switch click, the light the "found" cue, the boat the "water" cue.
 - For the author: the three prompts are drafts; Granny's lines are yours, copied from chapters one, four and five. PRODUCT_SPEC G3 says the game does not contain the story: these eleven short lines are the exception you asked for.
 
-**The author's story against the game, still open** (for the author to settle; none of it is built):
-1. The den is a cave behind the waterfall in the story; the game has a ledge beside the falls.
-2. Healing costs Sage a memory for a moment (the name of the town). Nothing in the game shows a cost.
-3. The fawn calls and the doe does not answer, until the creek runs. The meadow's deer could carry this.
-4. A rabbit-man guides her in the story; the game's guide is the chickadee (S12). The story has a library; the game has the bookstore (frozen, E16). Granny has a face and speaks at the creek in chapter five; the game keeps her faceless until dawn (S14).
-5. The story heals the creek with the brass key; the game uses the word-stones and her written memory (approved).
+**The cave and the keeper (DECISIONS E28, E29), built the same night on the author's word.**
+- The cave: `DEN_CAVE` and the moved `DEN`, `DEN_LEDGE` and `PLUNGE_POOL` in `layout.ts`; `engine/world/valley/denCave.ts` (rock blocks worn round, bedded and warped; colliders; `underCaveRoof`); `creek.ts` carries the water over the roof and drops it from the lip. The shelf is 2.5 m above the den's ground: about 1.5 m above the banks and 3.6 m above the pool's bed, so it cannot be hopped and can be risen to anywhere across the mouth. Under the roof her levitation stops 2 m below the rock. Stills: `scripts/cave-shots.ts` → `artifacts/cave/`.
+- The keeper: `engine/actors/keeperRelief.ts` (pure, tested) and `Den.setPortraits`. Stills from four sides: `scripts/keeper-shot.ts` → `artifacts/keeper/`.
+- Low tier: the rock is cut at 1 m and the keeper on a 64-cell grid, neither casting shadows. `pnpm perf --spots=falls,den`: high 211 draws, 1.29 to 1.37 M triangles; low 140 draws, about 420k.
+- Moved with the pool: the dawn spirit (`DAWN_SPIRIT`, over the pool's east edge), the cairn, the skipping pool, the last stretch of the keeper's trail, two free-roam finds (now inside the cave), the release camera (`RELEASE_VIEW`, looking in past the edge of the falling water).
+- Weak: from behind the keeper is a rounded furry mass with no shoulders or head shape. Seen from outside by day he shows through the water. The cave's inside faces are one-sided, so a camera pushed into a wall sees out. The back of the cave is plain. The released lights can clip the roof's lip on their way out. The ledge's own dressing (ferns, boulders) was not re-laid for the cave. Not checked: the map's drawing of the den, Safari, the release and dawn on the low tier.
+- Draft lines changed: `toTheKeeper` and `ledgeHint` in `content/objectives.ts`.
 
-**Exact next step:** the author plays the preview in their own Chrome and says whether the fans are quiet; then the cave den if they want it (the largest item left from the story); then the Nov 21 polish list and a critic pass (none has run on today's changes).
+**The author's story against the game, still open** (for the author to settle; none of it is built):
+1. Healing costs Sage a memory for a moment (the name of the town). Nothing in the game shows a cost.
+2. The fawn calls and the doe does not answer, until the creek runs. The meadow's deer could carry this.
+3. A rabbit-man guides her in the story; the game's guide is the chickadee (S12). The story has a library; the game has the bookstore (frozen, E16). Granny has a face and speaks at the creek in chapter five; the game keeps her faceless until dawn (S14).
+4. The story heals the creek with the brass key; the game uses the word-stones and her written memory (approved).
+
+**Exact next step:** the author plays the preview in their own Chrome and says whether the fans are quiet; then a true sculpted keeper if they want one (image-to-3D from the reference sheet: credits, so their yes); then the Nov 21 polish list and a critic pass (none has run on today's changes).
 
 ## 2026-11-19 night: third wave merged (read this first)
 

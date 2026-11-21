@@ -64,9 +64,9 @@ export const inDarkStretch = (distance: number, visible: boolean) => distance < 
 export const jarsDone = (opened: number) => opened >= JARS_TO_OPEN;
 
 /** on the ledge, where she sits with him (well inside the ledge's edge, so it cannot be reached from below) */
-export const DEN_ZONE: Zone = { id: 'den', x: DEN.x + 2.3, z: DEN.z + 3.6, radius: 2.2, prompt: OBJECTIVES.sitWithKeeper };
+export const DEN_ZONE: Zone = { id: 'den', x: DEN.x + 2.3, z: DEN.z + 2.3, radius: 2.1, prompt: OBJECTIVES.sitWithKeeper };
 /** once she stands on the ledge the trail counts as followed, every sign read or not */
-export const DEN_APPROACH: Zone = { id: 'den-approach', x: DEN_LEDGE.x, z: DEN_LEDGE.z + 2, radius: 3.6 };
+export const DEN_APPROACH: Zone = { id: 'den-approach', x: DEN_LEDGE.x, z: DEN_LEDGE.z + 1.2, radius: 3.6 };
 /** the front of the ledge, where the hints point when she is to rise to it */
 const LEDGE_FRONT = { x: DEN_LEDGE.x + 1, z: DEN_LEDGE.z + DEN_LEDGE.halfZ - 1.2 };
 
