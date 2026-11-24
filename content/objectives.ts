@@ -39,11 +39,11 @@ export const OBJECTIVES = {
   tracking: 'Follow his trail up the valley',
   listenForTrail: 'His trail is there for one who listens. Hold Q.',
   trackingHint: 'Hold Q and look for the glow of his tracks. The next sign is near.',
-  darkStretch: 'Too dark to see his trail here. Light it with an ember orb.',
+  darkStretch: 'Too dark to see his trail here. Light it with a bolt from your staff.',
   toTheKeeper: 'His cave is behind the falling water. Jump, then hold Space to rise to it',
   ledgeHint: 'The cave’s floor is above you, behind the water. Jump, and keep holding Space to rise.',
   sitWithKeeper: 'Sit with the keeper',
-  jars: (open: number, total: number) => `Break the jars with ember orbs · ${open} of ${total}`,
+  jars: (open: number, total: number) => `Break the jars with bolts from your staff · ${open} of ${total}`,
   jarsHint: 'Aim at the jars around him and click to break them open.',
   dawn: 'Walk down to the creek',
   /** when she walks up against the mist that hides the chapters ahead */

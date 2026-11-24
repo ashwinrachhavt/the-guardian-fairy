@@ -10,6 +10,8 @@ import type { Intent } from '../core/Input';
 import { addCurls, addGlasses, darkenBaseHair, findBodyMaterial, headFrame } from './appearance';
 import { CarryPose } from './carryPose';
 import { FloatPose } from './floatPose';
+import { buildStaff, type Staff } from './staff';
+import { StaffPose } from './staffPose';
 import { NO_LEVITATION, VERTICAL, isAirborne, stepVertical, verticalSpeed, type Body, type Levitation, type VerticalKind } from './movement';
 
 export type Ground = {
@@ -57,6 +59,10 @@ const FLOAT_POSE_SECONDS = 0.25;
 const HOVER_BOB = { meters: 0.05, seconds: 2.6 };
 /** how long her arm takes to come up to carry, or to let go (s) */
 const CARRY_SECONDS = 0.3;
+/** how long her left arm takes to close on the staff once it is hers (s) */
+const STAFF_SECONDS = 0.4;
+/** the staff's light flares as a bolt leaves it, by this much, and settles over this long (s) */
+const STAFF_FLARE = { level: 3, seconds: 0.3 };
 
 type Locomotion = 'idle' | 'walk' | 'jog';
 type AirClip = 'jump_start' | 'fall' | 'land';
@@ -90,8 +96,15 @@ export class Player {
   private airWeight = 0;
 
   private readonly body: THREE.MeshStandardMaterial;
-  /** the guardian's layered clothes: built once, shown when she has become the forest's guardian */
+  /** the guardian's layered clothes and, last, her staff: built once, shown when she has become the forest's guardian */
   private readonly guardian: THREE.Object3D[];
+  private readonly staff: Staff;
+  private readonly staffPose: StaffPose;
+  /** how far her left hand has closed on the staff, 0..1 */
+  private staffAmount = 0;
+  /** seconds since a bolt last left the staff */
+  private sinceBolt = Infinity;
+  private readonly staffTipAt = new THREE.Vector3();
   private readonly carryPose: CarryPose;
   private carrying = false;
   /** how far her arm has come up to carry, 0..1 */
@@ -104,12 +117,12 @@ export class Player {
   private bobClock = 0;
   private readonly model: THREE.Object3D;
 
-  constructor(gltf: GLTF, clips: Record<string, ClipInfo>, look: { curls: number }) {
+  constructor(gltf: GLTF, clips: Record<string, ClipInfo>, look: { curls: number; staffShadow: boolean }) {
     const model = gltf.scene;
     const frame = headFrame(model);
     addGlasses(frame);
     addCurls(frame, look.curls);
-    this.guardian = addGuardianClothes(model, frame);
+    const clothes = addGuardianClothes(model, frame);
     darkenBaseHair(model);
     this.body = findBodyMaterial(model);
     model.traverse((o) => {
@@ -123,6 +136,12 @@ export class Player {
     this.root.add(model);
     this.carryPose = new CarryPose(this.root, model);
     this.floatPose = new FloatPose(this.root, model);
+    this.staffPose = new StaffPose(this.root, model);
+    this.staff = buildStaff(look.staffShadow);
+    this.staff.mesh.visible = false;
+    this.staffPose.grip.add(this.staff.mesh);
+    // woven on last: the forest dresses her, then puts the staff in her hand
+    this.guardian = [...clothes, this.staff.mesh];
     this.model = model;
     this.mixer = new THREE.AnimationMixer(model);
     const action = (name: Locomotion) => {
@@ -183,6 +202,19 @@ export class Player {
    */
   get handAnchor(): THREE.Object3D {
     return this.carryPose.anchor;
+  }
+
+  /** the tip of her staff as her pose last left it (world) written to `out`; false while she has no staff */
+  staffTip(out: THREE.Vector3): boolean {
+    if (!this.staff.mesh.visible) return false;
+    out.copy(this.staffTipAt);
+    return true;
+  }
+
+  /** a bolt leaves the staff: her arm goes out with it and its light flares */
+  thrustStaff() {
+    this.sinceBolt = 0;
+    this.staffPose.thrust();
   }
 
   get position(): THREE.Vector3 {
@@ -310,12 +342,21 @@ export class Player {
     }
     this.carryPose.release();
     this.floatPose.release();
+    this.staffPose.release();
     this.mixer.update(dt);
     this.carryAmount = THREE.MathUtils.clamp(this.carryAmount + (this.carrying ? dt : -dt) / CARRY_SECONDS, 0, 1);
     const carry = smoothstep01(this.carryAmount);
     this.floatAmount += ((floating ? 1 : 0) - this.floatAmount) * (1 - Math.exp(-dt / FLOAT_POSE_SECONDS));
-    this.floatPose.apply(dt, smoothstep01(this.floatAmount), 1 - carry);
+    const held = this.staff.mesh.visible;
+    this.staffAmount = THREE.MathUtils.clamp(this.staffAmount + (held ? dt : -dt) / STAFF_SECONDS, 0, 1);
+    const staff = smoothstep01(this.staffAmount);
+    const float = smoothstep01(this.floatAmount);
+    this.floatPose.apply(dt, float, { left: 1 - staff, right: 1 - carry });
     this.carryPose.apply(carry * ground);
+    this.staffPose.apply(dt, staff, running * moving, float);
+    this.sinceBolt += dt;
+    this.staff.level.value = 1 + STAFF_FLARE.level * Math.max(0, 1 - this.sinceBolt / STAFF_FLARE.seconds) ** 2;
+    if (held) this.staff.tip.getWorldPosition(this.staffTipAt);
     // the bob rides on the model, not on her height: the vertical state stays exact
     this.bobAmount += ((state.kind === 'levitating' ? 1 : 0) - this.bobAmount) * (1 - Math.exp(-dt / 0.6));
     this.bobClock = (this.bobClock + dt) % HOVER_BOB.seconds;

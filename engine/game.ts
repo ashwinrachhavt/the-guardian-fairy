@@ -44,11 +44,11 @@ import { buildDenCave, underCaveRoof } from './world/valley/denCave';
 import { ledgeDressing } from './world/valley/ledgeDressing';
 import { glowBall } from './powers/glow';
 import { Keepsakes } from './fx/Keepsakes';
-import { listenReach, ORB, traceGlow } from './powers/rules';
+import { listenReach, traceGlow } from './powers/rules';
 import { Reticle } from './powers/Reticle';
 import { GrannySpirit, SPIRIT_HEIGHT } from './actors/GrannySpirit';
 import { Powers } from './powers/Powers';
-import type { OrbProbe } from './powers/EmberOrbs';
+import type { OrbProbe } from './powers/Projectiles';
 import { buildBookstore } from './interiors/Bookstore';
 import { hidingSpot } from './world/valley/hides';
 import { ORIGIN, resolveInRoom, ROOM, SHOP_SPAWN, wallDistance, WINDOW_SILL } from './interiors/layout';
@@ -308,7 +308,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   };
   applyLight(tod);
 
-  const player = new Player(character, clipInfo, { curls: knobs.hairCurls });
+  const player = new Player(character, clipInfo, { curls: knobs.hairCurls, staffShadow: tier !== 'low' });
   let outfit: Outfit = 'forest';
   player.wear(outfitTextures[outfit]);
   engine.scene.add(player.root);
@@ -505,7 +505,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     }
     return best;
   };
-  /** an ember orb's path, sampled: the first solid thing at a point, nearest kinds first */
+  /** the path of an orb or a bolt, sampled: the first solid thing at a point, nearest kinds first */
   const probe: OrbProbe = (p) => {
     if (place !== 'forest') return null;
     const earth = valley.heightfield.heightAt(p.x, p.z);
@@ -547,7 +547,9 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     probe,
     levitate: (levitation) => player.setLevitation(levitation),
     startle: (at) => void chickadee.startle(at),
-    aimTargets: (out) => {
+    staffTip: (out) => player.staffTip(out),
+    thrustStaff: () => player.thrustStaff(),
+    aimTargets: (out, range) => {
       if (place !== 'forest') return 0;
       let n = 0;
       const put = (x: number, y: number, z: number) => {
@@ -564,7 +566,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       for (const d of darkPlaces) put(d.x, valley.heightfield.heightAt(d.x, d.z) + 0.2, d.z);
       if (world.glass.value > 0) {
         for (const t of canopyTrees) {
-          if (Math.abs(t.x - player.position.x) > ORB.assistRange || Math.abs(t.z - player.position.z) > ORB.assistRange) continue;
+          if (Math.abs(t.x - player.position.x) > range || Math.abs(t.z - player.position.z) > range) continue;
           if (world.glassAtPoint(t.x, t.z) > 0.4) put(t.x, valley.heightfield.heightAt(t.x, t.z) + 1.3, t.z);
         }
       }
@@ -1542,7 +1544,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       },
       traces: () => powers.traces.list(),
       castOrb: () => powers.cast(engine.elapsed),
-      castOrbAt: (x, y, z) => powers.castAt(new THREE.Vector3(x, y, z), engine.elapsed),
+      castOrbAt: (x, y, z) => powers.castAt({ x, y, z }, engine.elapsed),
       orbScatter: () => powers.scatter.count,
       castOrbToward: (x, y, z) => powers.castToward({ x, y, z }, engine.elapsed),
       jars: () => den.jarPositions.flatMap((p, i) => (den.broken.has(i) ? [] : [{ x: p.x, y: p.y, z: p.z }])),
