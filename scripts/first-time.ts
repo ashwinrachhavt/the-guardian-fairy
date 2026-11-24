@@ -9,7 +9,7 @@
  */
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { CLUES, DEN, DEN_LEDGE, MEADOW_ANIMALS, TRAIL } from '../engine/world/valley/layout';
+import { CLUES, DEN, DEN_LEDGE, ANIMALS_WANDERED, TRAIL } from '../engine/world/valley/layout';
 import { voiceOrigin } from '../game/meadowVoices';
 import { initialVoices, type Animal } from '../game/puzzle/voices';
 import { GROVE_RIDDLES, RIVER_VERSE } from '../content/trials';
@@ -72,17 +72,17 @@ async function readThread(voice: Animal): Promise<Animal | null> {
   const marks = (await page.evaluate(() => window.__sage!.traces())).filter((t) => t.revealed && t.id.startsWith(`thread-${voice}-`));
   await page.evaluate(() => window.__sage!.listen(false));
   if (marks.length < 2) return null;
-  const from = MEADOW_ANIMALS[voiceOrigin(voice)];
+  const from = ANIMALS_WANDERED[voiceOrigin(voice)];
   const far = marks.reduce((a, b) => (Math.hypot(b.x - from.x, b.z - from.z) > Math.hypot(a.x - from.x, a.z - from.z) ? b : a));
   const dir = Math.atan2(far.x - from.x, far.z - from.z);
-  const others = (Object.keys(MEADOW_ANIMALS) as Animal[]).filter((a) => a !== voiceOrigin(voice));
-  const turn = (a: Animal) => Math.abs(Math.atan2(Math.sin(Math.atan2(MEADOW_ANIMALS[a].x - from.x, MEADOW_ANIMALS[a].z - from.z) - dir), Math.cos(Math.atan2(MEADOW_ANIMALS[a].x - from.x, MEADOW_ANIMALS[a].z - from.z) - dir)));
+  const others = (Object.keys(ANIMALS_WANDERED) as Animal[]).filter((a) => a !== voiceOrigin(voice));
+  const turn = (a: Animal) => Math.abs(Math.atan2(Math.sin(Math.atan2(ANIMALS_WANDERED[a].x - from.x, ANIMALS_WANDERED[a].z - from.z) - dir), Math.cos(Math.atan2(ANIMALS_WANDERED[a].x - from.x, ANIMALS_WANDERED[a].z - from.z) - dir)));
   return others.sort((a, b) => turn(a) - turn(b))[0] ?? null;
 }
 
 /** she walks to a few steps from the animal and sends the voice in her hands to it on an orb */
 async function sendVoiceTo(animal: Animal) {
-  const at = MEADOW_ANIMALS[animal];
+  const at = ANIMALS_WANDERED[animal];
   const [x, , z] = await here();
   const d = Math.hypot(at.x - x!, at.z - z!);
   if (d > 6) await walkToward(at.x + ((x! - at.x) / d) * 4.5, at.z + ((z! - at.z) / d) * 4.5, 10, 1.2);
@@ -204,10 +204,10 @@ try {
       if (s.chapter === 'meadow' && s.voices) {
         const carried = s.voices.carried;
         if (carried === null) {
-          const wisp = (Object.keys(MEADOW_ANIMALS) as Animal[]).find((a) => s.voices!.holding[a] !== null && s.voices!.holding[a] !== a);
-          if (wisp) target = MEADOW_ANIMALS[wisp];
+          const wisp = (Object.keys(ANIMALS_WANDERED) as Animal[]).find((a) => s.voices!.holding[a] !== null && s.voices!.holding[a] !== a);
+          if (wisp) target = ANIMALS_WANDERED[wisp];
         } else {
-          const from = MEADOW_ANIMALS[voiceOrigin(carried)];
+          const from = ANIMALS_WANDERED[voiceOrigin(carried)];
           const [x, , z] = await here();
           if (Math.hypot(from.x - x!, from.z - z!) > 3) target = from;
           else {
