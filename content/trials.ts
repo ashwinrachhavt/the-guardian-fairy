@@ -23,8 +23,9 @@ export const TRIALS = {
 export const RIVER_VERSE = {
   status: 'draft' as const,
   ask: 'The river has lost the words of its own song. Set them back where they belong.',
-  lines: ['I carry what the mountain ___,', 'and keep no ___ for my own.', 'I ___ the way I always knew,', 'and every ___ I pass leads ___.'] as const,
-  answers: ['gives', 'stone', 'sing', 'bend', 'home'] as const,
+  /** revised 2026-11-23 at the author's word ("just revise it"): Granny's phrase opens it, and the stones are hers to have skipped */
+  lines: ['___ with your whole heart, as water does.', 'I keep each ___ you ever skipped across me,', 'and every ___ the mountain gave.', 'I ___ them all the long way down,', 'and all my bends lead ___.'] as const,
+  answers: ['Listen', 'stone', 'memory', 'sing', 'home'] as const,
 };
 
 /** one riddle per glass tree, said as she comes near; the right thing brought to it thaws the tree and gives up its page */
