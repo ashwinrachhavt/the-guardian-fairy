@@ -6,7 +6,7 @@ export type PlaceId = 'trailhead' | 'riverBend' | 'glassGrove' | 'ford' | 'meado
 export type PlaceText = { status: 'draft' | 'approved'; name: string; line: string };
 
 export const VALLEY_TEXT = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   /** "laurel" is what the mountains call rhododendron */
   valley: 'Laurel Cove',
   creek: 'Songwater Creek',
@@ -15,17 +15,17 @@ export const VALLEY_TEXT = {
 };
 
 export const PLACE_TEXT: Record<PlaceId, PlaceText> = {
-  trailhead: { status: 'draft', name: 'The Trailhead', line: 'Where the old path goes in under the trees.' },
-  riverBend: { status: 'draft', name: 'The River Bend', line: 'Where the water forgot its song.' },
-  glassGrove: { status: 'draft', name: 'The Glass Grove', line: 'Hemlocks turning to glass, and five lost pages.' },
-  ford: { status: 'draft', name: 'The Ford', line: 'Where the trail steps across the creek.' },
-  meadow: { status: 'draft', name: 'Meadow Hollow', line: 'Four voices, none of them at home.' },
-  falls: { status: 'draft', name: 'The Falls', line: 'The head of the valley, where the creek comes down.' },
-  den: { status: 'draft', name: 'The Keeper’s Den', line: 'At the foot of the falling water.' },
+  trailhead: { status: 'approved', name: 'The Trailhead', line: 'Where the old path goes in under the trees.' },
+  riverBend: { status: 'approved', name: 'The River Bend', line: 'Where the water forgot its song.' },
+  glassGrove: { status: 'approved', name: 'The Glass Grove', line: 'Hemlocks turning to glass, and five lost pages.' },
+  ford: { status: 'approved', name: 'The Ford', line: 'Where the trail steps across the creek.' },
+  meadow: { status: 'approved', name: 'Meadow Hollow', line: 'Four voices, none of them at home.' },
+  falls: { status: 'approved', name: 'The Falls', line: 'The head of the valley, where the creek comes down.' },
+  den: { status: 'approved', name: 'The Keeper’s Den', line: 'At the foot of the falling water.' },
 };
 
 /** the story's chapters as the map's legend names them */
 export const CHAPTER_TEXT = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   names: ['The River Bend', 'The Glass Grove', 'Meadow Hollow', 'The Keeper', 'Dawn'] as const,
 };

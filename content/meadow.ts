@@ -6,7 +6,7 @@
 import type { Animal } from '@/game/puzzle/voices';
 
 export const MEADOW_HUNT = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   /** said as a voice comes into her hands: whose it is, and where that one went */
   where: {
     deer: 'This is the deer’s voice. The deer never left the meadow.',

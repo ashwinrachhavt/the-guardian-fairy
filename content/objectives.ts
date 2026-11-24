@@ -4,7 +4,7 @@
  * author approves or rewrites each one.
  */
 export const OBJECTIVES = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   /** the arrival (DECISIONS E18): the chickadee hops ahead down the trail; the small joys are prompts only, never asked for */
   arriving: 'Follow the chickadee down to the creek',
   pickBloom: 'Pick a rhododendron bloom',

@@ -10,7 +10,7 @@ import { VOICE_FILES } from './voice.manifest';
 
 /** what the forest says as she first walks in under the trees. DRAFT by Claude: the author approves or rewrites it */
 export const FOREST_GREETING = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   text: 'Sage... you came. We have been calling you for a long time. Walk with us, down to the water.',
   seconds: 11,
 };

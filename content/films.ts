@@ -82,7 +82,7 @@ const CUTS: Readonly<Record<string, Partial<Pick<Clip, 'join' | 'trimStart' | 't
  * record. DRAFTS by Claude (2026-11-17) for the author to rewrite; a shot with no line plays silent and bare.
  */
 export const FILM_LINES = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   lines: {
     B01: 'Closing time. The shop goes quiet, and so do I.',
     B03: 'The same day comes round every year.',

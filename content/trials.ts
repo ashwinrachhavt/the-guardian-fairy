@@ -8,7 +8,7 @@ export type Riddle = { ask: string; answer: string; others: readonly [string, st
 // `answer` and `others` were the old card's choices; in the world she answers with a thing (game/groveObjects.ts)
 
 export const TRIALS = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   /** shown as each trial begins and as it is passed */
   names: ['The First Trial · Listening', 'The Second Trial · Knowing', 'The Third Trial · Naming'] as const,
   passed: ['The river remembers. One bloom opens.', 'The grove remembers. Two blooms open.', 'The meadow remembers. Three blooms open.'] as const,
@@ -21,7 +21,7 @@ export const TRIALS = {
  * on the bank (DECISIONS E17): she carries it to its stepping stone and it takes its place in the verse.
  */
 export const RIVER_VERSE = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   ask: 'The river has lost the words of its own song. Set them back where they belong.',
   /** revised 2026-11-23 at the author's word ("just revise it"): Granny's phrase opens it, and the stones are hers to have skipped */
   lines: ['___ with your whole heart, as water does.', 'I keep each ___ you ever skipped across me,', 'and every ___ the mountain gave.', 'I ___ them all the long way down,', 'and all my bends lead ___.'] as const,
@@ -38,7 +38,7 @@ export const GROVE_RIDDLES: readonly Riddle[] = [
 ];
 
 export const RIDDLE_TEXT = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   heading: 'The glass tree asks',
   /** said when a tree refuses what she holds out to it */
   wrong: 'The glass stays cold. Try again.',
