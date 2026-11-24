@@ -1,6 +1,6 @@
 /**
  * The second trial in the world (DECISIONS E17): each glass tree asks its riddle, and she answers by bringing the right
- * thing from the forest floor. The five things lie in the grove; she carries one at a time to a tree; the right one
+ * thing from the forest floor. The five things are hidden across the valley; she carries one at a time to a tree; the right one
  * makes the tree give up its page, and a wrong one is gently refused and stays in her hand. The Director owns what a
  * found page does (the thaw, Granny's page, the grove healing).
  */
@@ -18,10 +18,18 @@ import { NOTE_PAGE_COUNT, type StoryEvent, type StoryState } from './story/state
 export const GROVE_ANSWERS: readonly GroveObjectKind[] = ['stone', 'acorn', 'feather', 'frond', 'bloom'];
 /** after this many wrong things offered to one tree, the right one glows */
 export const REFUSALS_BEFORE_GLOW = 2;
-/** this long after she first heard a tree's riddle with nothing right brought, the tree says where to look */
-export const WHERE_HINT_SECONDS = 50;
-/** and this long after, the answer itself glows and guidance points to it (never stuck, SCOPE_PLAN §2.3) */
-export const RIDDLE_HINT_SECONDS = 120;
+/**
+ * this long after she first heard a tree's riddle with nothing right brought, the tree says where to look. Soon: the
+ * answers lie the valley's length away, so the place is the clue she sets out with, not a rescue
+ */
+export const WHERE_HINT_SECONDS = 20;
+/**
+ * and this long after, the answer itself glows and guidance points to it (never stuck, SCOPE_PLAN §2.3). Long enough
+ * to walk to the farthest hiding place and search it (150 m is about a minute at a walk) before the hunt is given away
+ */
+export const RIDDLE_HINT_SECONDS = 240;
+/** while another tree's answer is glowing, a riddle's own turn to glow waits and looks again this often */
+const GLOW_RETRY_SECONDS = 5;
 
 /** how many wrong things each tree (by page) has refused so far */
 export type GroveTries = Readonly<Record<number, number>>;
@@ -58,7 +66,7 @@ const askZoneId = (page: number) => `tree-ask-${page}`;
 /** Listen shows a faint trace under each thing still lying on the grove floor (SCOPE_PLAN §4) */
 const traceId = (kind: GroveObjectKind) => `grove-${kind}`;
 const RIDDLE_SECONDS = 11;
-const WHERE_SECONDS = 8;
+const WHERE_SECONDS = 11;
 
 export type GroveMission = {
   api: EngineApi;
@@ -174,8 +182,9 @@ export class GroveTrees {
     // not while she already carries its answer back, and not over another tree's words
     if (unanswered() && this.listened === page && this.carried !== GROVE_ANSWERS[page]) this.mission.say(GROVE_RIDDLES[page]!.where, WHERE_SECONDS);
     await this.mission.api.wait(RIDDLE_HINT_SECONDS - WHERE_HINT_SECONDS);
-    if (!unanswered() || this.glowing) return;
-    this.showAnswer(page);
+    // one answer glows at a time: this one takes its turn when the other has been found
+    while (unanswered() && this.glowing) await this.mission.api.wait(GLOW_RETRY_SECONDS);
+    if (unanswered()) this.showAnswer(page);
   }
 
   private showAnswer(page: number) {

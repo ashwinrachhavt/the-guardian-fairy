@@ -84,10 +84,10 @@ export class FloatPose {
   }
 
   /**
-   * After the mixer has run: lay the pose over the clips by `weight` 0..1. `rightArm` scales the right arm alone,
-   * so a carried thing keeps its hand.
+   * After the mixer has run: lay the pose over the clips by `weight` 0..1. `arms` scales each arm alone, so a
+   * carried thing keeps its hand and the staff keeps the other.
    */
-  apply(dt: number, weight: number, rightArm: number) {
+  apply(dt: number, weight: number, arms: { left: number; right: number }) {
     this.clock += dt;
     if (weight < 1e-3) return;
     this.touched.forEach((bone, i) => this.animated[i]!.copy(bone.quaternion));
@@ -96,7 +96,7 @@ export class FloatPose {
     worldQuaternion(this.root, rootQ);
     const sway = Math.sin((this.clock / SWAY.seconds) * Math.PI * 2) * SWAY.amount;
     for (const aim of this.aims) {
-      const w = weight * (aim.arm === 'right' ? rightArm : 1);
+      const w = weight * (aim.arm ? arms[aim.arm] : 1);
       if (w < 1e-3) continue;
       const { bone, child, dir, side } = aim;
       bone.updateWorldMatrix(true, false);

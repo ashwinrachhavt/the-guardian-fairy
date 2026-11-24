@@ -4,7 +4,7 @@
  * is the author's to write.
  */
 export const WANDER_TEXT = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   /** on the credits and on the title menu once the story is finished */
   keepWandering: 'Keep wandering',
   mushrooms: 'Mushrooms',

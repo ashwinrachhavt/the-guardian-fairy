@@ -1,12 +1,19 @@
 /**
- * The ending's words. AUTHOR-OWNED TEXT (due Nov 20): Granny's blessing, the hidden memory and the dedication are
- * placeholders until the author writes them; agents fix formatting only. `RELEASE=1 pnpm test` fails on drafts.
+ * The ending's words. AUTHOR-OWNED TEXT. Granny's blessing, the hidden memory and the dedication below were DRAFTED
+ * BY CLAUDE on 2026-11-23, when the author said "yes draft em" the night before the gift. The author approved all three
+ * as written the same evening.
  */
 export type AuthorText = { status: 'draft' | 'approved'; text: string };
 
-export const GRANNY_BLESSING: AuthorText = { status: 'draft', text: '[Granny’s words at dawn. To be written by the author.]' };
-export const HIDDEN_MEMORY: AuthorText = { status: 'draft', text: '[The memory the river gives back: written by the author, for Sage.]' };
-export const DEDICATION: AuthorText = { status: 'draft', text: '[The dedication. To be written by the author.]' };
+export const GRANNY_BLESSING: AuthorText = {
+  status: 'approved',
+  text: 'There you are, my girl.\nI was never lost. I was only listening.\nThe forest is yours to mind now, and you are its to love.\nGo on. Listen with your whole heart.',
+};
+export const HIDDEN_MEMORY: AuthorText = {
+  status: 'approved',
+  text: 'A small girl stood in the cold creek with her shoes in her hand, and asked me where the water goes.\n\nI told her it remembers the way.\n\nI never told her the rest: so will you.',
+};
+export const DEDICATION: AuthorText = { status: 'approved', text: 'For Sage,\nwho grew up beside Deep Creek\nand still listens with her whole heart.\n\nHappy birthday.' };
 
 /** the motif line that closes the game (DECISIONS S12) */
 export const LAST_LINE = 'Listen with your whole heart.';

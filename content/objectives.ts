@@ -4,7 +4,7 @@
  * author approves or rewrites each one.
  */
 export const OBJECTIVES = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   /** the arrival (DECISIONS E18): the chickadee hops ahead down the trail; the small joys are prompts only, never asked for */
   arriving: 'Follow the chickadee down to the creek',
   pickBloom: 'Pick a rhododendron bloom',
@@ -23,24 +23,27 @@ export const OBJECTIVES = {
   listenTree: 'Listen to the glass tree',
   liftObject: (thing: string) => `Pick up the ${thing}`,
   offerObject: (thing: string) => `Offer the ${thing}`,
-  listen: 'Listen to the animals in the meadow',
+  /** only the deer kept to the meadow; the others wandered when their voices went (the hunt, 2026-11-23) */
+  listen: 'Listen to the deer in the meadow. The others have wandered',
   /** the third trial (SCOPE_PLAN §4): she catches a wandering voice by hand and sends it home on an ember orb */
   catchVoice: 'Catch the wandering voice',
   hearAnimal: (animal: string) => `Listen to the ${animal}`,
-  carrying: 'Send the voice home: aim at the one who lost it and click',
+  carrying: (owner: string) => `Find the ${owner} and send its voice home: aim at it and click`,
+  /** every voice is home and the animals have gone back to the meadow ahead of her */
+  meadowHome: 'Go back to the meadow',
   /** E at an animal while she holds a voice: it will not go by hand */
   sendByOrb: 'A voice will not go by hand. Aim at the one it belongs to and click to send it on an ember orb.',
-  meadowCatchHint: 'Each animal holds a voice that is not its own. Go to one and catch it.',
+  meadowCatchHint: 'The deer in the meadow holds a voice that is not its own. Go to it and catch the voice.',
   meadowSendHint: 'Hold Q to listen: a thread runs from where each voice was toward its home.',
   /** Chapter 4 (SCOPE_PLAN §4): his trail shows only to one who listens; dark stretches want light; the den is a cave behind the falls, its floor a ledge she rises to */
   tracking: 'Follow his trail up the valley',
   listenForTrail: 'His trail is there for one who listens. Hold Q.',
   trackingHint: 'Hold Q and look for the glow of his tracks. The next sign is near.',
-  darkStretch: 'Too dark to see his trail here. Light it with an ember orb.',
+  darkStretch: 'Too dark to see his trail here. Light it with a bolt from your staff.',
   toTheKeeper: 'His cave is behind the falling water. Jump, then hold Space to rise to it',
   ledgeHint: 'The cave’s floor is above you, behind the water. Jump, and keep holding Space to rise.',
   sitWithKeeper: 'Sit with the keeper',
-  jars: (open: number, total: number) => `Break the jars with ember orbs · ${open} of ${total}`,
+  jars: (open: number, total: number) => `Break the jars with bolts from your staff · ${open} of ${total}`,
   jarsHint: 'Aim at the jars around him and click to break them open.',
   dawn: 'Walk down to the creek',
   /** when she walks up against the mist that hides the chapters ahead */

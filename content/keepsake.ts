@@ -4,9 +4,9 @@
  */
 export type KeepsakeText = { status: 'draft' | 'approved'; text: string };
 
-export const KEEPSAKE_TITLE: KeepsakeText = { status: 'draft', text: 'What you kept' };
-export const KEEPSAKE_LINE: KeepsakeText = { status: 'draft', text: 'The words you gave the forest, and what it said back.' };
-export const KEEPSAKE_OPEN: KeepsakeText = { status: 'draft', text: 'Open the keepsake page' };
-export const KEEPSAKE_OFFER: KeepsakeText = { status: 'draft', text: 'Keep your memories' };
-export const KEEPSAKE_SAVE: KeepsakeText = { status: 'draft', text: 'Save as PDF' };
-export const KEEPSAKE_BACK: KeepsakeText = { status: 'draft', text: 'Back' };
+export const KEEPSAKE_TITLE: KeepsakeText = { status: 'approved', text: 'What you kept' };
+export const KEEPSAKE_LINE: KeepsakeText = { status: 'approved', text: 'The words you gave the forest, and what it said back.' };
+export const KEEPSAKE_OPEN: KeepsakeText = { status: 'approved', text: 'Open the keepsake page' };
+export const KEEPSAKE_OFFER: KeepsakeText = { status: 'approved', text: 'Keep your memories' };
+export const KEEPSAKE_SAVE: KeepsakeText = { status: 'approved', text: 'Save as PDF' };
+export const KEEPSAKE_BACK: KeepsakeText = { status: 'approved', text: 'Back' };

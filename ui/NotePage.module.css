@@ -9,8 +9,8 @@
 }
 
 .sheet {
-  width: min(34rem, 80vw);
-  min-height: min(60vh, 34rem);
+  width: min(42rem, 86vw);
+  min-height: min(66vh, 38rem);
   display: flex;
   flex-direction: column;
   justify-content: space-between;
@@ -25,12 +25,12 @@
 .text {
   margin: 0;
   font-family: var(--font-granny), 'Bradley Hand', cursive;
-  font-size: clamp(1.15rem, 1.7vw, 1.45rem);
-  line-height: 2.1;
+  font-size: clamp(1.35rem, 2vw, 1.7rem);
+  line-height: 2;
   white-space: pre-wrap;
 }
 
-.foot { display: flex; justify-content: space-between; font-size: 0.95rem; font-style: italic; opacity: 0.6; }
+.foot { display: flex; justify-content: space-between; font-size: 1.15rem; font-style: italic; opacity: 0.7; }
 
 @keyframes fade { from { opacity: 0; } }
 @keyframes settle { from { opacity: 0; transform: rotate(-4deg) translateY(14px); } }

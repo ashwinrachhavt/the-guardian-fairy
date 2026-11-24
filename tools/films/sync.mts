@@ -18,7 +18,7 @@ if (!existsSync(source)) {
 }
 mkdirSync(target, { recursive: true });
 // a trailing letter is a bridge shot cut in after the numbered one (B03A follows B03)
-const shot = /^([BNDRF]\d+[A-Z]?)\.(mp4|webm)$/i;
+const shot = /^([BNDRFE]\d+[A-Z]?)\.(mp4|webm)$/i;
 const files: Record<string, string> = {};
 const unnamed: string[] = [];
 let bytes = 0;
@@ -43,7 +43,7 @@ const voices: Record<string, string> = {};
 if (existsSync(audioSource)) {
   mkdirSync(audioTarget, { recursive: true });
   for (const name of readdirSync(audioSource).sort()) {
-    const match = /^([BNDRF]\d+[A-Z]?)\.(mp3|m4a|ogg|wav)$/i.exec(name);
+    const match = /^([BNDRFE]\d+[A-Z]?)\.(mp3|m4a|ogg|wav)$/i.exec(name);
     if (!match) continue;
     const out = `${match[1]!.toUpperCase()}.${match[2]!.toLowerCase()}`;
     copyFileSync(join(audioSource, name), join(audioTarget, out));

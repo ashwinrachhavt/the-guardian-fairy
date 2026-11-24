@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { CREDITS, DEDICATION, GRANNY_BLESSING, HIDDEN_MEMORY, LAST_LINE } from '@/content/ending';
+import { filmsAt } from '@/content/films';
 import { KEEPSAKE_OFFER } from '@/content/keepsake';
 import { WANDER_TEXT } from '@/content/wander';
 import type { Memory } from '@/game/story/state';
@@ -9,6 +10,18 @@ import { Keepsake } from './Keepsake';
 import styles from './Ending.module.css';
 
 const STEPS = ['blessing', 'memory', 'dedication', 'credits'] as const;
+/** the shots that lie under the credits, in order, round and round; none if the film was never made */
+const CREDIT_SHOTS: readonly string[] = filmsAt('credits').flatMap((film) => film.clips.map((clip) => clip.src));
+
+/** The healed valley at sunrise behind the credits: silent, one shot fading up after another. Nothing to press. */
+function CreditsFilm() {
+  const [shot, setShot] = useState(0);
+  const src = CREDIT_SHOTS[shot % CREDIT_SHOTS.length];
+  if (!src) return null;
+  // a shot that will not play is passed over, so a missing file never leaves the credits on a black screen
+  const onward = () => setShot((n) => n + 1);
+  return <video key={shot} className={styles.film} src={src} muted playsInline autoPlay preload="auto" aria-hidden="true" onEnded={onward} onError={onward} />;
+}
 type Step = (typeof STEPS)[number];
 
 /**
@@ -46,7 +59,7 @@ export function Ending({ from, memories, onBlessed, onDone }: { from: Step; memo
   }, [step]);
 
   return (
-    <div className={`${styles.veil} ${step === 'blessing' ? styles.clear : ''}`} role="dialog" aria-modal="true" aria-label="The ending" onClick={() => next.current()}>
+    <div className={`${styles.veil} ${step === 'blessing' ? styles.clear : ''} ${step === 'credits' && CREDIT_SHOTS.length > 0 ? styles.overFilm : ''}`} role="dialog" aria-modal="true" aria-label="The ending" onClick={() => next.current()}>
       {step === 'blessing' && <p key="b" className={styles.blessing}>{GRANNY_BLESSING.text}</p>}
       {step === 'memory' && (
         <article key="m" className={styles.page}>
@@ -54,9 +67,11 @@ export function Ending({ from, memories, onBlessed, onDone }: { from: Step; memo
         </article>
       )}
       {step === 'dedication' && <p key="d" className={styles.dedication}>{DEDICATION.text}</p>}
+      {step === 'credits' && <CreditsFilm />}
       {step === 'credits' && (
         <section key="c" className={styles.credits}>
           <h2 className={styles.title}>Sage</h2>
+          <p className={styles.sub}>The Guardian Fairy</p>
           <p className={styles.last}>{LAST_LINE}</p>
           <dl className={styles.list}>
             {CREDITS.map((c) => (

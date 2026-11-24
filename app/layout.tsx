@@ -8,7 +8,7 @@ const granny = Homemade_Apple({ subsets: ['latin'], weight: ['400'], variable: '
 const body = EB_Garamond({ subsets: ['latin'], weight: ['400'], variable: '--font-body' });
 
 export const metadata: Metadata = {
-  title: 'Sage: The Guardian Fairy',
+  title: 'Sage - The Guardian Fairy',
   description: 'A forest that is forgetting itself.',
   robots: { index: false, follow: false },
 };

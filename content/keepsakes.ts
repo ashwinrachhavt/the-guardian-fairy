@@ -5,7 +5,7 @@
  * five): never reword them. The prompts are drafts by Claude for the author to approve or rewrite.
  */
 export const KEEPSAKES = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   boat: {
     prompt: 'Set a bark boat on the water',
     /** the child and Granny at the water's edge, said as the boat goes */

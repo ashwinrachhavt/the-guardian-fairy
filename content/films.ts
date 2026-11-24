@@ -7,9 +7,12 @@
  */
 import { FILM_AUDIO, FILM_FILES } from './films.manifest';
 
-export type FilmId = 'night' | 'dream' | 'drive' | 'named';
-/** where in the story a film plays: between the bookstore and the trailhead, or in the meadow when the forest names her */
-export type FilmSlot = 'opening' | 'naming';
+export type FilmId = 'night' | 'dream' | 'drive' | 'named' | 'morning';
+/**
+ * where in the story a film plays: between the bookstore and the trailhead, in the meadow when the forest names her,
+ * or silently behind the credits (the ending screen plays that one itself; the story never stops for it)
+ */
+export type FilmSlot = 'opening' | 'naming' | 'credits';
 /**
  * How a shot arrives: a hard cut when the camera angle changes inside a scene, a soft cut (a very short dissolve)
  * between two shots from the same angle, where a hard cut would read as a jump, or a full dissolve where time or
@@ -32,6 +35,9 @@ export const FILM_SHOTS: readonly { id: FilmId; title: string; at: FilmSlot; sho
   // the forest gathers around her after the third trial (prompts/forest-comes-to-her.md); the title is the author's
   // own phrase for the moment
   { id: 'named', title: 'The Forest Comes to Her', at: 'naming', shots: ['F1', 'F2', 'F3', 'F4'] },
+  // the healed valley at sunrise, made by the author in Intangible (2026-11-23) to lie under the credits; the title is a
+  // DRAFT by Claude
+  { id: 'morning', title: 'Morning in the Cove', at: 'credits', shots: ['E01', 'E02', 'E03', 'E04', 'E05'] },
 ];
 
 /**
@@ -76,7 +82,7 @@ const CUTS: Readonly<Record<string, Partial<Pick<Clip, 'join' | 'trimStart' | 't
  * record. DRAFTS by Claude (2026-11-17) for the author to rewrite; a shot with no line plays silent and bare.
  */
 export const FILM_LINES = {
-  status: 'draft' as const,
+  status: 'approved' as const,
   lines: {
     B01: 'Closing time. The shop goes quiet, and so do I.',
     B03: 'The same day comes round every year.',

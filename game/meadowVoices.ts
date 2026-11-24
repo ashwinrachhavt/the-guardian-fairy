@@ -6,8 +6,9 @@
  * held, which comes to her; a wrong one is comically confused and the voice comes back to her, no penalty. The voice
  * puzzle's rules stay in puzzle/voices.ts and its state in the story (ANIMAL_MET); the Director owns the healing.
  */
+import { MEADOW_HUNT } from '@/content/meadow';
 import { OBJECTIVES } from '@/content/objectives';
-import { MEADOW_ANIMALS, SITES } from '@/engine/world/valley/layout';
+import { ANIMALS_WANDERED, SITES } from '@/engine/world/valley/layout';
 import type { EngineApi, OrbHit, Zone } from './EngineApi';
 import { HintClock, type HintStage } from './hints';
 import type { TracePlan } from './listenTraces';
@@ -38,8 +39,8 @@ const unsettled = (p: VoicePuzzle): Animal[] => ANIMALS.filter((owner) => !isRes
  */
 export function voiceThreads(p: VoicePuzzle): TracePlan[] {
   return unsettled(p).flatMap((voice) => {
-    const from = MEADOW_ANIMALS[voiceOrigin(voice)];
-    const to = MEADOW_ANIMALS[voice];
+    const from = ANIMALS_WANDERED[voiceOrigin(voice)];
+    const to = ANIMALS_WANDERED[voice];
     const d = Math.hypot(to.x - from.x, to.z - from.z);
     const yaw = Math.atan2(to.x - from.x, to.z - from.z);
     return THREAD_MARKS.map((along, k) => ({
@@ -89,9 +90,34 @@ const MEADOW_HINT = 'Each voice wants to go home. Listen to who is missing their
 
 const voiceOf = (p: VoicePuzzle, animal: Animal): Animal => (isRestored(p, animal) ? animal : (p.holding[animal] ?? animal));
 const zoneId = (animal: Animal) => `animal-${animal}`;
+const nearId = (animal: Animal) => `animal-near-${animal}`;
 /** an animal's zone is a little wider than the animal; the hint glow rises from its feet */
 const ANIMAL_REACH = 3.4;
+/** coming this near a wandered animal, she hears the voice it has now: that is how she knows she has found one (m) */
+export const ANIMAL_EARSHOT = 16;
 const NUDGE_SECONDS = 6;
+const WHERE_SECONDS = 10;
+/**
+ * The animals are the valley's length apart, and a voice in her hands means a walk of up to 140 m (a minute at a
+ * walk): the wait for help runs at half speed while she carries one, so help comes to one who is lost, not one walking.
+ */
+const CARRYING_HINT_RATE = 0.5;
+const HOME_ZONE = 'meadow-home';
+/** once every voice is home the animals gather in the meadow when she comes this near its middle (m) */
+export const MEADOW_GATHER_RADIUS = SITES.meadow.radius + 14;
+
+/** the animals she has caught a voice from or sent one home to, for the map: an animal changes what it holds only when she has been to it */
+export function animalsMet(p: VoicePuzzle): Animal[] {
+  const start = initialVoices().holding;
+  return ANIMALS.filter((a) => p.holding[a] !== start[a]);
+}
+
+/** where the compass points in the meadow chapter: the one to catch from while her hands are empty, nothing while she works out where a voice belongs */
+export function meadowWaypoint(p: VoicePuzzle): { x: number; z: number } | null {
+  if (allRestored(p)) return SITES.meadow;
+  const next = p.carried === null ? meadowAnswer(p) : null;
+  return next ? ANIMALS_WANDERED[next] : null;
+}
 
 export type MeadowMission = {
   api: EngineApi;
@@ -101,7 +127,7 @@ export type MeadowMission = {
   setObjective(text: string | null): void;
   /** the voice she carries, shown as words and a picture so it never depends on hearing */
   setCarried(voice: Animal | null): void;
-  /** every animal has its own voice again (ANIMAL_MET has been dispatched for the last one) */
+  /** every animal has its own voice again and they are gathered in the meadow with her (ANIMAL_MET has been dispatched for the last one) */
   healed(): Promise<void>;
 };
 
@@ -114,6 +140,7 @@ export class MeadowVoices {
   private clock = 0;
   /** a new run of the hint loop replaces the old one */
   private generation = 0;
+  private gathered = false;
 
   constructor(private readonly mission: MeadowMission) {
     mission.api.orbs.onHit((hit) => this.orbHit(hit));
@@ -124,28 +151,72 @@ export class MeadowVoices {
     return s.chapter === 'meadow' ? s.voices : null;
   }
 
-  /** the meadow as the story has it: zones, wisps, the voice in her hands; starts the wait for help */
+  /** the animals where the story has them: out in the valley while their voices are lost, at home in the meadow otherwise */
+  settle() {
+    const p = this.puzzle;
+    this.gathered = false;
+    this.mission.api.setAnimalsWandered(p !== null && !allRestored(p));
+  }
+
+  /** the chapter as the story has it: zones, wisps, the voice in her hands; starts the wait for help */
   enter() {
     const p = this.puzzle;
     if (!p) return;
+    this.settle();
+    if (allRestored(p)) {
+      this.callHome();
+      return;
+    }
     this.show(p);
     this.mission.api.setGuide(SITES.meadow);
     void this.watch(++this.generation);
   }
 
-  /** the meadow is done with: no wisps, no glow, no help */
+  /** the hunt is done with: no wisps, no glow, no help */
   leave() {
     this.generation++;
     this.mission.api.setVoiceWisps([]);
     this.unglow();
   }
 
+  /** what the line at the top says in this chapter */
+  objective(): string {
+    const p = this.puzzle;
+    if (p && allRestored(p)) return OBJECTIVES.meadowHome;
+    return p?.carried ? OBJECTIVES.carrying(p.carried) : OBJECTIVES.listen;
+  }
+
+  /** where guidance points: the glowing answer once help has come to that, else `meadowWaypoint` */
+  waypoint(): { x: number; z: number } | null {
+    const p = this.puzzle;
+    if (!p) return SITES.meadow;
+    return this.glowing ? ANIMALS_WANDERED[this.glowing] : meadowWaypoint(p);
+  }
+
   private show(p: VoicePuzzle) {
     const { api } = this.mission;
-    api.setZones(ANIMALS.map((a): Zone => ({ id: zoneId(a), ...MEADOW_ANIMALS[a], radius: ANIMAL_REACH, prompt: catchVoice(p, a) === 'catch' ? OBJECTIVES.catchVoice : OBJECTIVES.hearAnimal(a) })));
+    const at: Zone[] = ANIMALS.map((a) => ({ id: zoneId(a), ...ANIMALS_WANDERED[a], radius: ANIMAL_REACH, prompt: catchVoice(p, a) === 'catch' ? OBJECTIVES.catchVoice : OBJECTIVES.hearAnimal(a) }));
+    const near: Zone[] = ANIMALS.map((a) => ({ id: nearId(a), ...ANIMALS_WANDERED[a], radius: ANIMAL_EARSHOT }));
+    api.setZones([...at, ...near]);
     api.setVoiceWisps(wispsFloating(p));
     api.setCarrying(p.carried !== null);
     this.mission.setCarried(p.carried);
+    api.setWaypoint(this.waypoint());
+  }
+
+  /** walking into earshot of an animal, or back into the meadow when every voice is home; false for zones that are not the meadow's */
+  entered(id: string): boolean {
+    if (id === HOME_ZONE) {
+      void this.gather();
+      return true;
+    }
+    if (!id.startsWith('animal-near-')) return false;
+    const animal = id.slice('animal-near-'.length) as Animal;
+    const p = this.puzzle;
+    if (!p || this.busy || !ANIMALS.includes(animal)) return true;
+    this.mission.api.animalReact(animal, 'call');
+    this.mission.api.playVoice(voiceOf(p, animal));
+    return true;
   }
 
   /** E at an animal; false for zones that are not the meadow's */
@@ -162,6 +233,7 @@ export class MeadowVoices {
       this.mission.dispatch({ type: 'ANIMAL_MET', animal });
       this.progress();
       this.show(this.puzzle!);
+      this.sayWhere();
       return true;
     }
     api.playVoice(voiceOf(p, animal));
@@ -171,6 +243,12 @@ export class MeadowVoices {
       this.mission.say(OBJECTIVES.sendByOrb, NUDGE_SECONDS);
     }
     return true;
+  }
+
+  /** a voice has just come into her hands: whose it is and where that one went */
+  private sayWhere() {
+    const carried = this.puzzle?.carried;
+    if (carried) this.mission.say(MEADOW_HUNT.where[carried], WHERE_SECONDS);
   }
 
   private orbHit(hit: OrbHit) {
@@ -213,27 +291,52 @@ export class MeadowVoices {
       const after = this.mission.state().voices;
       if (this.mission.state().chapter === 'meadow' && after && allRestored(after)) {
         this.leave();
-        await this.mission.healed();
+        this.callHome();
+      } else if (action.kind === 'restore') {
+        this.sayWhere();
       }
     } finally {
       this.busy = false;
     }
   }
 
+  /**
+   * Every voice is its own again: the animals go home, and the meadow heals when she is there to see it. The last
+   * voice can go home anywhere in the valley, so she is asked back; standing in the meadow already, it happens at once.
+   */
+  private callHome() {
+    const { api } = this.mission;
+    const sage = api.whereIsSage();
+    api.setCarrying(false);
+    this.mission.setCarried(null);
+    api.setZones([{ id: HOME_ZONE, x: SITES.meadow.x, z: SITES.meadow.z, radius: MEADOW_GATHER_RADIUS }]);
+    if (sage && Math.hypot(sage.x - SITES.meadow.x, sage.z - SITES.meadow.z) < MEADOW_GATHER_RADIUS) return;
+    this.mission.say(MEADOW_HUNT.home, WHERE_SECONDS);
+    this.mission.setObjective(OBJECTIVES.meadowHome);
+    api.setGuide(SITES.meadow, true);
+    api.setWaypoint(SITES.meadow);
+  }
+
+  private async gather() {
+    const p = this.puzzle;
+    if (this.gathered || !p || !allRestored(p)) return;
+    this.gathered = true;
+    this.mission.api.setAnimalsWandered(false);
+    await this.mission.healed();
+  }
+
   /** progress: the wait for help starts again and any glow goes */
   private progress() {
     this.hints.progress();
     this.unglow();
-    this.mission.api.setGuide(SITES.meadow);
-    this.mission.api.setWaypoint(SITES.meadow);
   }
 
   private glow(animal: Animal) {
     const { api } = this.mission;
     this.glowing = animal;
-    api.setSparkles([{ ...MEADOW_ANIMALS[animal], height: 0.2, color: 'ember' }]);
-    api.setGuide(MEADOW_ANIMALS[animal], true);
-    api.setWaypoint(MEADOW_ANIMALS[animal]);
+    api.setSparkles([{ ...ANIMALS_WANDERED[animal], height: 0.2, color: 'ember' }]);
+    api.setGuide(ANIMALS_WANDERED[animal], true);
+    api.setWaypoint(ANIMALS_WANDERED[animal]);
   }
 
   private unglow() {
@@ -242,13 +345,13 @@ export class MeadowVoices {
     this.mission.api.setSparkles([]);
   }
 
-  /** the wait for help, in game seconds, while the meadow lasts */
+  /** the wait for help, in game seconds, while the hunt lasts */
   private async watch(generation: number) {
     while (generation === this.generation && this.puzzle) {
       await this.mission.api.wait(1);
       this.clock += 1;
       if (this.busy) continue;
-      const stage = this.hints.tick(1);
+      const stage = this.hints.tick(this.puzzle?.carried ? CARRYING_HINT_RATE : 1);
       if (stage) this.help(stage);
     }
   }
@@ -258,11 +361,10 @@ export class MeadowVoices {
     const answer = p ? meadowAnswer(p) : null;
     if (!p || !answer) return;
     const { api } = this.mission;
-    if (stage === 'chickadee') api.setGuide(MEADOW_ANIMALS[answer], true);
+    if (stage === 'chickadee') api.setGuide(ANIMALS_WANDERED[answer], true);
     if (stage === 'line') {
-      const line = p.carried === null ? OBJECTIVES.meadowCatchHint : OBJECTIVES.meadowSendHint;
-      this.mission.setObjective(line);
-      this.mission.say(line, 8);
+      const line = p.carried === null ? OBJECTIVES.meadowCatchHint : MEADOW_HUNT.where[p.carried];
+      this.mission.say(line, WHERE_SECONDS);
     }
     if (stage === 'glow') this.glow(answer);
   }

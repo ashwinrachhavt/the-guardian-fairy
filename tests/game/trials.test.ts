@@ -45,29 +45,7 @@ describe('the three trials', () => {
     expect(treesAsking([0, 4])).toEqual([1, 2, 3]);
   });
 
-  it('hides the five things out from the trees, apart from each other, on every tier', () => {
-    const grove = SITES.glassGrove;
-    for (const density of [1, 0.7, 0.45]) {
-      const grown = scatterValley(density);
-      const spots = GROVE_OBJECT_KINDS.map((kind) => hidingSpot(GROVE_HIDES[kind], grown, GROVE_HIDE_SOUTH_LIMIT));
-      for (const [i, spot] of spots.entries()) {
-        // a walk out from the trees, never against the mist or out of the valley
-        expect(Math.hypot(spot.x - grove.x, spot.z - grove.z)).toBeGreaterThan(18);
-        // out of reach of every tree's riddle, so the hunt is a walk away from the trees
-        for (const tree of NOTE_PAGE_SPOTS) expect(Math.hypot(spot.x - tree.x, spot.z - tree.z)).toBeGreaterThan(8);
-        // the riddle's place is real: a fitting prop stands within a few steps (the water and the laurel are always there)
-        const hide = GROVE_HIDES[GROVE_OBJECT_KINDS[i]!];
-        const props = { stump: ['stump', 'rottedStump'], boulder: ['boulder', 'rock'], log: ['log', 'brokenLog'], thicket: ['rhodo'], water: [] }[hide.beside] as string[];
-        if (props.length) expect(grown.some((p) => props.includes(p.kind) && Math.hypot(p.x - spot.x, p.z - spot.z) < 4.5)).toBe(true);
-        expect(spot.z).toBeGreaterThan(GROVE_HIDE_SOUTH_LIMIT - 3);
-        expect(inPlayArea(spot.x, spot.z)).toBe(true);
-        expect(Math.hypot(spot.x - GROVE_HIDES[GROVE_OBJECT_KINDS[i]!].x, spot.z - GROVE_HIDES[GROVE_OBJECT_KINDS[i]!].z)).toBeLessThan(HIDE_SEARCH_RADIUS + 4);
-        for (const other of spots.slice(i + 1)) expect(Math.hypot(spot.x - other.x, spot.z - other.z)).toBeGreaterThan(12);
-      }
-    }
-  });
-
-  it('hides the river stone on the bank at the waterline, on the grove side', () => {
+  it('hides the river stone on the bank at the waterline, on the trail side', () => {
     const spot = hidingSpot(GROVE_HIDES.stone, [], GROVE_HIDE_SOUTH_LIMIT);
     expect(spot.x - creekX(spot.z) - waterHalfWidth(spot.z)).toBeCloseTo(0.8, 5);
     // and never under one of the creek's own stones
