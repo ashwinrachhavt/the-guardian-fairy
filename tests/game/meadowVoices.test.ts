@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MEADOW_ANIMALS } from '@/engine/world/valley/layout';
+import { ANIMALS_WANDERED } from '@/engine/world/valley/layout';
 import { catchVoice, meadowAnswer, sendVoice, THREAD_MARKS, voiceOrigin, voiceThreads, wispsFloating } from '@/game/meadowVoices';
 import { allRestored, ANIMALS, initialVoices, interact, type Animal, type VoicePuzzle } from '@/game/puzzle/voices';
 
@@ -71,8 +71,8 @@ describe('the meadow: voices sent home on ember orbs', () => {
     const threads = voiceThreads(initialVoices());
     expect(threads).toHaveLength(ANIMALS.length * THREAD_MARKS.length);
     // the frog's voice starts at the deer and points toward the frog without reaching it
-    const deer = MEADOW_ANIMALS.deer;
-    const home = MEADOW_ANIMALS.frog;
+    const deer = ANIMALS_WANDERED.deer;
+    const home = ANIMALS_WANDERED.frog;
     const toHome = Math.hypot(home.x - deer.x, home.z - deer.z);
     for (const t of threads.filter((t) => t.id.startsWith('thread-frog-'))) {
       expect(Math.hypot(t.x - home.x, t.z - home.z)).toBeLessThan(toHome);

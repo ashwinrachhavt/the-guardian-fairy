@@ -204,7 +204,7 @@ export class Director {
     if (stonesWanted(this.state)) return this.stones.waypoint();
     if (chapter === 'river') return riverBeat === 'arriving' ? WATERS_EDGE : riverBeat === 'hollowRevealed' ? BANK_BEACON : null;
     if (chapter === 'grove') return pagesFound.length === NOTE_PAGE_COUNT ? null : this.grove.waypoint();
-    if (chapter === 'meadow') return SITES.meadow;
+    if (chapter === 'meadow') return this.meadow.waypoint();
     if (chapter === 'keeper') return keeperBeat === 'tracking' ? CLUES[clues]! : keeperBeat === 'atDen' ? DEN_ZONE : keeperBeat === 'releasing' ? DEN : null;
     if (chapter === 'dawn') return DAWN_ZONE;
     return null;
@@ -212,7 +212,7 @@ export class Director {
 
   /** what to do next in the valley, from the story alone (the bookstore words its own steps) */
   private showObjective() {
-    const { chapter, riverBeat, pagesFound, voices, keeperBeat, stonesPlaced, verseMended } = this.state;
+    const { chapter, riverBeat, pagesFound, keeperBeat, stonesPlaced, verseMended } = this.state;
     this.keepsakes.sync();
     if (chapter === 'bookstore') return;
     const line =
@@ -227,9 +227,7 @@ export class Director {
         : chapter === 'grove'
           ? OBJECTIVES.pages(pagesFound.length, NOTE_PAGE_COUNT)
           : chapter === 'meadow'
-            ? voices?.carried
-              ? OBJECTIVES.carrying
-              : OBJECTIVES.listen
+            ? this.meadow.objective()
             : chapter === 'keeper'
               ? keeperBeat === 'tracking'
                 ? OBJECTIVES.tracking
@@ -298,8 +296,10 @@ export class Director {
     api.teleport(checkpoint[chapter]);
     // the word-stones are where the save left them: set ones on their stepping stones, the rest back on the bank
     this.stones.lay();
-    // the grove's answers: lying on its floor, or given to their trees
+    // the grove's answers: hidden across the valley, or given to their trees
     this.grove.lay();
+    // the animals: out in the valley while their voices are lost, at home in the meadow otherwise
+    this.meadow.settle();
     if (chapter === 'river' && riverBeat === 'hollowRevealed') {
       await api.blendLight('overcast', 0);
       await api.changeWorld({ hollow: 1, glass: 1, flowFront: -HEALED }, 0);
@@ -592,6 +592,7 @@ export class Director {
     if (id === DAWN_ZONE.id) return this.dawn();
     if (this.keeper.entered(id)) return;
     if (this.grove.entered(id)) return;
+    if (this.meadow.entered(id)) return;
     if (atWatersEdge(id)) return this.reveal();
   }
 

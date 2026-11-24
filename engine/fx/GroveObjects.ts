@@ -587,6 +587,19 @@ export class GroveObjects {
     return item.state === 'hidden' ? null : item.mesh.getWorldPosition(out);
   }
 
+  /** each thing on the ground is drawn only within `metres` of the camera: they lie the valley's length apart */
+  cull(camera: THREE.Vector3, metres: number) {
+    let any = false;
+    for (const item of this.items) {
+      if (item.state === 'hidden') continue;
+      const { x, z } = item.mesh.position;
+      const near = item.state === 'carried' || (camera.x - x) ** 2 + (camera.z - z) ** 2 < metres * metres;
+      item.mesh.visible = near;
+      any ||= near;
+    }
+    this.glows.visible = any;
+  }
+
   update(dt: number) {
     let held: Item | null = null;
     const ease = 1 - Math.exp(-dt * 5);

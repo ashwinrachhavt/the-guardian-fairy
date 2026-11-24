@@ -17,7 +17,7 @@ import { ShotPlayer, type CinematicShot } from './cinematics/ShotPlayer';
 import { SHOTS } from '@/content/cinematics/shots';
 import { buildValley, type Valley } from './world/valley/ValleyScene';
 import { HEAL_SITES, WorldState, type HealSite, type WorldLook } from './world/WorldState';
-import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, MEADOW_ANIMALS, GROVE_HIDES, GROVE_HIDE_SOUTH_LIMIT, PLUNGE_POOL, scatterValley, SITES, SPOTS, TRAIL, VALLEY, waterHalfWidth } from './world/valley/layout';
+import { creekDistance, creekX, DEN, HEAD_OF_VALLEY_Z, inPlayArea, onDenLedge, ANIMALS_AT_HOME, ANIMALS_WANDERED, GROVE_HIDES, GROVE_HIDE_SOUTH_LIMIT, PLUNGE_POOL, scatterValley, SITES, SPOTS, TRAIL, VALLEY, waterHalfWidth } from './world/valley/layout';
 import { waterLevelAt } from './world/valley/creek';
 import { Colliders } from './world/Colliders';
 import { Standables } from './world/Standables';
@@ -36,7 +36,7 @@ import { GroveObjects, type GroveObjectKind } from './fx/GroveObjects';
 import { Finds } from './fx/Finds';
 import { buildHairBloom } from './fx/HairBloom';
 import { Chickadee } from './actors/Chickadee';
-import { Animals } from './actors/Animals';
+import { Animals, type AnimalId } from './actors/Animals';
 import { Den } from './actors/Den';
 import { VoiceWisps } from './fx/VoiceWisps';
 import { buildDenLedge } from './world/valley/denLedge';
@@ -220,6 +220,11 @@ const RELEASE_VIEW = {
 } as const;
 /** how long the camera looks at an animal's wrong-voice reaction (s) */
 const ANIMAL_GLANCE_SECONDS = 1.6;
+/** where on each animal an orb's aim settles, above what it stands on (m) */
+const ANIMAL_AIM_HEIGHT: Record<AnimalId, number> = { deer: 0.8, frog: 0.25, raven: 0.3, hummingbird: 0.8 };
+/** an animal, or one of the grove's things on the ground, is drawn within this of the camera (m, scaled by the tier) */
+const ANIMAL_REACH_METRES = 110;
+const GROVE_OBJECT_REACH_METRES = 90;
 /** her head above her feet (m): the point foliage keeps clear of, seen from the lens */
 const VIEW_HEAD_HEIGHT = 1.5;
 const OPENING = { pushMetres: 16, height: 5.5, liftSeconds: 1.1, returnSeconds: 1.4, clearMetres: 4, lowHeight: 2.3 };
@@ -258,9 +263,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   world.setLook(params.look);
   /** every placement the valley is grown with on this tier */
   const grown = scatterValley(knobs.density);
+  /** and the authored rocks laid over it: what a small thing can be hidden beside */
+  const landmarks = [...grown, ...perchRocks()];
   const [valley, character, clipInfo] = await Promise.all([
-    // the grove's five things and the stones on the ground are there to be seen: nothing low grows over them
-    buildValley(assets, knobs, world, [...perchRocks(), ...ledgeDressing()], [...Object.values(GROVE_HIDES).map((hide) => hidingSpot(hide, grown, GROVE_HIDE_SOUTH_LIMIT)), ...Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => givenSpot(i)), ...STONES.filter((s) => !s.perch)]),
+    // the grove's five things, the wandered animals and the stones on the ground are there to be seen: nothing low grows over them
+    buildValley(assets, knobs, world, [...perchRocks(), ...ledgeDressing()], [...Object.values(GROVE_HIDES).map((hide) => hidingSpot(hide, landmarks, GROVE_HIDE_SOUTH_LIMIT)), ANIMALS_WANDERED.frog, ANIMALS_WANDERED.hummingbird,...Array.from({ length: NOTE_PAGE_COUNT }, (_, i) => givenSpot(i)), ...STONES.filter((s) => !s.perch)]),
     assets.loadGLTF('/assets/character/sage.glb'),
     fetch('/assets/character/sage.clips.json').then((r) => r.json() as Promise<Record<string, ClipInfo>>),
   ]);
@@ -411,7 +418,10 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     return { x, z };
   };
   const chickadee = new Chickadee((x, z) => valley.heightfield.heightAt(x, z));
-  const animals = new Animals((x, z) => valley.heightfield.heightAt(x, z), SITES.meadow);
+  /** the top of whatever is under a spot: the earth, or the rock an animal sits on */
+  const restAt = (x: number, z: number) => Math.max(valley.heightfield.heightAt(x, z), standables.topUnder(x, z, 0.3));
+  const animals = new Animals(restAt);
+  const ANIMAL_IDS = Object.keys(ANIMALS_AT_HOME) as AnimalId[];
   // the voice she carries: a small wisp of rhododendron light at her shoulder, the same as the ones over the animals.
   // It glows but casts no light: a lamp this close tinted her hair pink.
   const wisp = new THREE.Group();
@@ -421,7 +431,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   wisp.add(wispGlow, wispHalo);
   wisp.visible = false;
   const keepsakes = new Keepsakes((x, z) => valley.heightfield.heightAt(x, z), (z) => waterLevelAt(valley.heightfield, z));
-  const voiceWisps = new VoiceWisps((x, z) => valley.heightfield.heightAt(x, z));
+  const voiceWisps = new VoiceWisps(restAt);
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   // he and his hoard sit on top of the ledge
   const den = new Den((x, z) => Math.max(valley.heightfield.heightAt(x, z), standables.topAt(x, z)));
@@ -475,12 +485,10 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const fallsMist = valley.group.getObjectByName('falls-mist');
   const reaches = [
     new Reach(den.group, DEN, 150 * knobs.lodScale),
-    new Reach(animals.group, SITES.meadow, 110 * knobs.lodScale),
-    new Reach(groveObjects.group, SITES.glassGrove, 90 * knobs.lodScale + SITES.glassGrove.radius),
     ...(fallsMist ? [new Reach(fallsMist, SITES.falls, 120 * knobs.lodScale)] : []),
   ];
   /** the stumps, stones, logs and thickets a small thing can be hidden beside */
-  const hidingProps = grown.filter((p) => p.kind === 'stump' || p.kind === 'rottedStump' || p.kind === 'boulder' || p.kind === 'rock' || p.kind === 'log' || p.kind === 'brokenLog' || p.kind === 'rhodo');
+  const hidingProps = landmarks.filter((p) => p.kind === 'stump' || p.kind === 'rottedStump' || p.kind === 'boulder' || p.kind === 'rock' || p.kind === 'log' || p.kind === 'brokenLog' || p.kind === 'rhodo');
   /** every canopy tree and thicket the valley was grown with, for finding a real one near a spot */
   const plants = grown.filter((p) => p.kind === 'rhodo' || p.kind === 'poplar' || p.kind === 'birch' || p.kind === 'hemlock');
   const canopyTrees = plants.filter((p) => p.kind !== 'rhodo');
@@ -501,7 +509,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const probe: OrbProbe = (p) => {
     if (place !== 'forest') return null;
     const earth = valley.heightfield.heightAt(p.x, p.z);
-    for (const [id, spot] of Object.entries(MEADOW_ANIMALS)) {
+    for (const id of ANIMAL_IDS) {
+      const spot = animals.at[id];
       // generous: she aims at the animal, not at a hoof
       if (Math.hypot(p.x - spot.x, p.z - spot.z) < 1.3 && p.y < earth + 2.6) return { target: 'animal', id };
     }
@@ -547,7 +556,10 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
         n++;
       };
       // each at the height the probe meets it: an animal's body, a jar itself, the ground of a dark stretch, a trunk
-      if (animals.group.visible) for (const spot of Object.values(MEADOW_ANIMALS)) put(spot.x, valley.heightfield.heightAt(spot.x, spot.z) + 0.8, spot.z);
+      for (const id of ANIMAL_IDS) {
+        const spot = animals.at[id];
+        if (animals.drawn(id)) put(spot.x, restAt(spot.x, spot.z) + ANIMAL_AIM_HEIGHT[id], spot.z);
+      }
       if (den.group.visible) den.jarPositions.forEach((j, i) => void (den.broken.has(i) || put(j.x, j.y, j.z)));
       for (const d of darkPlaces) put(d.x, valley.heightfield.heightAt(d.x, d.z) + 0.2, d.z);
       if (world.glass.value > 0) {
@@ -925,7 +937,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     animalReact: (animal, reaction) => {
       animals.react(animal, reaction);
       // from behind her, a wrong voice's comic reaction is small and hidden: the camera glances at it and comes back
-      if (reaction === 'confused' && controlEnabled) rig.glance(MEADOW_ANIMALS[animal], ANIMAL_GLANCE_SECONDS, cutsOnly());
+      if (reaction === 'confused' && controlEnabled) rig.glance(animals.at[animal], ANIMAL_GLANCE_SECONDS, cutsOnly());
     },
     setCarrying: (carrying) => {
       wisp.visible = carrying;
@@ -972,7 +984,19 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       if (!reducedMotion?.matches) motes.swirl(() => at, 10, 1.8, 'rhodo');
       return true;
     },
-    setVoiceWisps: (wisps) => voiceWisps.set(wisps.map((w) => MEADOW_ANIMALS[w.animal])),
+    setVoiceWisps: (wisps) => voiceWisps.set(wisps.map((w) => animals.at[w.animal])),
+    setAnimalsWandered: (wandered) => {
+      const next = wandered ? ANIMALS_WANDERED : ANIMALS_AT_HOME;
+      if (animals.at === next) return;
+      animals.setPlaces(next);
+      if (wandered || place !== 'forest') return;
+      // they come home while she watches the meadow: each arrives in a turn of embers, not out of nothing
+      for (const id of ANIMAL_IDS) {
+        if (ANIMALS_WANDERED[id] === next[id]) continue;
+        const at = new THREE.Vector3(next[id].x, restAt(next[id].x, next[id].z) + 0.5, next[id].z);
+        motes.swirl(() => at, 14, 2.2, 'ember');
+      }
+    },
     setTracks: (points) => {
       tracks.clear();
       for (const t of trackPrints) t.material.dispose();
@@ -1250,6 +1274,8 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     markers.update(dt);
     chickadee.update(dt, player.position);
     animals.update(dt);
+    animals.cull(engine.camera.position, ANIMAL_REACH_METRES * knobs.lodScale);
+    groveObjects.cull(engine.camera.position, GROVE_OBJECT_REACH_METRES * knobs.lodScale);
     den.update(dt, engine.camera.position);
     for (const reach of reaches) reach.update(engine.camera.position);
     // lantern: warm light at her side, brighter as she nears the next sign

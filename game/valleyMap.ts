@@ -3,8 +3,10 @@
  * the layout and the story state, so the map can never disagree with the world.
  */
 import type { PlaceId } from '@/content/places';
-import { creekX, DEN, halfWidth, NOTE_PAGE_SPOTS, scatterValley, SITES, SPOTS, TRAIL, VALLEY } from '@/engine/world/valley/layout';
+import { ANIMALS_WANDERED, creekX, DEN, halfWidth, NOTE_PAGE_SPOTS, scatterValley, SITES, SPOTS, TRAIL, VALLEY } from '@/engine/world/valley/layout';
 import { GROVE_HEAL_RADIUS, MEADOW_HEAL_RADIUS, PAGE_HEAL_RADIUS, RIVER_HEAL_RADIUS } from './healing';
+import { animalsMet } from './meadowVoices';
+import type { Animal } from './puzzle/voices';
 import type { Chapter, StoryState } from './story/state';
 
 export type MapPlace = {
@@ -62,7 +64,13 @@ export function valleyLook(state: StoryState): ValleyLook {
   return { hollow: true, rings, flowing: riverHealed, glass: !reached(state, 'meadow') };
 }
 
-export const aliveAt = (look: ValleyLook, x: number, z: number) => !look.hollow || look.rings.some((ring) => Math.hypot(x - ring.x, z - ring.z) < ring.r);
+/** the hunt for the animals: each one she has been to, where it wandered. One not yet found is never shown */
+export function animalMarks(state: StoryState): { animal: Animal; x: number; z: number }[] {
+  if (state.chapter !== 'meadow' || !state.voices) return [];
+  return animalsMet(state.voices).map((animal) => ({ animal, x: ANIMALS_WANDERED[animal].x, z: ANIMALS_WANDERED[animal].z }));
+}
+
+export const aliveAt =(look: ValleyLook, x: number, z: number) => !look.hollow || look.rings.some((ring) => Math.hypot(x - ring.x, z - ring.z) < ring.r);
 
 /** the named place she is standing in, if any (nearest centre wins) */
 export function placeAt(x: number, z: number): MapPlace | null {

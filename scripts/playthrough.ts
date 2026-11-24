@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { CART_STAND, CLOSING_SPOTS, DONATION_BOX, ORIGIN, RETURNS } from '../engine/interiors/layout';
 import { CLOSING_PROMPTS } from '../content/bookstore';
 import { CLOSING_TASKS } from '../game/story/state';
-import { CLUES, creekX, DEN_LEDGE, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, SITES, SPOTS } from '../engine/world/valley/layout';
+import { ANIMALS_WANDERED, CLUES, creekX, DEN_LEDGE, NOTE_PAGE_SPOTS, SITES, SPOTS } from '../engine/world/valley/layout';
+import { MEADOW_HUNT } from '../content/meadow';
+import { standOff, type WanderedAnimal } from './lib/hunt';
 import { DARK_CLUES, DEN_ZONE, JARS_TO_OPEN } from '../game/keeperTrail';
 import { GROVE_RIDDLES, RIDDLE_TEXT, RIVER_VERSE } from '../content/trials';
 import { GROVE_ANSWERS, OBJECT_NAMES } from '../game/groveObjects';
@@ -296,17 +298,19 @@ try {
 
   // Chapter 3: the animals' voices, sent home on ember orbs (SCOPE_PLAN §4). One caught by hand, one refused by hand,
   // one wrong orb, then the chain.
-  const standBy = async (animal: keyof typeof MEADOW_ANIMALS, prompt: string) => {
-    const s = MEADOW_ANIMALS[animal];
-    await page.evaluate(([x, z]) => window.__sage!.place(x + 1.6, z + 1.6, 0.8), [s.x, s.z] as const);
+  const standBy = async (animal: WanderedAnimal, prompt: string) => {
+    const s = ANIMALS_WANDERED[animal];
+    const off = standOff(animal);
+    // half way in from where she would send a voice: inside its zone, on the open side of it
+    await page.evaluate(([x, z]) => window.__sage!.place(x, z, 0.8), [(s.x + off.x) / 2, (s.z + off.z) / 2] as const);
     await page.getByText(prompt).waitFor({ timeout: 8000 });
     await page.keyboard.press('e');
     await page.waitForTimeout(1500);
   };
   /** she stands a few steps off and sends the voice in her hands at an animal on an orb */
-  const sendTo = async (animal: keyof typeof MEADOW_ANIMALS) => {
-    const s = MEADOW_ANIMALS[animal];
-    const from = { x: s.x + (s.x < SITES.meadow.x ? 3 : -3), z: s.z + (s.z < SITES.meadow.z ? 3 : -3) };
+  const sendTo = async (animal: WanderedAnimal) => {
+    const s = ANIMALS_WANDERED[animal];
+    const from = standOff(animal);
     await page.evaluate(([x, z]) => window.__sage!.place(x, z, 0), [from.x, from.z] as const);
     await page.waitForTimeout(700);
     const cast = await page.evaluate(([x, z]) => window.__sage!.castOrbToward(x, window.__sage!.groundAt(x, z) + 0.8, z), [s.x, s.z] as const);
@@ -318,7 +322,8 @@ try {
   };
   await standBy('deer', 'Catch the wandering voice');
   await page.getByText('Carrying a croaking voice').waitFor({ timeout: 4000 });
-  console.log('ok  E at the deer catches its wandering voice (the croak)');
+  await page.getByText(MEADOW_HUNT.where.frog).waitFor({ timeout: 4000 });
+  console.log('ok  E at the deer catches its wandering voice (the croak), and she is told where the frog went');
   await shot('6a-meadow-carrying');
   await standBy('frog', 'Listen to the frog');
   const byHand = (await story())?.voices;

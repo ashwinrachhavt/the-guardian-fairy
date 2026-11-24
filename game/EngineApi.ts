@@ -127,6 +127,8 @@ export type EngineApi = {
   setCarrying(carrying: boolean): void;
   /** Chapter 3: the wrong voices, each a small wisp of light floating over the animal that holds it */
   setVoiceWisps(wisps: { animal: AnimalName; voice: AnimalName }[]): void;
+  /** the animals are out in the valley where they wandered when their voices went (true), or at home in the meadow */
+  setAnimalsWandered(wandered: boolean): void;
   /** Chapter 4 */
   setLantern(on: boolean): void;
   /** Granny's lighter: a spark and a small flame at Sage's hand; resolves when the flame has caught */

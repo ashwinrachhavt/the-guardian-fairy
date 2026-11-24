@@ -65,30 +65,33 @@ export const NOTE_PAGE_SPOTS: readonly { x: number; z: number }[] = [
 ].map(([dx, dz]) => ({ x: SITES.glassGrove.x + dx!, z: SITES.glassGrove.z + dz! }));
 
 export type HideKind = 'water' | 'stump' | 'boulder' | 'log' | 'thicket';
-/** a chosen spot and what the thing hidden there lies beside */
-export type Hide = { x: number; z: number; beside: HideKind };
+/** a chosen spot and what the thing hidden there lies beside; `stood`: its landmark is authored elsewhere, so none is stood for it */
+export type Hide = { x: number; z: number; beside: HideKind; stood?: true };
 const fromGrove = (dx: number, dz: number, beside: HideKind): Hide => ({ x: SITES.glassGrove.x + dx, z: SITES.glassGrove.z + dz, beside });
+/** her sitting rock: a low boulder in the river bend's clearing, looking over the water (game/wanderFinds.ts stands it) */
+export const SITTING_ROCK_AT = { x: SITES.riverBend.x - 1.3, z: SITES.riverBend.z + 3 };
 /**
- * Where the grove's five answers are hidden (author, 2026-11-20: a hunt, not five things lying together). Each riddle
- * names its answer and, to one who thinks about it, where such a thing would be: the river's stone at the creek's
- * still pool beside the grove, the acorn by a cut stump with its rings open, the feather among the great stones
- * where a call comes back, the frond by the trail she walked in on, the bloom at the laurel on the slope. They lie
- * 20 to 40 m out from the grove's middle, each in a different direction, none within sight of a tree's foot.
+ * Where the grove's five answers are hidden (author, 2026-11-23: no sense of a hunt while they lay round the grove, so
+ * they are hidden across the whole valley she has walked). Each tree's `where` line names a place she has seen or can
+ * find on the map: the river's stone at the first still pool below the trailhead, the acorn by the stump at the
+ * trailhead, the feather under her sitting rock at the river bend, the frond by a fallen tree on the far bank where no
+ * trail runs, across the white water between the bend and the grove. Only the bloom is near, at the laurel on the
+ * slope beside the grove, so the first answer comes quickly and teaches the rest.
  */
 export const GROVE_HIDES = {
-  stone: { x: creekX(SITES.glassGrove.z + 3) + 1, z: SITES.glassGrove.z + 3, beside: 'water' },
-  acorn: fromGrove(11, 27, 'stump'),
-  feather: fromGrove(-3, -23, 'boulder'),
-  frond: { x: creekX(SITES.glassGrove.z + 36) + 19, z: SITES.glassGrove.z + 36, beside: 'log' },
+  stone: { x: creekX(138) + 1, z: 138, beside: 'water' },
+  acorn: { x: creekX(175) + 18.5, z: 175, beside: 'stump' },
+  feather: { x: SITTING_ROCK_AT.x + 1.5, z: SITTING_ROCK_AT.z - 2.2, beside: 'boulder', stood: true },
+  frond: { x: creekX(55) - 21, z: 55, beside: 'log' },
   bloom: fromGrove(16, -16, 'thicket'),
 } as const satisfies Record<string, Hide>;
 /** nothing is hidden south of this (z): 6 m short of the mist that closes the grove, so she never searches against the wall */
 export const GROVE_HIDE_SOUTH_LIMIT = SITES.glassGrove.z - SITES.glassGrove.radius - 12 + 6;
 /** the prop stood at a hiding place when the scatter grew none there, so the riddle's place is real on every tier */
 const HIDE_PROP: Readonly<Partial<Record<HideKind, { kind: PlacementKind; scale: number; clear: number }>>> = {
-  stump: { kind: 'stump', scale: 1.1, clear: 2.4 },
+  stump: { kind: 'stump', scale: 1.25, clear: 2.4 },
   boulder: { kind: 'boulder', scale: 0.8, clear: 3.4 },
-  log: { kind: 'log', scale: 1, clear: 3.2 },
+  log: { kind: 'brokenLog', scale: 1.1, clear: 3.4 },
 };
 
 /**
@@ -103,13 +106,36 @@ export const WORD_STONE_SPOTS: readonly { x: number; z: number }[] = WORD_STONE_
 /** where she stands on the bank to set a word-stone down, at the near end of the stepping stones */
 export const WORD_STONE_STAND = { x: creekX(SITES.riverBend.z + 1.2) + 3.6, z: SITES.riverBend.z + 1.2 };
 
-/** where the four animals of Chapter 3 wait around the meadow */
+/** where the four animals of Chapter 3 are at home, around the meadow: before their voices are lost, and once every one is back */
 export const MEADOW_ANIMALS = {
   deer: { x: SITES.meadow.x - 7, z: SITES.meadow.z - 5 },
   frog: { x: SITES.meadow.x + 6, z: SITES.meadow.z + 6 },
   raven: { x: SITES.meadow.x + 7, z: SITES.meadow.z - 6 },
   hummingbird: { x: SITES.meadow.x - 5, z: SITES.meadow.z + 7 },
 } as const;
+export type AnimalPlace = { x: number; z: number; /** what it faces */ toward: { x: number; z: number } };
+export type AnimalPlaces = Readonly<Record<keyof typeof MEADOW_ANIMALS, AnimalPlace>>;
+const facingMeadow = (at: { x: number; z: number }): AnimalPlace => ({ ...at, toward: SITES.meadow });
+export const ANIMALS_AT_HOME: AnimalPlaces = {
+  deer: facingMeadow(MEADOW_ANIMALS.deer),
+  frog: facingMeadow(MEADOW_ANIMALS.frog),
+  raven: facingMeadow(MEADOW_ANIMALS.raven),
+  hummingbird: facingMeadow(MEADOW_ANIMALS.hummingbird),
+};
+/** the laurel the hummingbird hovers at, beside the ford (stood with the valley, so it is there on every tier) */
+export const FORD_LAUREL = { x: creekX(-14) + 12.6, z: -14.6 };
+/**
+ * Where the animals are while their voices are lost (author, 2026-11-23: they were all in one place, so there was
+ * nothing to find). Only the deer kept to the meadow. The frog went to still water, on the bank of the wide pool
+ * beside the glass grove; the raven flew down the valley to her sitting rock at the river bend; the hummingbird
+ * stopped at a laurel beside the ford. Each is at a place the map names, 45 to 140 m from the next.
+ */
+export const ANIMALS_WANDERED: AnimalPlaces = {
+  deer: ANIMALS_AT_HOME.deer,
+  frog: { x: creekX(30) + waterHalfWidth(30) + 1, z: 30, toward: SITES.glassGrove },
+  raven: { ...SITTING_ROCK_AT, toward: { x: SITES.riverBend.x + 4, z: SITES.riverBend.z - 6 } },
+  hummingbird: { x: creekX(-14) + 10, z: -14, toward: FORD_LAUREL },
+};
 
 /** the walking trail, trailhead to falls (crosses the creek once, before the meadow) */
 export const TRAIL: readonly (readonly [number, number])[] = [
@@ -430,11 +456,12 @@ export function scatterValley(density = 1, seed = 42): Placement[] {
   // cleared last, so the random streams above are untouched and the rest of the valley stays where it was: nothing
   // hides a word-stone, and nothing grows out of the keeper's ledge
   // where a pool spreads, the bank's small growing things that would now stand in the water are not grown
-  const kept = out.filter((p) => !hidesWordStone(p) && !onDenLedge(p.x, p.z, 0.6) && !inWater(p));
+  const kept = out.filter((p) => !hidesWordStone(p) && !onDenLedge(p.x, p.z, 0.6) && !inWater(p) && !crowdsAnAnimal(p) && !crowdsAHide(p));
   // the hunt's props are stood last and use no random numbers, so nothing placed before them moves
-  for (const hide of Object.values(GROVE_HIDES)) {
+  kept.push({ kind: 'rhodo', variant: 0, ...FORD_LAUREL, rotY: 1.1, scale: 1.05 });
+  for (const hide of Object.values<Hide>(GROVE_HIDES)) {
     const prop = HIDE_PROP[hide.beside];
-    if (!prop) continue;
+    if (!prop || hide.stood) continue;
     // beside the chosen spot, not on it: the thing lies on the spot's side of its prop. The first place clear of trunks and thickets.
     const place = [1.6, 3.2, 4.8, 6.4].flatMap((r) => [0, 1, 2, 3, 4, 5, 6, 7].map((turn) => ({ x: hide.x + Math.cos((turn * Math.PI) / 4) * r, z: hide.z + Math.sin((turn * Math.PI) / 4) * r }))).find((at) => !kept.some((p) => SOLID_ON_THE_WAY.has(p.kind) && Math.hypot(p.x - at.x, p.z - at.z) < prop.clear));
     if (place) kept.push({ kind: prop.kind, variant: 0, ...place, rotY: (hide.x * 7 + hide.z * 3) % (Math.PI * 2), scale: prop.scale });
@@ -460,6 +487,21 @@ const hidesWordStone = (p: Placement) => {
   if (reach !== undefined && WORD_STONE_SPOTS.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < reach * Math.max(1, p.scale))) return true;
   // pebbles in the creek bed stay; anything she would bump into does not
   return SOLID_ON_THE_WAY.has(p.kind) && !(p.kind === 'rock' && p.scale < 0.6) && WORD_STONE_SPOTS.some((s) => fromStand(p, s) < 0.9 + 0.6 * p.scale);
+};
+
+/** nothing solid stands on an animal or close round it, at home or where it wandered (the raven's rock is authored, not scattered) */
+const ANIMAL_GROUNDS = [...Object.values(ANIMALS_AT_HOME), ...Object.values(ANIMALS_WANDERED)];
+const crowdsAnAnimal = (p: Placement) =>
+  SOLID_ON_THE_WAY.has(p.kind) && !(p.kind === 'rock' && p.scale < 0.9) && ANIMAL_GROUNDS.some((a) => Math.hypot(p.x - a.x, p.z - a.z) < 2.4 * Math.max(1, p.scale));
+
+/** where a hidden thing will rest, near enough: the wet bank for the river's, the chosen spot for the rest. The laurel's is left alone: its thicket is the hiding place */
+const HIDE_GROUNDS = Object.values<Hide>(GROVE_HIDES)
+  .filter((hide) => hide.beside !== 'thicket')
+  .map((hide) => (hide.beside === 'water' ? { x: creekX(hide.z) + (hide.x >= creekX(hide.z) ? 1 : -1) * (waterHalfWidth(hide.z) + 0.8), z: hide.z } : hide));
+/** a hiding place is found by looking, not by pushing through a thicket or round a trunk: the same clearances as a word-stone's */
+const crowdsAHide = (p: Placement) => {
+  const reach = WORD_STONE_CLEARANCE[p.kind];
+  return reach !== undefined && SOLID_ON_THE_WAY.has(p.kind) && HIDE_GROUNDS.some((s) => Math.hypot(p.x - s.x, p.z - s.z) < reach * Math.max(1, p.scale));
 };
 
 /** stones stand in the creek; plants and logs do not */
