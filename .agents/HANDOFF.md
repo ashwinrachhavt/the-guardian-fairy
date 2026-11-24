@@ -1,7 +1,30 @@
 # Handoff
 
-**Last updated:** 2026-11-20 evening.
-**State:** branch `feat/p11-load-and-hunt`, cut from `feat/p10-valley-map` after pull request 8 was merged into `main` (the author played that build). `pnpm check` passes (245 tests, 1 skipped). `pnpm playthrough` passed with the cave and the solid keeper in (59 checks); the last change after it only made the low tier's cave and keeper coarser. Pull request 9 into `main` is open; merging it is a production deploy and needs the author's yes. Pushed; the branch push makes the Vercel preview. Port 3100 was held by another project's dev server, so the harness ran against `next start -p 3131` with `BASE_URL`.
+**Last updated:** 2026-11-23 evening (the gift is Nov 24).
+**State:** branch `feat/p11-load-and-hunt`, pushed. `pnpm check` passes (282 tests, 1 skipped). Pull request 10 (this branch as of Nov 20) is already merged into `main`; today's work is not on `main` and no pull request is open for it. Merging it is a production deploy and needs the author's yes. The harness ran against `next start -p 3131` with `BASE_URL`.
+
+## 2026-11-23: the author's last play, and what changed (read this first)
+
+The author played the build and asked for: the name "Sage - The Guardian Fairy"; a real treasure hunt (things far apart); different, more fun grove and meadow missions; fast staff magic once she is the fairy; a live Bigfoot in place of the "ridiculous" one; the forest greeting Sage; voiceovers; better text at the river and on the notes (both the words and the look). They gave a yes to spend Higgsfield credits on Bigfoot and the voices (about 67 of 3,000 spent) and chose the preset voice "Opal". Nothing here has a DECISIONS entry yet: add E30 onward from this section.
+
+- **Title.** `app/layout.tsx`, and "The Guardian Fairy" under "Sage" on the loading screen and the credits.
+- **The forest's voice.** `content/voice.ts` (`VOICE_LINES`, `voiceFor`, `FOREST_GREETING`), `content/voice.manifest.ts` (written by `tools/voice/sync.mts` from `assets-src/voice/<id>.mp3`), `Ambience.speak` (the world drops about 6 dB under a line), `EngineApi.speak`. `ui/GameCanvas.tsx` speaks any line passed to `say` or shown as a journal prompt when a recording of those exact words exists; a reworded line falls silent, it never speaks old words. 22 lines are recorded. The greeting is said after shot R3 on a fresh arrival only (`Director`). The forest's live AI replies stay text. Granny has no voice.
+- **The keeper.** `engine/actors/keeperFigure.ts` and `Den.setFigure`: a rigged GLB (`public/assets/character/keeper/keeper.glb`, 2.6 MB, about 30k triangles, Meshy 7 image-to-3D from a GPT Image A-pose made from the author's portrait; sources in `assets-src/character/keeper3d/`). One seated clip at 0.55 speed; the three poses are bone turns in `POSES` laid over it; `window.__sage.keeperTune({Bone:[x,y,z]})` and `scripts/keeper-look.ts` are for finding angles. He sits on a procedural stone (`seatStone`). The relief (`keeperRelief.ts`), the stand-in and the three portrait textures are deleted. DECISIONS E29 is superseded.
+- **The hunts** (helper branch merged): grove hides at the trailhead stump, the first pool, the sitting rock, a fallen tree on the west bank, and the laurel by the grove; the frog, raven and hummingbird wander to the grove pool, the river bend rock and the ford during the meadow chapter and come home when every voice is its own. `content/meadow.ts`, `tests/game/hunt.test.ts`, `scripts/meadow-hunt.ts`. Animals and grove objects are culled by their own distance.
+- **The staff** (helper branch merged): `PROJECTILES` in `engine/powers/rules.ts` (ember before the transformation, bolt after: 70 m/s, straight, 45 m, 0.25 s), `Projectiles.ts`, `StaffBolts.ts`, `engine/player/staff.ts`, `staffPose.ts`, `armHold.ts`. Left hand holds the staff; the right still carries.
+- **Text look.** Larger forest line, verse slip, note page and objective pill (`ui/*.module.css`).
+- **Sent to the author:** an email with ten reference images and a five-shot prompt for an end-credits film they will make in Intangible. If MP4s come back they go behind the credits (not built).
+
+**Weak or not verified.**
+- No audio has been heard by an agent: every browser run is muted. Voice level over the creek is for the author's ears. Line durations: several recordings (about 11.6 s) run longer than their on-screen seconds.
+- The keeper: only one hand comes forward in `open`; low tier and the view through the falls by day not checked; no shadow or rim tuning for night.
+- Hunts: no decoys; the stone and feather hide 26 m apart; the frog is hard to see; low and medium tiers not run in a browser; `scripts/first-time.ts`, `missions-d.ts`, `polish-stills.ts`, `camera-review.ts`, `characters-shots.ts`, `powers-shots.ts` still aim at the animals' home spots.
+- Staff: no still of it arriving in the transformation; a thicket close on her left catches a bolt; straight bolts stop on trunks at range; the foot floats about 8 cm.
+- No critic pass, `pnpm perf`, Safari, or low-tier run on any of today's work.
+
+**Still the author's (the release build fails on these):** the five folk-tale pages (`content/note.ts`), Granny's dawn words, the hidden memory and the dedication (`content/ending.ts`) are placeholders. The author said the river and note words are wrong but has not yet said how; the river verse (`RIVER_VERSE`) is Claude's draft and may be rewritten, then `river-verse-ask` re-recorded. Drafts awaiting a yes: the greeting, the five grove `where` lines, `content/meadow.ts`, the two staff lines in `content/objectives.ts`.
+
+**Exact next step:** the author plays the preview with sound on, sends their words, and says go; then merge to `main` and tag `lkg-20261124`.
 
 ## 2026-11-20: the load on the GPU, and the grove as a hunt (read this first)
 
