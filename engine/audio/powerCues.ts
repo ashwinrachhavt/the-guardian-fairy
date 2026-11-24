@@ -4,7 +4,7 @@
  */
 import type { ShopPart } from './shopCues';
 
-export type PowerCue = 'listenIn' | 'cast' | 'glass' | 'water' | 'land' | 'earned' | 'found' | 'stoneSet' | 'ringOpens' | 'cairnLit';
+export type PowerCue = 'listenIn' | 'cast' | 'boltCast' | 'boltHit' | 'glass' | 'water' | 'land' | 'earned' | 'found' | 'stoneSet' | 'ringOpens' | 'cairnLit';
 
 /** a struck bell: a fundamental with two quiet inharmonic partials, ringing out */
 const bell = (at: number, hz: number, seconds: number, level: number): ShopPart[] => [
@@ -23,6 +23,18 @@ export const POWER_CUES: Record<PowerCue, ShopPart[]> = {
   cast: [
     { kind: 'noise', at: 0, seconds: 0.32, filter: 'bandpass', hz: 700, toHz: 2200, q: 1.1, level: 0.05 },
     { kind: 'tone', at: 0.02, seconds: 0.25, wave: 'sine', hz: 880, toHz: 1320, level: 0.02 },
+  ],
+  // a bolt leaves the staff: a quick bright zip falling away from her, with one small high spark on top
+  boltCast: [
+    { kind: 'noise', at: 0, seconds: 0.13, filter: 'bandpass', hz: 1400, toHz: 5200, q: 1.6, level: 0.05 },
+    { kind: 'tone', at: 0, seconds: 0.16, wave: 'sine', hz: 1760, toHz: 620, level: 0.03 },
+    { kind: 'tone', at: 0.01, seconds: 0.22, wave: 'sine', hz: 2637, toHz: 2630, level: 0.012 },
+  ],
+  // and meets something: a dry crack, a low knock under it, and a short ring left behind
+  boltHit: [
+    { kind: 'noise', at: 0, seconds: 0.08, filter: 'bandpass', hz: 2600, toHz: 700, q: 1.2, level: 0.055 },
+    { kind: 'tone', at: 0, seconds: 0.18, wave: 'sine', hz: 196, toHz: 104, level: 0.04 },
+    ...bell(0.015, 1480, 0.5, 0.018),
   ],
   // glass struck by light rings clear and long
   glass: [...bell(0, 1760, 1.6, 0.05), ...bell(0.07, 2349, 1.2, 0.025)],

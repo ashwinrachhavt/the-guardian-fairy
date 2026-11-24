@@ -95,7 +95,7 @@ async function stage() {
     valley.setSkyTint(lighting.current.skyColor);
   };
   light('golden');
-  const player = new Player(character, clips, { curls: knobs.hairCurls });
+  const player = new Player(character, clips, { curls: knobs.hairCurls, staffShadow: false });
   player.wear(outfit);
   engine.scene.add(player.root);
   const rig = new CameraRig(engine.camera, {
