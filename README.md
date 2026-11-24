@@ -1,4 +1,4 @@
-# Sage: The Guardian Fairy
+# Sage - The Guardian Fairy
 
 A birthday gift: a short browser game set in a forest in the Great Smoky Mountains that is forgetting itself, plus a short story written by the author.
 

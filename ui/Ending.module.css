@@ -51,3 +51,5 @@
 
 @keyframes arrive { from { opacity: 0; transform: translateY(10px); } }
 @media (prefers-reduced-motion: reduce) { .blessing, .dedication, .page, .credits { animation: none; } }
+
+.sub { margin: 0.2rem 0 0; font-size: clamp(1rem, 1.6vw, 1.3rem); letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.85; }

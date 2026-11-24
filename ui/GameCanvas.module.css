@@ -244,3 +244,5 @@
   pointer-events: none;
   animation: placeName 3200ms var(--ease-out) both;
 }
+
+.sub { margin: 0.2rem 0 0; font-size: clamp(1rem, 1.6vw, 1.3rem); letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.85; }

@@ -57,6 +57,7 @@ export function Ending({ from, memories, onBlessed, onDone }: { from: Step; memo
       {step === 'credits' && (
         <section key="c" className={styles.credits}>
           <h2 className={styles.title}>Sage</h2>
+          <p className={styles.sub}>The Guardian Fairy</p>
           <p className={styles.last}>{LAST_LINE}</p>
           <dl className={styles.list}>
             {CREDITS.map((c) => (
