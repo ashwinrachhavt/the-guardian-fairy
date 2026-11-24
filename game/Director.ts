@@ -6,6 +6,7 @@ import { filmsAt, type FilmSlot } from '@/content/films';
 import { FOREST_FALLBACK, SAGE_RIVER_MEMORY, type ForestSite } from '@/content/forest';
 import { OBJECTIVES } from '@/content/objectives';
 import { RIVER_VERSE, TRIALS } from '@/content/trials';
+import { FOREST_GREETING } from '@/content/voice';
 import { CLUES, creekX, DEN, NOTE_PAGE_SPOTS, SITES, SPOTS } from '@/engine/world/valley/layout';
 import type { EngineApi, Zone } from './EngineApi';
 import { GROVE_HEAL_RADIUS, HEALED, MEADOW_HEAL_RADIUS, PAGE_HEAL_RADIUS, RIVER_HEAL_RADIUS } from './healing';
@@ -540,6 +541,7 @@ export class Director {
       void ui.fade(false);
       await api.playShot('R3');
       this.arrival.begin();
+      ui.say(FOREST_GREETING.text, FOREST_GREETING.seconds);
     } finally {
       this.busy = false;
       api.setControl(true);

@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { ForestSite } from '@/content/forest';
+import { FOREST_ASKS, type ForestSite } from '@/content/forest';
+import { voiceFor } from '@/content/voice';
 import type { GameStatus } from '@/engine/game';
 import type { JournalEntry } from '@/game/Director';
 import styles from './GameCanvas.module.css';
@@ -117,11 +118,19 @@ export function GameCanvas() {
             setTitle(null);
             handle.api.titleView(false);
             const initial = fresh || !hasSave(store) ? initialState(query.get('start') === 'forest' ? 'forest' : 'bookstore') : loadStory(store);
+            /** the forest says a line aloud when there is a recording of those words; the text shows either way */
+            const speak = (shown: string) => {
+              const clip = voiceFor(shown);
+              if (clip) handle.api.speak(clip);
+            };
             const director = new Director(
               initial,
               handle.api,
               {
-                openJournal: (site) => new Promise((resolve) => setJournal({ site, resolve })),
+                openJournal: (site) => {
+                  speak(FOREST_ASKS[site]);
+                  return new Promise((resolve) => setJournal({ site, resolve }));
+                },
                 setCarried: (voice) => setCarried(voice),
                 setObjective: (text) => setObjective(text),
                 playEnding: (from, onBlessed) => new Promise((resolve) => setEnding({ from, memories: storyRef.current?.().memories ?? [], onBlessed, resolve })),
@@ -161,6 +170,7 @@ export function GameCanvas() {
                   tallyTimer = window.setTimeout(() => setTally(null), 3200);
                 },
                 say: (text, seconds) => {
+                  speak(text);
                   setLine({ text, id: Date.now() });
                   window.clearTimeout(lineTimer);
                   lineTimer = window.setTimeout(() => setLine(null), seconds * 1000);
@@ -279,6 +289,7 @@ export function GameCanvas() {
     <div className={styles.stage} ref={stageRef}>
       <div className={`${styles.overlay} ${ready ? styles.hidden : ''}`} aria-hidden={ready}>
         <h1 className={styles.title}>Sage</h1>
+        <p className={styles.sub}>The Guardian Fairy</p>
         {status.kind === 'loading' && <p className={styles.step}>{status.step}…</p>}
         {status.kind === 'error' && <p className={styles.error}>The forest could not open: {status.message}</p>}
       </div>

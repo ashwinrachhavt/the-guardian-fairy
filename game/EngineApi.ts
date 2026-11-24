@@ -74,6 +74,8 @@ export type EngineApi = {
   /** petals spiralling up around Sage */
   petalSwirl(seconds: number): void;
   feeBee(): void;
+  /** the forest speaks a recorded line (a file under /assets/voice); silent if sound has not started */
+  speak(url: string): void;
   /** Granny's musical motif, as far as the forest can remember it */
   motif(stage: 'broken' | 'partial' | 'whole'): void;
   /** the bookstore and the forest are two places in one world; this moves Sage and the rules she walks by */

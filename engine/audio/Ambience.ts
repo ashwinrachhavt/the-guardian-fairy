@@ -9,10 +9,18 @@ import { POWER_CUES, type PowerCue } from './powerCues';
 
 type Bed = { gain: GainNode };
 
+/** a spoken line's own level, and what the world is held to under it (about -6 dB) */
+const SPEECH_LEVEL = 1.1;
+const SPEECH_DUCK = 0.5;
+
 export class Ambience {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private world!: BiquadFilterNode;
+  /** the world's sounds pass through here on their way out, so a spoken line can lower them */
+  private underSpeech!: GainNode;
+  private speaking: AudioBufferSourceNode | null = null;
+  private readonly spoken = new Map<string, Promise<AudioBuffer>>();
   private beds!: Record<'creek' | 'falls' | 'wind' | 'insects', Bed>;
   private birdLevel = 0;
   private nextBird = 0;
@@ -34,7 +42,8 @@ export class Ambience {
     this.world = ctx.createBiquadFilter();
     this.world.type = 'lowpass';
     this.world.frequency.value = 18000;
-    this.world.connect(this.master);
+    this.underSpeech = ctx.createGain();
+    this.world.connect(this.underSpeech).connect(this.master);
     const noise = this.noiseBuffer(ctx);
     this.beds = {
       creek: this.bed(noise, [['bandpass', 1400, 0.6], ['highpass', 500, 0.7]]),
@@ -280,6 +289,47 @@ export class Ambience {
         osc.stop(at + part.seconds + 0.02);
       }
     }
+  }
+
+  /**
+   * The forest speaks a recorded line over the world, which drops about 6 dB under it (DESIGN_SYSTEM §9). A new line
+   * cuts off the one before. Before her first click or key there is no sound yet, and the line is only read.
+   */
+  speak(url: string) {
+    const ctx = this.ctx;
+    if (!ctx) return;
+    let clip = this.spoken.get(url);
+    if (!clip) {
+      clip = fetch(url)
+        .then((response) => (response.ok ? response.arrayBuffer() : Promise.reject(new Error(`${url}: ${response.status}`))))
+        .then((bytes) => ctx.decodeAudioData(bytes));
+      this.spoken.set(url, clip);
+    }
+    clip.then(
+      (buffer) => {
+        if (this.ctx !== ctx || ctx.state === 'closed') return;
+        this.speaking?.stop();
+        const src = ctx.createBufferSource();
+        src.buffer = buffer;
+        const gain = ctx.createGain();
+        gain.gain.value = SPEECH_LEVEL;
+        src.connect(gain).connect(this.master);
+        const t = ctx.currentTime;
+        this.underSpeech.gain.setTargetAtTime(SPEECH_DUCK, t, 0.25);
+        src.onended = () => {
+          if (this.speaking !== src) return;
+          this.speaking = null;
+          this.underSpeech.gain.setTargetAtTime(1, ctx.currentTime, 0.6);
+        };
+        this.speaking = src;
+        src.start(t + 0.05);
+      },
+      (error: unknown) => {
+        // a missing recording must never break a beat: the line is still on screen
+        this.spoken.delete(url);
+        console.warn('voice line not played', error);
+      },
+    );
   }
 
   dispose() {

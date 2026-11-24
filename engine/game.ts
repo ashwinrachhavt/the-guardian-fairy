@@ -774,6 +774,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     },
     petalSwirl: (seconds) => motes.swirl(() => player.position, 90, seconds, 'rhodo'),
     feeBee: () => ambience.feeBee(),
+    speak: (url) => ambience.speak(url),
     motif: (stage) => ambience.motif(stage),
     enterPlace: (next) => {
       place = next;
