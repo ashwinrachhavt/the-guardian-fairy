@@ -22,9 +22,13 @@ The author played the build and asked for: the name "Sage - The Guardian Fairy";
 - Staff: no still of it arriving in the transformation; a thicket close on her left catches a bolt; straight bolts stop on trunks at range; the foot floats about 8 cm.
 - No critic pass, `pnpm perf`, Safari, or low-tier run on any of today's work.
 
-**Still the author's (the release build fails on these):** the five folk-tale pages (`content/note.ts`), Granny's dawn words, the hidden memory and the dedication (`content/ending.ts`) are placeholders. The author said the river and note words are wrong but has not yet said how; the river verse (`RIVER_VERSE`) is Claude's draft and may be rewritten, then `river-verse-ask` re-recorded. Drafts awaiting a yes: the greeting, the five grove `where` lines, `content/meadow.ts`, the two staff lines in `content/objectives.ts`.
+**Later the same evening.**
+- The author said "yes draft em": Claude drafted the five folk-tale pages (`content/note.ts`), Granny's dawn words, the hidden memory and the dedication (`content/ending.ts`), and the author approved all of them as written, then approved every other draft line in `content/`. `RELEASE=1 pnpm check` passes (283 tests). The river verse was rewritten first ("Listen with your whole heart, as water does…").
+- The author's five Intangible clips play silently, in order and looping, behind the credits: `E01` to `E05` in `assets-src/films/` (540p, about 27 MB), film id `morning`, slot `credits` in `content/films.ts`, `CreditsFilm` in `ui/Ending.tsx`. This takes `public/assets` past the 60 MB budget; the clips load only at the credits.
+- `pnpm playthrough` passes (59 checks) on the tip. It failed once at the den because the script placed her while a walk was still running; the script now waits for the walk to end.
+- Not seen on screen by an agent: a note page (the playthrough's still misses it) and the dedication.
 
-**Exact next step:** the author plays the preview with sound on, sends their words, and says go; then merge to `main` and tag `lkg-20261124`.
+**Exact next step:** the author plays the preview with sound on and says go; then merge to `main` (a production deploy) and tag `lkg-20261124`.
 
 ## 2026-11-20: the load on the GPU, and the grove as a hunt (read this first)
 
