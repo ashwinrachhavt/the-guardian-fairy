@@ -28,7 +28,8 @@ type Line = { text: string; id: number };
 const CARRIED_WORDS: Record<string, string> = { frog: 'a croaking voice', raven: 'a cawing voice', hummingbird: 'a humming voice', deer: 'a bellowing voice' };
 type EndingRequest = { from: 'blessing' | 'memory'; memories: readonly Memory[]; onBlessed: () => void; resolve: (choice: 'wander' | null) => void };
 /** set once a slot's films have played in the story; the menus then offer them again, and not before */
-const FILMS_SEEN_KEY: Readonly<Record<FilmSlot, string>> = { opening: 'sage.films.seen', naming: 'sage.films.seen.naming' };
+const FILMS_SEEN_KEY: Readonly<Record<FilmSlot, string>> = { opening: 'sage.films.seen', naming: 'sage.films.seen.naming', credits: 'sage.films.seen.credits' };
+// the credits film is a backdrop, never stopped for and never marked seen, so the menus do not offer it
 const FILM_SLOTS: readonly FilmSlot[] = ['opening', 'naming'];
 const replayable = (): readonly Film[] => {
   if (typeof window === 'undefined') return [];

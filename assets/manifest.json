@@ -705,6 +705,46 @@
       "licence": "Project-owned",
       "bytes": 130029,
       "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/films/E01.mp4",
+      "source": "Made by the author in Intangible (studio.intangible.ai, Kling 2.5 Turbo) from the project's reference images and prompt, 2026-11-23; re-encoded to 540p",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 5544432,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/films/E02.mp4",
+      "source": "Made by the author in Intangible (studio.intangible.ai, Kling 2.5 Turbo) from the project's reference images and prompt, 2026-11-23; re-encoded to 540p",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 5486350,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/films/E03.mp4",
+      "source": "Made by the author in Intangible (studio.intangible.ai, Kling 2.5 Turbo) from the project's reference images and prompt, 2026-11-23; re-encoded to 540p",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 5544089,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/films/E04.mp4",
+      "source": "Made by the author in Intangible (studio.intangible.ai, Kling 2.5 Turbo) from the project's reference images and prompt, 2026-11-23; re-encoded to 540p",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 5439515,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/films/E05.mp4",
+      "source": "Made by the author in Intangible (studio.intangible.ai, Kling 2.5 Turbo) from the project's reference images and prompt, 2026-11-23; re-encoded to 540p",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 5544729,
+      "approvedForRelease": true
     }
   ]
 }

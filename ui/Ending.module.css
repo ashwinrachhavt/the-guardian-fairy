@@ -22,6 +22,7 @@
   line-height: 2;
   color: #fbeef3;
   text-shadow: 0 2px 18px rgb(0 0 0 / 0.7);
+  white-space: pre-wrap;
 }
 
 .page {
@@ -53,3 +54,12 @@
 @media (prefers-reduced-motion: reduce) { .blessing, .dedication, .page, .credits { animation: none; } }
 
 .sub { margin: 0.2rem 0 0; font-size: clamp(1rem, 1.6vw, 1.3rem); letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.85; }
+
+/* the credits over the sunrise film: the picture fills the screen, a soft dark wash keeps every name readable */
+.film { position: absolute; inset: 0; z-index: 0; width: 100%; height: 100%; object-fit: cover; animation: filmIn 1600ms var(--ease-out) both; pointer-events: none; }
+.overFilm { background: #141a12; }
+.overFilm::after { content: ''; position: absolute; inset: 0; z-index: 1; background: radial-gradient(ellipse at center, rgb(20 26 18 / 0.72), rgb(20 26 18 / 0.38)); pointer-events: none; }
+.overFilm .credits, .overFilm .hint { position: relative; z-index: 2; text-shadow: 0 1px 10px rgb(0 0 0 / 0.85); }
+.overFilm .hint { position: absolute; }
+@keyframes filmIn { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .film { animation: none; } }
