@@ -4,6 +4,7 @@
  * text. Granny has no voice here: her words are the author's and are shown, not spoken (DECISIONS S14).
  */
 import { FOREST_ASKS, FOREST_FALLBACK } from './forest';
+import { MEADOW_HUNT } from './meadow';
 import { GROVE_RIDDLES, RIVER_VERSE, TRIALS } from './trials';
 import { VOICE_FILES } from './voice.manifest';
 
@@ -26,6 +27,8 @@ export const VOICE_LINES: readonly VoiceLine[] = [
     { id: `riddle-${i}`, text: riddle.ask },
     { id: `riddle-${i}-where`, text: riddle.where },
   ]),
+  ...Object.entries(MEADOW_HUNT.where).map(([animal, text]) => ({ id: `voice-of-${animal}`, text })),
+  { id: 'meadow-home', text: MEADOW_HUNT.home },
   { id: 'chosen', text: TRIALS.chosen },
   { id: 'den-ask', text: FOREST_ASKS.den },
   { id: 'den-reply', text: FOREST_FALLBACK.den },

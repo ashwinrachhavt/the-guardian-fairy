@@ -625,6 +625,86 @@
       "licence": "Project-owned",
       "bytes": 117072,
       "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/meadow-home.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 120416,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/riddle-0-where.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 242042,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/riddle-1-where.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 219472,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/riddle-2-where.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 140060,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/riddle-3-where.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 178094,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/riddle-4-where.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 130865,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/voice-of-deer.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 80710,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/voice-of-frog.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 164302,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/voice-of-hummingbird.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 177676,
+      "approvedForRelease": true
+    },
+    {
+      "path": "public/assets/voice/voice-of-raven.mp3",
+      "source": "Generated for this project with Seed Audio 1.0 (preset voice Opal) on Higgsfield from the game's own text",
+      "author": "the author (AI-generated)",
+      "licence": "Project-owned",
+      "bytes": 130029,
+      "approvedForRelease": true
     }
   ]
 }
