@@ -6,7 +6,7 @@
  * About a third of the stones lie on top of high rocks that only levitation reaches. Those rocks are part of the
  * valley from the start (they are just big mossy boulders until then), laid over the scatter by `perchRocks`.
  */
-import { creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, PLUNGE_POOL, SITES, VALLEY, type Placement } from '@/engine/world/valley/layout';
+import { creekX, DEN, MEADOW_ANIMALS, NOTE_PAGE_SPOTS, PLUNGE_POOL, SITES, SITTING_ROCK_AT, VALLEY, type Placement } from '@/engine/world/valley/layout';
 import { FIND_COUNT, type FindKind } from './story/state';
 
 type Point = { x: number; z: number };
@@ -72,7 +72,7 @@ export const STONES: readonly StoneSpot[] = [
  * Her sitting rock: a low boulder in the river bend's clearing, looking over the water where she gave the river her
  * memory. The clearing has no trees on any tier, so the fairy ring that opens around the rock is never cut by a trunk.
  */
-export const SITTING_ROCK = { x: SITES.riverBend.x - 1.3, z: SITES.riverBend.z + 3, variant: 1, scale: 1.05, turn: 0.9 };
+export const SITTING_ROCK = { ...SITTING_ROCK_AT, variant: 1, scale: 1.05, turn: 0.9 };
 export const FAIRY_RING_RADIUS = 2.5;
 /**
  * The skipping pool: the calm tail of the plunge pool below the falls. The cairn builds itself on its east bank, in

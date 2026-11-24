@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { CHAPTER_TEXT, PLACE_TEXT, VALLEY_TEXT, type PlaceId } from '@/content/places';
 import type { StoryState } from '@/game/story/state';
-import { aliveAt, chapterIndex, knownPlaces, MAP_PLACES, valleyDrawing, valleyLook, type MapPlace } from '@/game/valleyMap';
+import { aliveAt, animalMarks, chapterIndex, knownPlaces, MAP_PLACES, valleyDrawing, valleyLook, type MapPlace } from '@/game/valleyMap';
 import { MUSHROOMS, STONES } from '@/game/wanderFinds';
 import { FIND_COUNT } from '@/game/story/state';
 import { tallyLine, WANDER_TEXT } from '@/content/wander';
@@ -166,6 +166,13 @@ export function ValleyMap({ story, sage, next, revealAll, onTravel, onClose }: {
                 </g>
               );
             })}
+            {/* the third trial: an animal she has been to is marked where it wandered, so a place found is not lost again */}
+            {animalMarks(story).map((m) => (
+              <g key={m.animal} className={styles.animal} transform={`translate(${mx(m.z)} ${my(m.x)})`} aria-label={`The ${m.animal}`}>
+                <circle r={2.2} />
+                <text dy={-3.8}>{m.animal}</text>
+              </g>
+            ))}
             {/* free roam: only what she has found is marked; nothing still hidden is ever shown */}
             {story.wander.wandering && (
               <g aria-hidden>
