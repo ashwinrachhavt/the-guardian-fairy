@@ -386,6 +386,8 @@ try {
     throw new Error(`she did not rise onto the ledge: ${JSON.stringify(await page.evaluate(() => window.__sage!.state()))}`);
   });
   console.log('ok  she levitates up onto the den\'s ledge');
+  // let the walk that carried her up run out, or it carries her on through the keeper's zone after she is placed in it
+  await page.waitForTimeout(2600);
   await page.evaluate(([x, z]) => window.__sage!.place(x, z, 0.5), [DEN_ZONE.x, DEN_ZONE.z] as const);
   await page.getByText('Sit with the keeper').waitFor({ timeout: 8000 });
   await page.waitForTimeout(1500);
