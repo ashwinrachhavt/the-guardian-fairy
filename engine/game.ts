@@ -100,6 +100,8 @@ export type DebugApi = {
   /** points on the trail where something solid stands too high to walk over (should be empty) */
   trailObstacles(): { x: number; z: number; rise: number }[];
   keeperPose(pose: 'hunched' | 'turned' | 'open'): void;
+  /** turn the keeper's named bones by hand, in radians about each bone's own axes (for finding a pose) */
+  keeperTune(turns: Record<string, [number, number, number]>): void;
   /** where the story's next step is, if guidance is showing one */
   waypoint(): { x: number; z: number } | null;
   /** the real bush or trunk the arrival would choose near a spot */
@@ -423,13 +425,11 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
   const reducedMotion = typeof window !== 'undefined' && window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
   // he and his hoard sit on top of the ledge
   const den = new Den((x, z) => Math.max(valley.heightfield.heightAt(x, z), standables.topAt(x, z)));
-  // his portraits arrive after the world is up; until then (or if a file is missing) the stand-in sits there
-  void Promise.all((['hunched', 'turned', 'open'] as const).map((pose) => assets.loadTexture(`/assets/character/keeper/${pose}.webp`, { color: true, repeat: 1 })))
-    .then(([hunched, turned, open]) => {
-      for (const map of [hunched!, turned!, open!]) map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
-      den.setPortraits({ hunched: hunched!, turned: turned!, open: open! }, tier !== 'low');
-    })
-    .catch(() => {});
+  // he arrives after the world is up; until then his seat and his hoard are there without him
+  void assets
+    .loadGLTF('/assets/character/keeper/keeper.glb')
+    .then((keeper) => den.setFigure(keeper.scene, keeper.animations, tier !== 'low'))
+    .catch((error: unknown) => console.warn('the keeper could not be loaded', error));
   const lantern = new THREE.PointLight(0xf2c46d, 0, 15);
   /** a soft warm fill on her from the camera's side while the lantern is lit, so the guardian's dress never reads as a black cloak at night */
   const sageFill = new THREE.PointLight(0xffe4bd, 0, 3.6, 2);
@@ -1250,7 +1250,6 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
     markers.update(dt);
     chickadee.update(dt, player.position);
     animals.update(dt);
-    den.night.value += ((tod === 'night' ? 1 : 0) - den.night.value) * (1 - Math.exp(-dt * 0.5));
     den.update(dt, engine.camera.position);
     for (const reach of reaches) reach.update(engine.camera.position);
     // lantern: warm light at her side, brighter as she nears the next sign
@@ -1446,6 +1445,7 @@ export async function startGame(container: HTMLElement, report: (s: GameStatus) 
       },
       feeBee: () => ambience.feeBee(),
       keeperPose: (pose) => den.setPose(pose),
+      keeperTune: (turns) => den.tune(turns),
       waypoint: () => api.waypoint(),
       plantNear: (plant, spot, reach) => api.plantNear(plant, spot, reach),
       wordStones: () => wordStonesLaid,
